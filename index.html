@@ -1094,7 +1094,6 @@ html.hud #dMenu,html.hud #dRun{display:flex!important}   /* the portrait style h
 <style id="r3d-css">
 /* ===== 3D scene — styles added by the 3D build (the original game's styles are not touched) ===== */
 .povScene #gl3d{position:absolute;inset:0;width:100%;height:100%;display:block;background:#7fa6d6;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none}
-.cluster.g3d .povScene #povCanvas{display:none}
 /* the key-off dimming of the original cluster is milder on the 3D scene so the parked bike stays visible */
 .cluster.g3d.off .povScene{filter:brightness(.75) saturate(.7)}
 /* portrait / desktop: the 3D view is a window at the top of the instrument panel */
@@ -1289,7 +1288,7 @@ html.hud #r3pToast{top:calc(var(--st,8px) + 44px)}
 <main class="grid">
   <div class="leftcol">
   <section class="panel cluster off" id="cluster" aria-label="เรือนไมล์">
-    <div class="povScene" aria-hidden="true"><canvas id="povCanvas"></canvas></div>
+    <div class="povScene" aria-hidden="true"></div>
     <div class="dash">
       <div class="shift" id="shift"></div>
       <div class="tachwrap">
@@ -3831,441 +3830,11 @@ function renderRunHist(){
   });
 })();
 
-/* ---------- Yamaha YZF-R6 2021 POV scene ----------
-   Japanese residential-road scenery is generated in perspective and animated by simulation speed.
-   The road remains the main view; speed/RPM/gear stay in the compact lower-right racing gauge. */
-
-/* ---------- Japan residential street scene: perspective road renderer ---------- */
-const povCanvas=$('#povCanvas'),povCtx=povCanvas&&povCanvas.getContext('2d',{alpha:false});
-const POV={w:0,h:0,dpr:1,travel:0,fadeAt:0,ready:false,routeLength:720,viewDistance:300};
-function resizePOV(){
-  if(!povCanvas||!povCtx)return;
-  const r=povCanvas.getBoundingClientRect(),logicalW=povCanvas.clientWidth||r.width,logicalH=povCanvas.clientHeight||r.height;
-  const dpr=Math.min(window.devicePixelRatio||1,1.5);
-  if(logicalW<2||logicalH<2)return;
-  POV.w=logicalW;POV.h=logicalH;POV.dpr=dpr;
-  const bw=Math.max(1,Math.round(logicalW*dpr)),bh=Math.max(1,Math.round(logicalH*dpr));
-  if(povCanvas.width!==bw||povCanvas.height!==bh){povCanvas.width=bw;povCanvas.height=bh;}
-  povCtx.setTransform(dpr,0,0,dpr,0,0);
-}
-if(povCanvas){
-  if(typeof ResizeObserver!=='undefined'){
-    const povRO=new ResizeObserver(resizePOV);
-    povRO.observe(povCanvas.parentElement);
-  }
-  window.addEventListener('resize',resizePOV,{passive:true});
-  resizePOV();
-}
-
-/* POV cockpit is drawn with Canvas primitives; no embedded image assets. */
-
-function povRand(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);}
-const JAPAN_STREET=[];
-(function buildJapanStreet(){
-  const kinds=['house','tree','tree','hedge','pole','tree','wall','hedge','vending','tree','sign','house','lamp','hedge','pole','tree','house'];
-  for(let side of [-1,1]){
-    for(let i=0;i<42;i++){
-      const seed=(i+1)*(side<0?19:37);
-      JAPAN_STREET.push({
-        side,distance:18+i*17+povRand(seed)*9,
-        type:kinds[Math.floor(povRand(seed+5)*kinds.length)],
-        seed,variant:povRand(seed+11),height:.78+povRand(seed+17)*.52
-      });
-    }
-  }
-})();
-function povRoadCenter(z,w){
-  const t=POV.travel;
-  const now=Math.sin(t/225)*.20;
-  const ahead=Math.sin((t+(1-z)*285)/225)*.20;
-  const bend=(ahead-now)*z;
-  return w*.5+bend*w*.48;
-}
-function povRoadHalf(z,w){return w*(.006+Math.pow(z,1.32)*.355);}
-function povProject(z,side,w,horizon,h){
-  const y=horizon+Math.pow(z,1.68)*(h-horizon)*.985;
-  const x=povRoadCenter(z,w)+side*povRoadHalf(z,w);
-  return {x,y};
-}
-function povHouse(c,x,y,w,h,variant,seed){
-  const walls=['#d4d0c6','#ded9cc','#c4c9c7','#c9c5b9','#e0ded5'];
-  const roofs=['#30383d','#454443','#344147','#4a4740','#293941'];
-  const wall=walls[Math.floor(variant*walls.length)],roof=roofs[Math.floor(povRand(seed+2)*roofs.length)];
-  const ww=w,hh=h,top=y-hh;
-  c.fillStyle='rgba(0,0,0,.22)';c.fillRect(x-ww*.57,y-hh*.035,ww*1.14,hh*.10);
-  /* plaster facade and dark tiled gable roof */
-  c.fillStyle=wall;c.fillRect(x-ww*.5,top,ww,hh);
-  c.beginPath();c.moveTo(x-ww*.61,top+hh*.11);c.lineTo(x-ww*.39,top-hh*.27);c.lineTo(x+ww*.42,top-hh*.27);c.lineTo(x+ww*.62,top+hh*.11);c.closePath();
-  c.fillStyle=roof;c.fill();
-  c.fillStyle='rgba(205,211,207,.25)';c.fillRect(x-ww*.42,top-hh*.19,ww*.84,Math.max(1,hh*.018));
-  c.strokeStyle='rgba(196,195,181,.18)';c.lineWidth=Math.max(.6,ww*.004);
-  for(let row=0;row<4;row++){
-    const yy=top-hh*.22+row*hh*.065;
-    c.beginPath();c.moveTo(x-ww*(.36-row*.035),yy);c.lineTo(x+ww*(.36-row*.035),yy);c.stroke();
-  }
-  c.fillStyle='#77766f';c.fillRect(x-ww*.59,top+hh*.08,ww*1.18,hh*.045);
-  /* upper windows */
-  const windows=ww>74?3:2;
-  for(let k=0;k<windows;k++){
-    const wx=x-ww*.37+k*(ww*.32),wy=top+hh*.22;
-    c.fillStyle='#526d78';c.fillRect(wx,wy,ww*.20,hh*.22);
-    c.strokeStyle='#e9e5d9';c.lineWidth=Math.max(.8,ww*.009);c.strokeRect(wx,wy,ww*.20,hh*.22);
-    c.beginPath();c.moveTo(wx+ww*.1,wy);c.lineTo(wx+ww*.1,wy+hh*.22);c.stroke();
-    c.fillStyle='rgba(255,255,255,.18)';c.fillRect(wx+ww*.018,wy+hh*.018,ww*.028,hh*.17);
-  }
-  /* entry door, sliding garage and a little balcony */
-  c.fillStyle='#51483f';c.fillRect(x-ww*.09,y-hh*.39,ww*.18,hh*.39);
-  c.fillStyle='#a5b2ae';c.fillRect(x-ww*.065,y-hh*.35,ww*.13,hh*.12);
-  c.fillStyle='#b4b2a7';c.fillRect(x+ww*.17,y-hh*.43,ww*.27,hh*.40);
-  c.strokeStyle='#777b77';c.lineWidth=Math.max(.8,ww*.01);
-  c.strokeRect(x+ww*.17,y-hh*.43,ww*.27,hh*.40);
-  c.beginPath();c.moveTo(x+ww*.305,y-hh*.43);c.lineTo(x+ww*.305,y-hh*.03);c.stroke();
-  c.fillStyle='#d4d2c9';c.fillRect(x+ww*.12,y-hh*.47,ww*.36,hh*.045);
-  c.fillStyle='#6b7650';c.fillRect(x-ww*.49,y-hh*.08,ww*.97,hh*.08);
-  if(ww>60){
-    c.fillStyle='#3d5145';c.fillRect(x-ww*.48,y-hh*.64,ww*.12,hh*.16);
-    c.fillStyle='#9aa99a';c.fillRect(x-ww*.455,y-hh*.61,ww*.07,hh*.09);
-  }
-  /* rain downpipe and exterior AC unit */
-  c.fillStyle='#727d7c';c.fillRect(x+ww*.45,top+hh*.1,Math.max(1,ww*.018),hh*.88);
-  if(ww>55){c.fillStyle='#909b9a';c.fillRect(x-ww*.48,y-hh*.28,ww*.12,hh*.075);c.fillStyle='#566268';c.fillRect(x-ww*.46,y-hh*.265,ww*.08,hh*.045);}
-}
-function povTree(c,x,y,size,variant){
-  const s=size;
-  c.fillStyle='rgba(0,0,0,.19)';c.beginPath();c.ellipse(x,y-s*.02,s*.58,s*.13,0,0,Math.PI*2);c.fill();
-  c.fillStyle='#5a4a37';c.fillRect(x-s*.065,y-s*.67,s*.13,s*.68);
-  c.fillStyle='rgba(224,205,160,.22)';c.fillRect(x-s*.035,y-s*.64,s*.025,s*.53);
-  const base=variant>.5?'#315f39':'#3a6d40';
-  const leaves=variant>.5?['#294f32','#3a6c3c','#4d7a45']:['#315a38','#467648','#59824b'];
-  const clusters=[
-    [-.35,-.63,.43,.28],[-.03,-.82,.47,.34],[.32,-.65,.43,.29],
-    [-.22,-.43,.42,.27],[.22,-.42,.42,.27],[0,-.58,.46,.32]
-  ];
-  clusters.forEach((a,i)=>{
-    c.fillStyle=leaves[i%leaves.length];
-    c.beginPath();c.ellipse(x+s*a[0],y+s*a[1],s*a[2],s*a[3],(i%2?-.08:.08),0,Math.PI*2);c.fill();
-  });
-  c.fillStyle='rgba(190,213,143,.22)';
-  for(let i=0;i<7;i++){
-    const xx=x+s*((povRand(i+size)*.72)-.36),yy=y-s*(.42+povRand(i+size*2)*.42);
-    c.beginPath();c.arc(xx,yy,s*(.045+povRand(i+3)*.035),0,Math.PI*2);c.fill();
-  }
-}
-function povHedge(c,x,y,w,h,variant){
-  c.fillStyle='#b6b2a3';c.fillRect(x-w*.52,y-h*.35,w*1.04,h*.35);
-  c.fillStyle='#68715a';c.fillRect(x-w*.52,y-h*.16,w*1.04,h*.16);
-  const n=Math.max(3,Math.round(w/12));
-  for(let i=0;i<n;i++){
-    const xx=x-w*.48+(i/(n-1))*w*.96;
-    c.fillStyle=variant>.5?(i%2?'#38643d':'#477547'):(i%2?'#406a43':'#527d4a');
-    c.beginPath();c.ellipse(xx,y-h*.43,w/n*.72,h*.43,0,0,Math.PI*2);c.fill();
-  }
-}
-function povPole(c,x,y,h){
-  c.strokeStyle='#59636a';c.lineWidth=Math.max(2,h*.035);
-  c.beginPath();c.moveTo(x,y);c.lineTo(x-h*.075,y-h);c.stroke();
-  c.strokeStyle='#39434a';c.lineWidth=Math.max(2,h*.025);
-  c.beginPath();c.moveTo(x-h*.22,y-h*.78);c.lineTo(x+h*.15,y-h*.80);c.stroke();
-  for(let i=-1;i<=1;i++){
-    c.fillStyle='#252d32';c.fillRect(x+i*h*.13-h*.018,y-h*.84,h*.036,h*.08);
-  }
-  c.fillStyle='#5e676c';c.fillRect(x-h*.025,y-h*.05,h*.05,h*.05);
-}
-function povSign(c,x,y,size,variant){
-  const s=size;
-  c.strokeStyle='#555';c.lineWidth=Math.max(1.5,s*.035);
-  c.beginPath();c.moveTo(x,y);c.lineTo(x,y-s*1.5);c.stroke();
-  if(variant<.5){
-    c.fillStyle='#f4f3ea';c.beginPath();c.arc(x,y-s*1.56,s*.34,0,Math.PI*2);c.fill();
-    c.strokeStyle='#d52b35';c.lineWidth=Math.max(2,s*.12);c.beginPath();c.arc(x,y-s*1.56,s*.31,0,Math.PI*2);c.stroke();
-    c.strokeStyle='#2a77a8';c.lineWidth=Math.max(2,s*.13);c.beginPath();c.moveTo(x-s*.20,y-s*1.76);c.lineTo(x+s*.20,y-s*1.36);c.stroke();
-  }else{
-    c.fillStyle='#c93135';c.beginPath();
-    for(let i=0;i<8;i++){const a=-Math.PI/8+i*Math.PI/4,xx=x+Math.cos(a)*s*.43,yy=y-s*1.55+Math.sin(a)*s*.43;i?c.lineTo(xx,yy):c.moveTo(xx,yy);}
-    c.closePath();c.fill();c.strokeStyle='#fff3e7';c.lineWidth=Math.max(1,s*.045);c.stroke();
-    c.fillStyle='#fff8ed';c.font=`600 ${Math.max(7,s*.42)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('止',x,y-s*1.55);
-  }
-}
-function povLamp(c,x,y,h){
-  c.strokeStyle='#49535a';c.lineWidth=Math.max(1.8,h*.025);
-  c.beginPath();c.moveTo(x,y);c.lineTo(x-h*.05,y-h*.92);c.lineTo(x+h*.18,y-h*.98);c.stroke();
-  c.strokeStyle='#38454a';c.lineWidth=Math.max(1.5,h*.018);
-  c.beginPath();c.moveTo(x+h*.13,y-h*.98);c.lineTo(x+h*.22,y-h*.98);c.stroke();
-  c.fillStyle='#e5e4d5';c.beginPath();c.ellipse(x+h*.22,y-h*.98,h*.07,h*.025,0,0,Math.PI*2);c.fill();
-  c.fillStyle='rgba(255,245,190,.16)';c.beginPath();c.ellipse(x+h*.22,y-h*.95,h*.12,h*.09,0,0,Math.PI*2);c.fill();
-}
-function povVending(c,x,y,w,h){
-  c.fillStyle='rgba(0,0,0,.22)';c.fillRect(x-w*.55,y-h*.04,w*1.1,h*.08);
-  c.fillStyle='#e7e8e3';c.fillRect(x-w*.5,y-h,w,h);
-  c.fillStyle='#1d3f56';c.fillRect(x-w*.42,y-h*.88,w*.84,h*.53);
-  for(let r=0;r<3;r++)for(let col=0;col<3;col++){
-    c.fillStyle=['#de5941','#e8d17c','#7db7c7','#4e8d74'][Math.floor(povRand(r*9+col*3+x)*4)];
-    c.fillRect(x-w*.36+col*w*.25,y-h*.81+r*h*.14,w*.17,h*.09);
-  }
-  c.fillStyle='#6d7778';c.fillRect(x+w*.12,y-h*.28,w*.26,h*.16);
-  c.fillStyle='#b9c4bd';c.fillRect(x-w*.38,y-h*.23,w*.72,h*.055);
-}
-function povParkedCar(c,x,y,w,h,variant){
-  const body=variant>.5?'#e3e5e2':'#9daab1';
-  c.fillStyle='rgba(0,0,0,.22)';c.beginPath();c.ellipse(x,y,w*.62,h*.12,0,0,Math.PI*2);c.fill();
-  c.fillStyle=body;c.beginPath();c.moveTo(x-w*.55,y-h*.2);c.lineTo(x-w*.38,y-h*.55);c.lineTo(x-w*.1,y-h*.72);c.lineTo(x+w*.28,y-h*.65);c.lineTo(x+w*.52,y-h*.28);c.lineTo(x+w*.55,y-h*.12);c.closePath();c.fill();
-  c.fillStyle='#506b78';c.beginPath();c.moveTo(x-w*.29,y-h*.53);c.lineTo(x-w*.08,y-h*.67);c.lineTo(x+w*.22,y-h*.61);c.lineTo(x+w*.38,y-h*.3);c.lineTo(x-w*.34,y-h*.3);c.closePath();c.fill();
-  c.fillStyle='#171d21';for(const q of [-.34,.32]){c.beginPath();c.arc(x+w*q,y-h*.12,h*.17,0,Math.PI*2);c.fill();}
-  c.fillStyle='#f7f1d8';c.fillRect(x+w*.4,y-h*.3,w*.07,h*.07);
-}
-function povDrawWorld(c,w,h,horizon){
-  const travelled=POV.travel,loop=POV.routeLength,max=POV.viewDistance;
-  const visible=[];
-  for(const o of JAPAN_STREET){
-    const d=(o.distance-(travelled%loop)+loop)%loop;
-    if(d<4||d>max)continue;
-    const z=1-d/max;
-    visible.push({o,z,d});
-  }
-  visible.sort((a,b)=>a.z-b.z);
-  for(const item of visible){
-    const {o,z}=item,side=o.side;
-    const roadHalf=povRoadHalf(z,w),cx=povRoadCenter(z,w);
-    const shoulder=w*(.012+z*.055);
-    const x=cx+side*(roadHalf+shoulder*.34);
-    const y=horizon+Math.pow(z,1.68)*(h-horizon)*.985;
-    const sc=.17+z*1.45;
-    if(o.type==='house')povHouse(c,x,y,w*(.012+z*.115),h*(.025+z*.24)*o.height,o.variant,o.seed);
-    else if(o.type==='tree')povTree(c,x,y,w*(.016+z*.112)*o.height,o.variant);
-    else if(o.type==='hedge')povHedge(c,x,y,w*(.012+z*.13),h*(.012+z*.11),o.variant);
-    else if(o.type==='pole')povPole(c,x,y,h*(.035+z*.34)*o.height);
-    else if(o.type==='wall'){
-      const ww=w*(.012+z*.115),hh=h*(.018+z*.095);
-      c.fillStyle='#b9b8ad';c.fillRect(x-ww*.5,y-hh,ww,hh);
-      c.fillStyle='#777b75';c.fillRect(x-ww*.52,y-hh*.12,ww*1.04,hh*.12);
-      c.fillStyle='#7a8a69';for(let k=0;k<4;k++){c.beginPath();c.arc(x-ww*.42+k*ww*.28,y-hh*.88,ww*.14,0,Math.PI*2);c.fill();}
-    }else if(o.type==='sign')povSign(c,x,y,w*(.009+z*.04),o.variant);
-    else if(o.type==='lamp')povLamp(c,x,y,h*(.035+z*.30));
-    else if(o.type==='vending')povVending(c,x,y,w*(.012+z*.052),h*(.035+z*.19));
-  }
-}
-function povDrawPowerLines(c,w,h,horizon){
-  c.save();
-  c.strokeStyle='rgba(28,39,46,.55)';
-  c.lineWidth=Math.max(1,w*.0015);
-  for(let i=0;i<6;i++){
-    const y=h*(.025+i*.026);
-    c.beginPath();c.moveTo(-w*.06,y);
-    c.bezierCurveTo(w*.25,y+h*.075,w*.66,y+h*.075,w*1.06,y+h*.012);
-    c.stroke();
-  }
-  c.strokeStyle='rgba(28,39,46,.32)';c.lineWidth=Math.max(1,w*.001);
-  for(let i=0;i<4;i++){
-    c.beginPath();c.moveTo(w*(.16+i*.22),0);c.lineTo(w*(.48+i*.16),horizon*.9);c.stroke();
-  }
-  c.restore();
-}
-function povDrawSky(c,w,h,horizon,now){
-  const sky=c.createLinearGradient(0,0,0,horizon*1.5);
-  sky.addColorStop(0,'#63a6e2');sky.addColorStop(.56,'#9cc9e8');sky.addColorStop(1,'#e4e4ce');
-  c.fillStyle=sky;c.fillRect(0,0,w,horizon+8);
-  const sun=c.createRadialGradient(w*.78,horizon*.22,2,w*.78,horizon*.22,w*.24);
-  sun.addColorStop(0,'rgba(255,247,213,.42)');sun.addColorStop(1,'rgba(255,247,213,0)');
-  c.fillStyle=sun;c.fillRect(w*.5,0,w*.5,horizon*1.4);
-  for(let i=0;i<4;i++){
-    const x=w*(.12+i*.27)+Math.sin(now*.00004+i)*w*.008,y=horizon*(.12+(i%2)*.14);
-    c.fillStyle='rgba(255,255,255,.13)';
-    c.beginPath();c.ellipse(x,y,w*.055,horizon*.035,0,0,Math.PI*2);c.fill();
-  }
-  c.fillStyle='#9da98a';c.fillRect(0,horizon,w,h-horizon);
-  /* Distant tiled roofs and low Japanese homes. */
-  for(let i=0;i<18;i++){
-    const x=(i/18)*w+(povRand(i+7)-.5)*w*.035;
-    const bw=w*(.018+povRand(i+20)*.025),bh=h*(.035+povRand(i+30)*.045);
-    c.fillStyle=i%2?'#c3c1b6':'#aaa99e';
-    c.fillRect(x,horizon-bh,bw,bh);
-    c.beginPath();c.moveTo(x-w*.006,horizon-bh);c.lineTo(x+bw*.5,horizon-bh-h*.018);c.lineTo(x+bw+w*.006,horizon-bh);c.closePath();c.fillStyle='#50595b';c.fill();
-  }
-}
-function povDrawRoad(c,w,h,horizon){
-  const segments=64;
-  c.fillStyle='#6e7a55';c.fillRect(0,horizon,w,h-horizon);
-  const trace=(side,mult=1)=>{
-    c.beginPath();
-    for(let i=0;i<=segments;i++){
-      const p=povProject(i/segments,side*mult,w,horizon,h);
-      if(i===0)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);
-    }
-    return c;
-  };
-  /* Concrete shoulders and drains */
-  for(const side of [-1,1]){
-    const outer=[],inner=[];
-    for(let i=0;i<=segments;i++){
-      const z=i/segments;
-      outer.push(povProject(z,side*1.17,w,horizon,h));
-      inner.push(povProject(z,side*1.0,w,horizon,h));
-    }
-    c.beginPath();outer.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
-    for(let i=inner.length-1;i>=0;i--)c.lineTo(inner[i].x,inner[i].y);
-    c.closePath();
-    const sidewalk=c.createLinearGradient(0,horizon,0,h);
-    sidewalk.addColorStop(0,'#b7b4a3');sidewalk.addColorStop(1,'#c9c3ae');
-    c.fillStyle=sidewalk;c.fill();
-    c.strokeStyle='rgba(76,79,72,.55)';c.lineWidth=Math.max(1,w*.0018);
-    trace(side,1.16).stroke();
-    c.beginPath();outer.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
-    c.strokeStyle='rgba(245,241,224,.55)';c.lineWidth=Math.max(1,w*.001);c.stroke();
-  }
-  /* One continuous asphalt surface, so the road reads as a real road rather than a striped runway. */
-  const left=[],right=[];
-  for(let i=0;i<=segments;i++){
-    const z=i/segments;
-    left.push(povProject(z,-1,w,horizon,h));
-    right.push(povProject(z,1,w,horizon,h));
-  }
-  c.beginPath();left.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
-  for(let i=right.length-1;i>=0;i--)c.lineTo(right[i].x,right[i].y);
-  c.closePath();
-  const asphalt=c.createLinearGradient(0,horizon,0,h);
-  asphalt.addColorStop(0,'#555b5d');asphalt.addColorStop(.45,'#41484b');asphalt.addColorStop(1,'#343b3f');
-  c.fillStyle=asphalt;c.fill();
-  /* Fine texture and repairs move with world distance without drawing artificial full-width bands. */
-  for(let i=0;i<115;i++){
-    const d=(povRand(i*7+Math.floor(POV.travel/5))*POV.viewDistance);
-    const z=1-d/POV.viewDistance;
-    if(z<.025||z>.98)continue;
-    const lane=(povRand(i*13+91)-.5)*1.72;
-    const p={x:povRoadCenter(z,w)+lane*povRoadHalf(z,w),y:horizon+Math.pow(z,1.68)*(h-horizon)*.985};
-    const dot=.45+z*2.4;
-    c.fillStyle=i%3?'rgba(210,207,190,.10)':'rgba(10,16,19,.10)';
-    c.fillRect(p.x,p.y,dot,dot*.6);
-  }
-  /* Road-edge lines and short Japanese shoulder guide marks */
-  for(const side of [-1,1]){
-    c.beginPath();for(let i=0;i<=segments;i++){const p=povProject(i/segments,side,w,horizon,h);if(!i)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);}
-    c.strokeStyle='rgba(248,245,228,.92)';c.lineWidth=Math.max(1,w*.0022);c.stroke();
-    c.beginPath();for(let i=0;i<=segments;i++){const p=povProject(i/segments,side*1.045,w,horizon,h);if(!i)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);}
-    c.strokeStyle='rgba(35,43,43,.42)';c.lineWidth=Math.max(1,w*.002);c.stroke();
-  }
-  const phase=(POV.travel%28)/28;
-  for(let d=phase*28;d<280;d+=28){
-    const z=1-d/POV.viewDistance;if(z<=.025||z>=1)continue;
-    for(const side of [-1,1]){
-      const p=povProject(z,side*.93,w,horizon,h),sz=.4+z*4.2;
-      c.fillStyle='rgba(249,246,229,.72)';
-      c.fillRect(p.x-sz,p.y-sz*.22,sz*2,sz*.44);
-    }
-  }
-  /* Drain covers, manholes, and a few road repairs */
-  const mh=(POV.travel%42)/42;
-  for(let d=mh*42;d<270;d+=42){
-    const z=1-d/POV.viewDistance;if(z<=.025||z>=1)continue;
-    const p=povProject(z,-.82,w,horizon,h),ww=w*(.001+z*.018),hh=h*(.001+z*.007);
-    c.fillStyle='rgba(19,25,28,.36)';c.fillRect(p.x-ww*.5,p.y-hh*.5,ww,hh);
-    c.strokeStyle='rgba(180,182,170,.34)';c.lineWidth=Math.max(.6,z*1.1);
-    c.beginPath();c.moveTo(p.x-ww*.38,p.y-hh*.2);c.lineTo(p.x+ww*.38,p.y+hh*.2);c.stroke();
-  }
-}
-function drawR6Cockpit(c,w,h,now,kmh,rpm){
-  /* Procedural 2021 R6-inspired cockpit. Everything is vector-drawn locally. */
-  const bob=Math.sin(now*.018)*(.35+Math.min(rpm/16000,1)*1.15)+(S.run?Math.sin(now*.006)*Math.min(kmh/160,1)*1.2:0);
-  const lean=S.run?clamp(S.steer||0,-1,1):0;
-  c.save();
-  c.translate(0,bob);
-  c.lineJoin='round';c.lineCap='round';
-
-  /* Rear-view mirrors and stems */
-  c.strokeStyle='#090e14';c.lineWidth=Math.max(4,w*.009);
-  c.beginPath();c.moveTo(w*.30,h*.79);c.lineTo(w*.205,h*.655);c.lineTo(w*.13,h*.625);
-  c.moveTo(w*.70,h*.79);c.lineTo(w*.795,h*.655);c.lineTo(w*.87,h*.625);c.stroke();
-  function mirror(x,y,flip){
-    c.save();c.translate(x,y);if(flip)c.scale(-1,1);
-    c.fillStyle='#080d13';c.strokeStyle='#687987';c.lineWidth=Math.max(1,w*.0025);
-    c.beginPath();c.moveTo(0,h*.012);c.quadraticCurveTo(-w*.025,-h*.047,-w*.095,-h*.047);
-    c.quadraticCurveTo(-w*.125,-h*.04,-w*.112,h*.004);c.quadraticCurveTo(-w*.07,h*.033,0,h*.012);c.fill();c.stroke();
-    c.fillStyle='rgba(115,158,177,.30)';c.beginPath();c.moveTo(-w*.018,-h*.012);c.quadraticCurveTo(-w*.06,-h*.04,-w*.101,-h*.032);c.stroke();
-    c.restore();
-  }
-  mirror(w*.13,h*.625,false);mirror(w*.87,h*.625,true);
-
-  /* Clip-on bars and grips */
-  c.strokeStyle='#111a22';c.lineWidth=Math.max(8,w*.021);
-  c.beginPath();c.moveTo(w*.28,h*.85);c.lineTo(w*.43,h*.80);c.moveTo(w*.72,h*.85);c.lineTo(w*.57,h*.80);c.stroke();
-  c.strokeStyle='#788894';c.lineWidth=Math.max(1,w*.003);
-  c.beginPath();c.moveTo(w*.29,h*.846);c.lineTo(w*.42,h*.805);c.moveTo(w*.71,h*.846);c.lineTo(w*.58,h*.805);c.stroke();
-  c.fillStyle='#080c11';c.fillRect(w*.245,h*.824,w*.075,h*.034);c.fillRect(w*.68,h*.824,w*.075,h*.034);
-
-  /* Windscreen */
-  const glass=c.createLinearGradient(0,h*.55,0,h*.88);
-  glass.addColorStop(0,'rgba(122,180,204,.04)');glass.addColorStop(.5,'rgba(104,160,185,.20)');glass.addColorStop(1,'rgba(12,23,33,.64)');
-  c.beginPath();c.moveTo(w*.365,h*.86);c.quadraticCurveTo(w*.5,h*.535,w*.635,h*.86);
-  c.lineTo(w*.605,h*.91);c.quadraticCurveTo(w*.5,h*.885,w*.395,h*.91);c.closePath();c.fillStyle=glass;c.fill();
-  c.strokeStyle='rgba(155,201,219,.42)';c.lineWidth=Math.max(1,w*.002);
-  c.beginPath();c.moveTo(w*.365,h*.86);c.quadraticCurveTo(w*.5,h*.535,w*.635,h*.86);c.stroke();
-
-  /* Instrument binnacle, top triple clamp and fork caps */
-  c.fillStyle='#080d13';c.strokeStyle='#364653';c.lineWidth=Math.max(1,w*.003);
-  c.beginPath();c.moveTo(w*.405,h*.79);c.lineTo(w*.595,h*.79);c.lineTo(w*.625,h*.89);c.lineTo(w*.375,h*.89);c.closePath();c.fill();c.stroke();
-  const panel=c.createLinearGradient(0,h*.79,0,h*.89);panel.addColorStop(0,'#263640');panel.addColorStop(1,'#080d12');
-  c.fillStyle=panel;c.beginPath();c.moveTo(w*.425,h*.80);c.lineTo(w*.575,h*.80);c.lineTo(w*.59,h*.865);c.lineTo(w*.41,h*.865);c.closePath();c.fill();
-  c.fillStyle='#b9c9cf';c.font=`${Math.max(9,w*.018)}px monospace`;c.textAlign='center';c.fillText('R6',w*.5,h*.845);
-  c.fillStyle='#0d151c';c.strokeStyle='#8998a0';c.lineWidth=Math.max(1,w*.002);
-  c.beginPath();c.ellipse(w*.405,h*.91,w*.044,h*.025,0,0,Math.PI*2);c.fill();c.stroke();
-  c.beginPath();c.ellipse(w*.595,h*.91,w*.044,h*.025,0,0,Math.PI*2);c.fill();c.stroke();
-  c.fillStyle='#42b9ed';c.beginPath();c.arc(w*.405,h*.91,w*.015,0,Math.PI*2);c.arc(w*.595,h*.91,w*.015,0,Math.PI*2);c.fill();
-
-  /* Blue/black front fairing and central nose */
-  const fair=c.createLinearGradient(0,h*.87,0,h);
-  fair.addColorStop(0,'#244f70');fair.addColorStop(.26,'#101b26');fair.addColorStop(.7,'#080d13');fair.addColorStop(1,'#030609');
-  c.beginPath();c.moveTo(w*.245,h);c.quadraticCurveTo(w*.285,h*.87,w*.405,h*.86);
-  c.lineTo(w*.465,h*.875);c.lineTo(w*.5,h*.9);c.lineTo(w*.535,h*.875);c.lineTo(w*.595,h*.86);
-  c.quadraticCurveTo(w*.715,h*.87,w*.755,h);c.closePath();c.fillStyle=fair;c.fill();
-  c.strokeStyle='rgba(87,171,215,.62)';c.lineWidth=Math.max(1,w*.003);
-  c.beginPath();c.moveTo(w*.255,h);c.quadraticCurveTo(w*.31,h*.89,w*.405,h*.875);
-  c.moveTo(w*.745,h);c.quadraticCurveTo(w*.69,h*.89,w*.595,h*.875);c.stroke();
-  c.fillStyle='#b91f32';c.beginPath();c.moveTo(w*.455,h*.9);c.lineTo(w*.5,h*.925);c.lineTo(w*.545,h*.9);c.lineTo(w*.53,h*.96);c.lineTo(w*.47,h*.96);c.closePath();c.fill();
-  c.fillStyle='rgba(210,230,240,.20)';c.beginPath();c.moveTo(w*.48,h*.925);c.lineTo(w*.5,h*.94);c.lineTo(w*.52,h*.925);c.fill();
-
-  /* Small vibration cue and brake/clutch hardware */
-  c.strokeStyle='rgba(205,219,226,.5)';c.lineWidth=Math.max(1,w*.002);
-  c.beginPath();c.moveTo(w*.31,h*.86);c.lineTo(w*.335,h*.89);c.moveTo(w*.69,h*.86);c.lineTo(w*.665,h*.89);c.stroke();
-  c.restore();
-}
-function drawPOV(now,dt){
-  if(!povCtx||POV.w<2||POV.h<2)return;
-  const c=povCtx,w=POV.w,h=POV.h;
-  const kmh=S.key?S.v*3.6*SPEEDO:0;
-  const rpm=S.key&&S.run?RPMW(S.w):0;
-  const speed=S.key&&S.run?S.v:0;
-  POV.travel+=speed*dt;
-  const shake=S.run?Math.sin(now*.025)*(.25+rpm/16000*1.1):0;
-  const acceleration=clamp(S.accS/G0,-1.1,1.1);
-  const horizon=h*(.365+clamp(acceleration,-.5,.8)*.008)+shake*.12;
-  const alpha=S.key?clamp((now-POV.fadeAt)/850,0,1):.34;
-
-  c.setTransform(POV.dpr,0,0,POV.dpr,0,0);
-  c.clearRect(0,0,w,h);
-  c.save();
-  c.globalAlpha=alpha;
-  povDrawSky(c,w,h,horizon,now);
-  povDrawPowerLines(c,w,h,horizon);
-  povDrawRoad(c,w,h,horizon);
-  povDrawWorld(c,w,h,horizon);
-
-  /* Racing-game speed cues: restrained peripheral streaks, never blur the whole scene. */
-  if(kmh>70){
-    const amount=clamp((kmh-70)/150,0,1);
-    c.save();c.strokeStyle=`rgba(244,249,242,${.04+amount*.095})`;c.lineWidth=1;
-    for(let i=0;i<18;i++){
-      const side=i%2?1:-1,z=.38+(i/18)*.5;
-      const x=povRoadCenter(z,w)+side*(povRoadHalf(z,w)+w*(.02+z*.12));
-      const y=horizon+Math.pow(z,1.68)*(h-horizon);
-      c.beginPath();c.moveTo(x,y);c.lineTo(x+side*w*(.012+amount*.023),y+h*(.012+amount*.01));c.stroke();
-    }
-    c.restore();
-  }
-  const vignette=c.createRadialGradient(w*.5,h*.45,h*.16,w*.5,h*.48,h*.86);
-  vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(1,`rgba(0,0,0,${.12+Math.min(kmh/280,1)*.13})`);
-  c.fillStyle=vignette;c.fillRect(0,0,w,h);
-  drawR6Cockpit(c,w,h,now,kmh,rpm);
-  c.restore();
-}
+/* ---------- scene hook ----------
+   The 3D scene (the "R6·3D" script at the end of the page) is the game's only scene. It takes over drawPOV() when it starts
+   and reads POV.fadeAt (set when the key goes on) for its fade-in. */
+const POV={fadeAt:0};
+function drawPOV(now,dt){}
 
 function updatePOVGauge(shown,gear,spd,flash){
   const dial=$('#povDial');if(!dial)return;
@@ -6420,213 +5989,245 @@ function createWorld(R, opt) {
 /* ---- src/40_ride.js ---- */
 /* ===== 40_ride.js — lateral / lean physics on the road path (additive to the v0 longitudinal model) =====
    Reads the game's S (speed S.v, longitudinal accel S.accS, tyre temp S.tyT, surface S.surf, S.tscale), U, SURF, tyreMu.
-   Writes S.steer (-1..1, used by the old 2D POV) and S.extF (extra opposing force in N: rail scrape, gravel, crash slide; v0's Fres adds it).
+   Writes S.steer (-1..1) and S.extF (extra opposing force in N: rail scrape, gravel, crash slide; v0's Fres adds it).
    Path coordinates: s = arclength along the road, d = lateral offset (+ right), e = heading error vs the road tangent, phi = lean (+ right).
      ds = v cos e /(1 - k d) · dd = v sin e · de = omega - k ds · omega = g tan(phi) v /(v^2 + v0^2)   (steady-turn relation, v0 regularises v->0)
    Lean follows its demand as a 2nd-order system (wn ~ 8 rad/s, zeta ~ 0.9). Grip: tan(phi_max) = 0.92 mu_eff sqrt(1-(a_long/(mu_eff g))^2). */
 function createRide(W) {
-  const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0 };
-  const G = 9.80665, V0 = 3, WN = 8, ZE = .9, PHI_USER = .80, LANE = -1.5, L_WB = 1.375;
-  const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : 250) + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
-  const clampr = (x, a, b) => x < a ? a : x > b ? b : x;
+  /* R6 cornering model v2.0
+     State: s = distance along road, d = lateral offset, e = heading error,
+     phi = chassis lean, om = yaw rate. Positive values are right-hand turns.
+     The rider input requests lateral acceleration; the chassis rolls with a
+     damped response, the tyres obey a combined-friction limit, and steering
+     shows the transient counter-steer that starts a lean. */
+  const RD = {
+    s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0,
+    crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0,
+    ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0,
+    steerAngle: 0, counterSteer: 0, rollTarget: 0, latG: 0,
+    latMax: 0, gripUse: 0, tyreSlip: 0, slipAngle: 0
+  };
+  const G = 9.80665, V0 = 2.5, L_WB = 1.375, LANE = -1.5;
+  const ZETA = .92, MASS_FALLBACK = 250;
+  const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : MASS_FALLBACK)
+    + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const smooth = (x, hz, h) => x + (1 - Math.exp(-Math.max(0, hz) * h)) * (0 - x);
+
   RD.reset = function (o) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
-    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
+    RD.d = o.d !== undefined ? o.d : LANE;
+    RD.e = RD.phi = RD.phiD = RD.om = RD.steerVis = RD.steerAngle = 0;
+    RD.counterSteer = RD.rollTarget = RD.latG = RD.gripUse = RD.tyreSlip = RD.slipAngle = 0;
+    RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false;
+    RD.sparks = 0; RD.over = 0; RD.ratio = 0; RD.evt = '';
     S.extF = 0; S.steer = 0;
   };
+
   function doCrash(kind, dir) {
     if (RD.crash) return;
-    RD.crash = true; RD.crashT = 0; RD.kind = kind; RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
-    S.run = false; S.stall = false; S.starting = false;                       /* lean-angle / tip-over sensor kills the engine */
+    RD.crash = true; RD.crashT = 0; RD.kind = kind;
+    RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
+    S.run = false; S.stall = false; S.starting = false;
   }
-  /* one substep h (s of game time) */
+
   function sub(h, steer, assist) {
-    const v = Math.max(0, S.v || 0); RD.v = v;
-    const k = W.kappa(RD.s); RD.kappa = k;
+    const v = Math.max(0, S.v || 0);
+    RD.v = v;
+    const k = W.kappa(RD.s);
+    RD.kappa = k;
     const lim = W.limits(RD.s);
     const surfIdx = Math.min(2, Math.max(S.surf | 0, W.surf(RD.s, RD.d)));
     const mu = Math.max(.15, SURF[surfIdx].mu * tyreMu(S.tyT));
-    const al = clampr((S.accS || 0) / (mu * G), -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
-    const den = Math.max(.25, 1 - k * RD.d), ds0 = v * Math.cos(RD.e) / den;
-    let cmd = 0, need = 0;
-    const fv = sstep(1.5, 4.5, v);
+    const muG = mu * G;
+
+    /* Combined tyre-force budget: acceleration/braking consumes some grip
+       that would otherwise be available for cornering. */
+    const aLong = clamp((S.accS || 0) / muG, -.98, .98);
+    const latMax = Math.max(.35, .92 * muG * Math.sqrt(1 - aLong * aLong));
+    const speedFactor = Math.max(.14, (v * v) / (v * v + V0 * V0));
+    const phiGrip = Math.atan(latMax / (G * speedFactor));
+    RD.latMax = latMax;
+
+    const den = Math.max(.25, 1 - k * RD.d);
+    const ds = v * Math.cos(RD.e) / den;
+    const speedBlend = sstep(4, 14, v);
+    let aLatReq = 0;
+    let omegaReq = 0;
+
     if (RD.crash) {
-      cmd = (RD.crashDir || 1) * 1.45; RD.om = 0;                                /* lying on the side, sliding straight on */
+      RD.rollTarget = (RD.crashDir || 1) * 1.08;
+      RD.om = 0;
     } else if (assist) {
-      const dT = clampr(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9), dErr = RD.d - dT;
-      const dDes = clampr(-.7 * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
-      const omDes = k * ds0 + 3.6 * (eDes - RD.e);
-      const tanNeed = omDes * (v * v + V0 * V0) / (G * Math.max(v, .5));
-      need = Math.abs(tanNeed) * fv; cmd = Math.atan(tanNeed) * fv;
-      RD.ratio = need / tanMax; cmd = clampr(cmd, -phiGrip * .985, phiGrip * .985);
+      /* Lane assist is a path-following controller, not an artificial
+         steering snap. Feed-forward follows road curvature; feedback
+         corrects lateral and heading error with bounded demand. */
+      const dTarget = clamp(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9);
+      const dError = RD.d - dTarget;
+      const eTarget = clamp(-Math.atan2(.95 * dError, Math.max(v, 3)), -.42, .42);
+      const headingCorrection = clamp(2.85 * (eTarget - RD.e), -1.25, 1.25);
+      omegaReq = k * ds + headingCorrection;
+      aLatReq = omegaReq * Math.max(v, 1.5);
     } else {
-      cmd = steer * PHI_USER * fv; need = Math.tan(Math.abs(cmd)); RD.ratio = need / tanMax; if (need > tanMax) cmd = Math.sign(cmd) * phiGrip;
+      /* At parking / low speed, handlebar angle steers the front wheel.
+         As speed builds, input requests lateral acceleration and therefore
+         a lean angle. A soft input curve gives finer control near centre. */
+      const u = Math.sign(steer) * Math.pow(Math.abs(steer), 1.28);
+      const slowDelta = u * .235;
+      const omegaSlow = v * Math.tan(slowDelta) / L_WB;
+      const aSlow = clamp(omegaSlow * v, -latMax * .76, latMax * .76);
+      const aFast = u * latMax * .84;
+      aLatReq = aSlow * (1 - speedBlend) + aFast * speedBlend;
+      omegaReq = aLatReq / Math.max(v, .8);
     }
-    /* grip budget exceeded for too long -> the tyre lets go: lowside */
-    if (!RD.crash) { if (RD.ratio > 1.04 && v > 6) RD.over += h; else RD.over = Math.max(0, RD.over - h * 1.5); if (RD.over > .55) doCrash('lowside', RD.phi >= 0 ? 1 : -1); }
-    /* lean dynamics */
-    const acc = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD; RD.phiD += acc * h; RD.phi += RD.phiD * h;
-    if (!RD.crash) RD.om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0);
-    /* kinematics */
-    RD.s += ds0 * h; RD.d += v * Math.sin(RD.e) * h; RD.e += (RD.om - k * ds0) * h;
-    if (!RD.crash) RD.e = clampr(RD.e, -1.2, 1.2);
-    /* barriers and verge */
-    RD.rail = 0; let extra = 0;
+
+    /* Requested roll follows the acceleration needed for the turn.
+       A small allowance above the friction limit lets the tyre model show
+       progressive saturation instead of clipping every command instantly. */
+    const requestedRatio = Math.abs(aLatReq) / latMax;
+    RD.ratio = requestedRatio;
+    const rollAccel = clamp(aLatReq, -latMax * 1.08, latMax * 1.08);
+    const rollTarget = RD.crash ? (RD.crashDir || 1) * 1.08 : Math.atan(rollAccel / (G * speedFactor));
+    RD.rollTarget = rollTarget;
+
+    /* Roll inertia and damping: the bike does not instantly snap to its
+       equilibrium lean. The transient steering term below creates the
+       short counter-steer phase as the chassis starts rolling. */
+    if (!RD.crash) {
+      const wn = 5.7 + 1.0 * speedBlend;
+      const rollAcc = wn * wn * (rollTarget - RD.phi) - 2 * ZETA * wn * RD.phiD;
+      RD.phiD += rollAcc * h;
+      RD.phi += RD.phiD * h;
+      RD.phi = clamp(RD.phi, -.98, .98);
+    } else {
+      RD.phiD *= Math.exp(-2.4 * h);
+      RD.phi += (RD.rollTarget - RD.phi) * (1 - Math.exp(-3.5 * h));
+    }
+
+    /* Tyre lateral force saturates at the combined-grip limit. The resulting
+       yaw rate falls short of the requested rate, so the motorcycle naturally
+       runs wider when the front/rear tyre cannot supply the required force. */
+    const aLatFree = G * Math.tan(RD.phi) * speedFactor;
+    const aLatActual = clamp(aLatFree, -latMax, latMax);
+    const omegaLean = aLatActual / Math.max(v, .8);
+    const omegaTarget = RD.crash ? 0 : omegaLean;
+    const yawHz = 5.0 + 3.0 * speedBlend;
+    RD.om += (omegaTarget - RD.om) * (1 - Math.exp(-yawHz * h));
+    RD.latG = aLatActual / G;
+    RD.gripUse = Math.min(2, Math.abs(aLatFree) / latMax);
+
+    const slipTarget = clamp((RD.gripUse - .90) / .38, 0, 1);
+    const slipHz = slipTarget > RD.tyreSlip ? 7.5 : 2.2;
+    RD.tyreSlip += (slipTarget - RD.tyreSlip) * (1 - Math.exp(-slipHz * h));
+    RD.slipAngle = RD.tyreSlip * (3.5 + 9 * Math.max(0, RD.gripUse - 1));
+
+    /* Sustained demand beyond available grip produces a lowside; short
+       transients produce tyre scrub and a wider line before a fall. */
+    if (!RD.crash) {
+      if ((requestedRatio > 1.16 || (RD.gripUse > 1.12 && RD.tyreSlip > .45)) && v > 9) RD.over += h;
+      else RD.over = Math.max(0, RD.over - h * 1.35);
+      if (RD.over > .44) doCrash('lowside', RD.phi >= 0 ? 1 : -1);
+    }
+
+    /* Curvilinear road coordinates: distance along the centreline, lateral
+       displacement, and heading relative to the road's local tangent. */
+    RD.s += ds * h;
+    RD.d += v * Math.sin(RD.e) * h;
+    RD.e += (RD.om - k * ds) * h;
+    if (!RD.crash) RD.e = clamp(RD.e, -1.25, 1.25);
+
+    /* Road edge / barrier interaction. */
+    RD.rail = 0;
+    let extra = 0;
     const m = mass();
     if (RD.d < lim.dmin || RD.d > lim.dmax) {
-      const left = RD.d < lim.dmin, vn = left ? -v * Math.sin(RD.e) : v * Math.sin(RD.e);
+      const left = RD.d < lim.dmin;
+      const vn = left ? -v * Math.sin(RD.e) : v * Math.sin(RD.e);
       RD.d = left ? lim.dmin : lim.dmax;
       if (vn > 7 && !RD.crash) doCrash('rail', left ? -1 : 1);
-      else { RD.rail = 1; RD.e *= Math.exp(-5 * h); extra += m * G * .5; if (!RD.crash && RD.phi * (left ? -1 : 1) > .35) RD.phiD -= (left ? -1 : 1) * 2 * h * 8; }
+      else {
+        RD.rail = 1;
+        RD.e *= Math.exp(-5 * h);
+        extra += m * G * .5;
+        if (!RD.crash && RD.phi * (left ? -1 : 1) > .35) RD.phiD -= (left ? -1 : 1) * 16 * h;
+      }
     }
     RD.off = Math.abs(RD.d) > 3.4;
-    if (RD.off && !RD.crash) extra += m * G * .09;
+    if (RD.off && !RD.crash) extra += m * G * (.09 + .18 * RD.tyreSlip);
     if (RD.crash) extra += m * G * (RD.kind === 'rail' ? .8 : .55);
     RD.sparks = RD.rail ? 1 : (RD.crash && v > 3 ? .6 : 0);
     return extra;
   }
+
   RD.update = function (dt, inp) {
     inp = inp || {};
-    const steer = clampr(+inp.steer || 0, -1, 1), assist = inp.assist !== false; RD.assist = assist; RD.steerCmd = steer;
-    const sdt = Math.max(0, Math.min(.25, dt)) * (S.tscale || 1), n = Math.max(1, Math.ceil(sdt * 120)), h = sdt / n; let extra = 0;
+    const steer = clamp(+inp.steer || 0, -1, 1);
+    const assist = inp.assist !== false;
+    RD.assist = assist; RD.steerCmd = steer;
+    const sdt = Math.max(0, Math.min(.25, dt)) * (S.tscale || 1);
+    const n = Math.max(1, Math.ceil(sdt * 120));
+    const h = sdt / n;
+    let extra = 0;
     for (let i = 0; i < n; i++) extra = sub(h, steer, assist);
+
     if (RD.crash) {
       RD.crashT += sdt;
-      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) { RD.reset({ s: RD.s, d: LANE }); S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0; RD.evt = 'respawn'; extra = 0; }
+      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) {
+        RD.reset({ s: RD.s, d: LANE });
+        S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0;
+        RD.evt = 'respawn'; extra = 0;
+      }
     }
     S.extF = extra;
-    const phiGrip = .8; S.steer = clampr(RD.phi / phiGrip, -1, 1);
-    /* visual handlebar angle: front-wheel angle needed for the current path curvature (+ a little countersteer feel while the lean changes) */
-    const v = Math.max(S.v || 0, .1), kAct = RD.om / v, tgt = clampr(Math.atan(L_WB * kAct) * 1.25 - RD.phiD * .03, -.35, .35);
-    RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 14);
+    S.steer = clamp(RD.phi / .80, -1, 1);
+
+    /* Front-wheel visual: low-speed direct steering, high-speed geometric
+       steering, plus a brief opposite-lock pulse while lean is building. */
+    const v = Math.max(S.v || 0, 0);
+    const blend = sstep(4, 14, v);
+    const slowBar = steer * .235 * (1 - blend);
+    const steadyBar = Math.atan(L_WB * RD.om / Math.max(v, 2.0)) * blend;
+    const counter = clamp(-RD.phiD * (.038 + .022 * blend), -.075, .075);
+    const targetBar = clamp(slowBar + steadyBar + counter, -.27, .27);
+    const steerHz = 13.5 - 3.0 * blend;
+    RD.steerVis += (targetBar - RD.steerVis) * (1 - Math.exp(-steerHz * Math.max(0, dt)));
+    RD.steerAngle = RD.steerVis;
+    RD.counterSteer = counter;
   };
-  /* world pose of the bike origin (on the road under the contact patches) */
+
   RD.pose = function (o) {
-    o = o || { pos: [0, 0, 0] }; W.pos(RD.s, RD.d, o.pos);
-    o.h = W.heading(RD.s) + RD.e; o.lean = RD.phi; o.grade = Math.atan(W.grade(RD.s)); o.bank = W.bank(RD.s);
+    o = o || { pos: [0, 0, 0] };
+    W.pos(RD.s, RD.d, o.pos);
+    o.h = W.heading(RD.s) + RD.e;
+    o.lean = RD.phi;
+    o.grade = Math.atan(W.grade(RD.s));
+    o.bank = W.bank(RD.s);
     return o;
   };
-  /* model matrix for drawBike: T(pos) Ry(-h) Rx(grade) Rz(-lean), wheelie pivots about the rear contact, stoppie about the front contact */
+
+  /* Model matrix: translate to the chassis, align to road grade, roll into
+     the turn, then apply wheelie / stoppie pivots about the axle contacts. */
   RD.bikeMatrix = function (M, P) {
-    const zr = (typeof K !== 'undefined' && K.axleR) ? K.axleR[2] : .6875, zf = (typeof K !== 'undefined' && K.axleF) ? K.axleF[2] : -.6875, DG = Math.PI / 180;
-    M4.id(M); M4.trans(M, P.pos[0], P.pos[1], P.pos[2]); M4.rotY(M, -P.h); M4.rotX(M, P.grade); M4.rotZ(M, -P.lean);
-    const fl = ((S.th || 0) + (S.sus || 0)) * DG, st = (S.stp || 0) * DG;
-    if (Math.abs(fl) > 1e-4) { M4.trans(M, 0, 0, zr); M4.rotX(M, fl); M4.trans(M, 0, 0, -zr); }
-    if (Math.abs(st) > 1e-4) { M4.trans(M, 0, 0, zf); M4.rotX(M, -st); M4.trans(M, 0, 0, -zf); }
+    const zr = (typeof K !== 'undefined' && K.axleR) ? K.axleR[2] : .6875;
+    const zf = (typeof K !== 'undefined' && K.axleF) ? K.axleF[2] : -.6875;
+    const DG = Math.PI / 180;
+    M4.id(M);
+    M4.trans(M, P.pos[0], P.pos[1], P.pos[2]);
+    M4.rotY(M, -P.h);
+    M4.rotX(M, P.grade);
+    M4.rotZ(M, P.bank - P.lean);
+    const fl = ((S.th || 0) + (S.sus || 0)) * DG;
+    const st = (S.stp || 0) * DG;
+    if (Math.abs(fl) > 1e-4) {
+      M4.trans(M, 0, 0, zr); M4.rotX(M, fl); M4.trans(M, 0, 0, -zr);
+    }
+    if (Math.abs(st) > 1e-4) {
+      M4.trans(M, 0, 0, zf); M4.rotX(M, -st); M4.trans(M, 0, 0, -zf);
+    }
     return M;
   };
   return RD;
-}
-
-/* ---- src/50_dash.js ---- */
-/* ===== 50_dash.js — the bike's TFT: a 512x427 logical canvas (aspect of the model's display face, 114 x 96 mm) drawn like the game's race-style dash, shown with the self-lit display material.
-   v2 (mobile cost): the dash is split into 3 horizontal BANDS (rpm bar | speed + gear | rpm number, time, info strip). Each band has its own small canvas, a pre-rendered static
-   layer (background + labels, drawn once per size), a "signature" of the values it shows (repaint only when one changed) and its own partial texture upload (texSubImage2D at its y offset).
-   A typical frame repaints 0-1 band instead of the whole 512x427 (875 KB) every 33 ms. The texture size follows the quality tier (size 1 / .75 / .5): on a phone the display covers
-   only ~150-300 screen pixels, and a 512 px texture minified without mip-maps would shimmer. Drawing code uses LOGICAL 512x427 coordinates at every size. ===== */
-function createDash(R, opt) {
-  opt = opt || {};
-  const LW = 512, LH = 427, BY = [0, 148, 300, LH];                       /* logical band boundaries: no glyph crosses them (bars+ticks | speed+gear box | rpm+time+info strip) */
-  const MONO = '"JetBrains Mono","SF Mono",Menlo,Consolas,"Courier New",monospace';
-  const SEGN = 72, X0 = 16, X1 = 496, YB = 118;
-  const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const D = { tex: null, W: LW, H: LH, size: 0, paints: 0, uploads: 0 };
-  let hz = 30, last = -1e9, TW = 0, TH = 0, bands = [];
-  const kfmt = r => r < 1000 ? String(r) : Math.floor(r / 1000) + ',' + String(r % 1000).padStart(3, '0');   /* = toLocaleString('en-US') for the integers shown here */
-
-  /* ---- static layers: background + the labels that never change (only shown while the key is on) ---- */
-  function paintStatic(i, g) {
-    g.fillStyle = '#05080c'; g.fillRect(0, 0, LW, LH);
-    if (i === 0) {                                                            /* rpm scale numerals */
-      g.fillStyle = '#6d7f8c'; g.font = '14px ' + MONO; g.textAlign = 'center';
-      for (let r = 0; r <= TMAX; r += 2000) g.fillText(String(r / 1000), X0 + (X1 - X0) * r / TMAX, YB + 20);
-    } else if (i === 1) {
-      g.textAlign = 'left'; g.fillStyle = '#7d93a3'; g.font = '20px ' + MONO; g.fillText('km/h', 22, 288);
-    } else {
-      g.textAlign = 'center'; g.fillStyle = '#7d93a3'; g.font = '16px ' + MONO; g.fillText('TIME', 256, 362);
-    }
-  }
-  /* info-strip frame + its labels + separators: transparent layer, blitted over the lower edge of the time digits (as in the original single-canvas paint order) */
-  function paintStrip(g) {
-    rr(g, 14, 376, 484, 40, 9); g.fillStyle = '#0b141b'; g.fill();
-    g.textAlign = 'center'; g.fillStyle = '#7d93a3'; g.font = '12px ' + MONO;
-    ['MODE', 'ECT', 'TC', 'FUEL'].forEach((t, i) => g.fillText(t, 14 + 121 * (i + .5), 390));
-    g.fillStyle = '#1d3342'; for (let i = 1; i < 4; i++) g.fillRect(14 + 121 * i, 382, 1, 28);
-  }
-
-  /* ---- this frame's snapshot of everything the dash shows, and one signature per band ---- */
-  function snap(now) {
-    const on = !!S.key, flash = on && S.run && S.lim && Math.floor(now / 90) % 2 === 0;
-    const rpm = RPMW(S.w), shown = S.selfT > 0 ? TMAX * Math.sin(Math.PI * (1 - S.selfT / 1.8)) : (on ? rpm : 0);
-    const n = Math.max(0, Math.min(SEGN, Math.ceil(shown / 250 - .001)));
-    const tt = Math.floor((RUN.st === 'running' || RUN.st === 'ready' ? RUN.t : driveT) * 10);
-    return { on, flash, n, spd: Math.round(S.v * 3.6 * SPEEDO), gear: S.gear, shiftNow: !!(S.run && shown >= SHL[8]), rpm10: Math.round(shown / 10) * 10,
-      tm: Math.floor(tt / 600) + ':' + ((tt % 600) / 10).toFixed(1).padStart(4, '0'), mode: MODES[S.mode] ? MODES[S.mode].n : '-', ect: Math.round(S.ect), tc: opts.tc ? String(opts.tc) : 'OFF', fuel: S.fuel.toFixed(1) + 'L' };
-  }
-  const SIG = [
-    t => t.on + '|' + t.n + '|' + t.flash,
-    t => t.on + '|' + t.spd + '|' + t.gear + '|' + t.shiftNow,
-    t => t.on + '|' + t.rpm10 + '|' + t.tm + '|' + t.mode + '|' + t.ect + '|' + t.tc + '|' + t.fuel
-  ];
-  function paintDyn(i, g, t, b) {
-    if (!t.on) { if (i < 2) { g.fillStyle = 'rgba(40,60,80,.10)'; g.fillRect(0, 0, LW, 180); } return; }
-    if (i === 0) {
-      for (let k = 0; k < SEGN; k++) {
-        const r = k * 250, h = 14 + 84 * Math.pow((k + 1) / SEGN, 1.5), x = X0 + (X1 - X0) * k / SEGN, w = (X1 - X0) / SEGN - 1.6, red = r >= LIMIT, warn = r >= LIMIT - 2000;
-        g.fillStyle = k < t.n ? (t.flash || red ? '#ff4545' : warn ? '#ffb21f' : '#52c4ff') : (red ? '#2a1214' : '#14212b'); g.fillRect(x, YB - h, w, h);
-      }
-    } else if (i === 1) {
-      g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = 'bold 118px ' + MONO; g.fillText(String(t.spd), 16, 258);
-      rr(g, 352, 150, 144, 146, 14); g.fillStyle = t.shiftNow ? '#3a1416' : '#0b141b'; g.fill(); g.lineWidth = 3; g.strokeStyle = t.shiftNow ? '#ff4545' : '#1d3342'; g.stroke();
-      g.textAlign = 'center'; g.fillStyle = '#7d93a3'; g.font = '16px ' + MONO; g.fillText('GEAR', 424, 176);
-      g.fillStyle = t.gear === 0 ? '#52e08a' : '#52c4ff'; g.font = 'bold 104px ' + MONO; g.fillText(t.gear === 0 ? 'N' : String(t.gear), 424, 276);
-    } else {
-      g.textAlign = 'center'; g.fillStyle = '#d7e6f0'; g.font = 'bold 40px ' + MONO; g.fillText(kfmt(t.rpm10) + ' rpm', 256, 338);
-      g.font = 'bold 22px ' + MONO; g.fillText(t.tm, 256, 384);
-      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(b.strip, 0, 0); g.setTransform(D.size, 0, 0, D.size, 0, -b.y0);      /* strip over the time digits' lower edge */
-      const cells = [t.mode, t.ect + '°', t.tc, t.fuel];
-      cells.forEach((c, k) => { g.fillStyle = t.ect > 105 && k === 1 ? '#ff4545' : '#d7e6f0'; g.font = 'bold 17px ' + MONO; g.fillText(c, 14 + 121 * (k + .5), 408); });
-    }
-  }
-  function paintBand(i, t) {
-    const b = bands[i], g = b.g; g.setTransform(1, 0, 0, 1, 0, 0);
-    if (t.on) g.drawImage(b.sc, 0, 0); else { g.fillStyle = '#05080c'; g.fillRect(0, 0, TW, b.h); }
-    g.setTransform(D.size, 0, 0, D.size, 0, -b.y0);
-    paintDyn(i, g, t, b); D.paints++;
-    R.texUpdate(D.tex, b.cv, 0, b.y0); D.uploads++;
-  }
-
-  /* ---- (re)allocate everything for a size factor (1, .75 or .5); returns the new texture (D.tex) ---- */
-  D.setSize = function (sz) {
-    sz = sz || 1; if (sz === D.size) return D.tex;
-    const old = D.tex; TW = Math.round(LW * sz); TH = Math.round(LH * sz); D.size = sz; bands = [];
-    for (let i = 0; i < 3; i++) {
-      const y0 = Math.round(BY[i] * sz), y1 = i === 2 ? TH : Math.round(BY[i + 1] * sz), h = y1 - y0;
-      const b = { cv: mk(TW, h), sc: mk(TW, h), y0, h, sig: null }, tf = c => c.setTransform(sz, 0, 0, sz, 0, -y0);
-      b.g = b.cv.getContext('2d'); const sg = b.sc.getContext('2d'); tf(sg); paintStatic(i, sg);
-      if (i === 2) { b.strip = mk(TW, h); const s2 = b.strip.getContext('2d'); tf(s2); paintStrip(s2); }
-      bands.push(b);
-    }
-    D.tex = R.tex(TW, TH, null, { mip: false });
-    D.redraw(0);
-    if (old) R.gl.deleteTexture(old);
-    return D.tex;
-  };
-  D.setRate = h => { hz = h; };
-  /* call every frame: repaints only the bands whose values changed, at most `hz` times per second. Returns the number of bands repainted. */
-  D.draw = function (now) {
-    if (now - last < 1000 / hz) return 0; last = now;
-    const t = snap(now); let c = 0;
-    for (let i = 0; i < 3; i++) { const sg = SIG[i](t); if (sg !== bands[i].sig) { bands[i].sig = sg; paintBand(i, t); c++; } }
-    return c;
-  };
-  D.redraw = function (now) { const t = snap(now); for (let i = 0; i < 3; i++) { bands[i].sig = SIG[i](t); paintBand(i, t); } };
-  /* all three bands stacked into one canvas (tests / screenshots only) */
-  D.compose = function () { const c = mk(TW, TH), g = c.getContext('2d'); for (const b of bands) g.drawImage(b.cv, 0, b.y0); return c; };
-  D.setSize(opt.size || 1);
-  return D;
 }
 
 /* ---- src/60_cam.js ---- */
@@ -6790,9 +6391,9 @@ function r6DecodeAsset(S) {
 /* ===== 90_main.js — glue: the 3D world inside the ORIGINAL ECU game (v0) =====
    This file is concatenated after the 3D modules inside one function scope that is itself inserted AFTER v0's own script, so the game's
    variables (S, U, RUN, opts, MODES, SURF, tyreMu, MASS_DRY, FUEL_RHO, RPMW, TMAX, LIMIT, SHL, SPEEDO, driveT, POV, VM, drawPOV, ...) are visible here.
-   What it changes in the game: only drawPOV (the 2D road scene) is replaced by the 3D scene; v0's physics, ECU, dyno, sound and controls are untouched.
+   What it changes in the game: it plugs the 3D scene into v0's per-frame drawPOV() hook (the 3D scene is the only scene); v0's physics, ECU, dyno, sound and controls are untouched.
    The bike's longitudinal physics stays v0's step(); the 3D ride module adds lateral/lean physics and pushes back ONE extra force (S.extF, 0 on a clear road).
-   Safety: v0's frame loop has no try/catch, so every call into the 3D code is wrapped; on any error / lost WebGL context the old 2D scene takes over again and the game keeps running. */
+   Safety: v0's frame loop has no try/catch, so every call into the 3D code is wrapped; on any error / lost WebGL context the 3D scene stops (the game keeps running) and can be restarted with the "โหลดฉาก 3D ใหม่" button. */
 const byId = id => document.getElementById(id);
 const QS = new URLSearchParams(location.search), UA = navigator.userAgent;
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(UA) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(UA));
@@ -6803,17 +6404,17 @@ const AA = QS.get('aa') !== null ? QS.get('aa') !== '0' : (!MOBILE || IOS);
 const RES_Q = QS.get('res'), RES_H = RES_Q === 'native' ? 0 : (+RES_Q >= 360 ? Math.min(+RES_Q, 2160) : 1080), MAX_PX = 3.2e6;
 const dashSize = q => q >= 2 ? 1.25 : q === 1 ? 1 : .75;
 const START_S = 120, TODS = [.14, .5, .82, .95], TODN = ['เช้า', 'กลางวัน', 'เย็น', 'ค่ำ'];
-/* state: idle -> loading -> on | off (WebGL missing / failed) | lost (context lost / error, can be retried) | manual (switched off by the player) */
+/* state: idle -> loading -> on | off (WebGL missing / failed) | lost (context lost / error, can be retried) */
 /* the floating controls / strip toggle (src/85_pads.js) are a separate script; null when it is missing or failed to start. Only the steering arrows feed into this scene (I.btn). */
 const PADS = window.__r3pads || null;
-const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '1.1', pads: PADS };
-const CFG_KEY = 'ecuLab.r6.3d.v1', cfg = { cam: 0, tod: 1, assist: true, off: false };
+const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '2.0', pads: PADS };
+const CFG_KEY = 'ecuLab.r6.3d.v1', cfg = { cam: 0, tod: 1, assist: true };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (_) { }
+delete cfg.off;   /* saves from before the 2D scene was removed may still carry the old "3D off" switch: ignore it */
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (_) { } };
 
-const cluster = byId('cluster'), scene = cluster && cluster.querySelector('.povScene'), cv2d = byId('povCanvas');
-const old2D = typeof drawPOV === 'function' ? drawPOV : null;
-if (!cluster || !scene || !cv2d || !old2D || typeof createRenderer !== 'function') { G3.state = 'off'; G3.reason = 'host-missing'; return; }
+const cluster = byId('cluster'), scene = cluster && cluster.querySelector('.povScene');
+if (!cluster || !scene || typeof drawPOV !== 'function' || typeof createRenderer !== 'function') { G3.state = 'off'; G3.reason = 'host-missing'; return; }
 
 let R = null, W = null, RD = null, B = null, G = null, CM = null, I = null, dash = null, cv = null;
 let needResize = false, upWait = 5, sinceUp = 99, scale = 1, todI = Math.max(0, Math.min(3, cfg.tod | 0)), tod = TODS[todI], frameMs = 16.7, slowT = 0, fastT = 0, visible = true, lastOp = -1, lastAssist = true, toastT = 0, tPrev = 0, io = null, ro = null;
@@ -6831,10 +6432,9 @@ function buildUI() {
     '<div id="r3Menu" hidden>' +
     '<button type="button" id="r3Tod" aria-label="เปลี่ยนเวลาในฉาก (ปุ่ม T)">เวลา: กลางวัน</button>' +
     '<button type="button" id="r3Home" aria-label="กลับไปจุดออกตัวบนถนนตรง">กลับจุดออกตัว</button>' +
-    '<button type="button" id="r3Off" aria-label="ปิดฉาก 3D (ใช้ฉาก 2D เดิม)">ปิดฉาก 3D</button>' +
     '<button type="button" id="r3Info" aria-label="เครดิตและข้อมูลโมเดล">เครดิตโมเดล</button>' +
     '</div></div>' +
-    '<button type="button" id="r3On" hidden aria-label="เปิดฉาก 3D">เปิดฉาก 3D</button>' +
+    '<button type="button" id="r3On" hidden aria-label="โหลดฉาก 3D ใหม่">โหลดฉาก 3D ใหม่</button>' +
     '<div id="r3dToast" role="status" aria-live="polite"></div>' +
     '<div id="r3dBanner" role="alert"></div>' +
     '<div id="r3dPill" role="status" hidden></div>');
@@ -6847,14 +6447,13 @@ function buildUI() {
     '<p><b>เอนจิน/ถนน/ฟิสิกส์ด้านข้าง:</b> เขียนใหม่สำหรับเกมนี้ (WebGL ล้วน ไม่ใช้ไลบรารีภายนอก) — ถนนภูเขาญี่ปุ่นสร้างแบบโปรซีเดอรัล; ระบบ ECU / ไดโน / ฟิสิกส์ตามยาว / เสียงเครื่อง เป็นของเกมเดิมทั้งหมด</p>' +
     '<p><button type="button" id="r3Show">เปิดโชว์รูม (ดูโมเดลต้นฉบับบน Sketchfab — ต้องต่ออินเทอร์เน็ต)</button></p>' +
     '<div id="r3ShowBox"></div></div></div></div>');
-  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), off: byId('r3Off'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov') };
+  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov') };
   ui.cam.onclick = () => nextCam();
   ui.assist.onclick = () => setAssist(!I.assist);
   ui.more.onclick = () => { const o = ui.menu.hidden; ui.menu.hidden = !o; ui.more.setAttribute('aria-expanded', String(o)); };
   ui.tod.onclick = () => cycleTod();
   ui.home.onclick = () => goStart();
-  ui.off.onclick = () => { cfg.off = true; saveCfg(); leave3D('manual'); };
-  ui.on.onclick = () => { cfg.off = false; saveCfg(); boot3D(); };
+  ui.on.onclick = () => boot3D();
   ui.info.onclick = () => { ui.ov.hidden = false; };
   byId('r3OvX').onclick = () => { ui.ov.hidden = true; byId('r3ShowBox').innerHTML = ''; };
   byId('r3Show').onclick = () => {
@@ -6873,7 +6472,7 @@ function pill(t) { if (!ui) return; ui.pill.hidden = !t; ui.pill.textContent = t
 function syncUI() {
   if (!ui) return; const on = G3.state === 'on';
   ui.cam.hidden = ui.assist.hidden = ui.more.hidden = !on; if (!on) { ui.menu.hidden = true; ui.more.setAttribute('aria-expanded', 'false'); }
-  ui.on.hidden = !(G3.state === 'lost' || G3.state === 'manual');
+  ui.on.hidden = G3.state !== 'lost';
   ui.tod.textContent = 'เวลา: ' + TODN[todI]; ui.assist.setAttribute('aria-pressed', String(I ? I.assist : cfg.assist));
 }
 function setAssist(a) { I.assist = !!a; }
@@ -6907,7 +6506,7 @@ function setQuality(q) { q = Math.max(0, Math.min(2, q)); R.setQuality(q); W.set
 const tick = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------------- start / stop ---------------- */
-function show2D(on) { cluster.classList.toggle('g3d', !on); if (on) { cv2d.style.display = ''; } }
+function showScene(on) { cluster.classList.toggle('g3d', !!on); }
 function dispose3D() {
   try { if (I && I.dispose) I.dispose(); } catch (_) { }
   try { if (io) io.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', onWinResize); } catch (_) { } io = ro = null;
@@ -6917,10 +6516,10 @@ function dispose3D() {
   R = W = RD = B = G = CM = I = dash = cv = null; G3.R = G3.W = G3.RD = G3.CM = G3.I = G3.dash = null;
 }
 function leave3D(reason) {
-  const was = G3.state; dispose3D(); G3.state = reason === 'manual' ? 'manual' : 'lost'; G3.reason = reason; show2D(true); pill(''); S.extF = 0; S.steer = 0;
+  const was = G3.state; dispose3D(); G3.state = 'lost'; G3.reason = reason; showScene(false); S.extF = 0; S.steer = 0;
+  pill('ฉาก 3D หยุดทำงาน — แตะ “โหลดฉาก 3D ใหม่”');
   if (ui) { ui.banner.classList.remove('on'); syncUI(); }
-  if (reason === 'manual') toast('ใช้ฉาก 2D เดิมแล้ว');
-  else if (was !== 'lost') toast('ฉาก 3D หยุด (' + reason + ') — กลับไปใช้ฉาก 2D เดิม แตะ “เปิดฉาก 3D” เพื่อลองใหม่');
+  if (was !== 'lost') toast('ฉาก 3D หยุด (' + reason + ') — แตะ “โหลดฉาก 3D ใหม่” เพื่อลองใหม่');
 }
 function fail3D(e) { G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D]', e); } catch (_) { } leave3D('error'); }
 
@@ -6932,7 +6531,7 @@ async function boot3D() {
     c = document.createElement('canvas'); c.id = 'gl3d'; c.setAttribute('aria-hidden', 'true');
     const q0 = QS.get('q') !== null ? Math.max(0, Math.min(2, +QS.get('q'))) : (MOBILE ? 1 : 2);
     r = createRenderer(c, { aa: AA, keep: QS.get('keep') === '1', vao: QS.get('vao') !== '0', quality: q0 });
-    if (!r) { G3.state = 'off'; G3.reason = 'no-webgl'; pill(''); toast('เครื่องนี้เปิด WebGL ไม่ได้ — ใช้ฉาก 2D เดิม'); syncUI(); if (ui) ui.on.hidden = true; return; }
+    if (!r) { G3.state = 'off'; G3.reason = 'no-webgl'; pill('เครื่องนี้เปิด WebGL ไม่ได้ จึงแสดงฉาก 3D ไม่ได้'); toast('เครื่องนี้เปิด WebGL ไม่ได้ — แสดงฉาก 3D ไม่ได้'); syncUI(); return; }
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (G3.state === 'on' || G3.state === 'loading') leave3D('context-lost'); });
     await tick(20);
     const A = await r6DecodeAsset(JSON.parse(byId('r6asset').textContent));
@@ -6953,7 +6552,7 @@ async function boot3D() {
     if (QS.get('t') !== null) { tod = +QS.get('t'); }
     K.grip = [0.27, 0.85, -0.356]; K.eye = [0, 1.25, -0.02];
     scale = QS.get('scale') ? +QS.get('scale') : 1; G3.scale = scale; G3.q = R.q;
-    scene.insertBefore(cv, cv2d); show2D(false); resize();
+    scene.appendChild(cv); showScene(true); resize();
     RD.pose(P); for (let i = 0; i < 40; i++) W.update(RD.s, [P.pos[0], P.pos[1] + 1.3, P.pos[2]]);
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => { needResize = true; }); ro.observe(scene); }
     window.addEventListener('resize', onWinResize);
@@ -6963,7 +6562,7 @@ async function boot3D() {
     G3.state = 'on'; pill(''); syncUI();
   } catch (e) {
     G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D boot]', e); } catch (_) { }
-    try { if (r) r.dispose(); } catch (_) { } dispose3D(); G3.state = 'lost'; G3.reason = 'boot-error'; show2D(true); pill(''); syncUI(); toast('โหลดฉาก 3D ไม่สำเร็จ — ใช้ฉาก 2D เดิม');
+    try { if (r) r.dispose(); } catch (_) { } dispose3D(); G3.state = 'lost'; G3.reason = 'boot-error'; showScene(false); pill('โหลดฉาก 3D ไม่สำเร็จ — แตะ “โหลดฉาก 3D ใหม่”'); syncUI(); toast('โหลดฉาก 3D ไม่สำเร็จ — แตะ “โหลดฉาก 3D ใหม่” เพื่อลองใหม่');
   }
 }
 
@@ -6996,7 +6595,7 @@ function frame3D(now, dt) {
   R.useMain(cam.near, cam.far); R.pass('opaque'); M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
   drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh); mark('bike');
   G3.frames++; G3.draws = R.draws; G3.tris = Math.round(R.tris);
-  /* key off: the scene is dimmed like the original cluster; key on: it fades in over 0.85 s (same timing as v0's 2D scene) */
+  /* key off: the scene is dimmed like the original cluster; key on: it fades in over 0.85 s */
   const op = keyOn ? .62 + .38 * Math.max(0, Math.min(1, (now - POV.fadeAt) / 850)) : .62;
   if (Math.abs(op - lastOp) > .01) { lastOp = op; cv.style.opacity = op.toFixed(2); }
   /* adaptive resolution / quality from the smoothed frame time (the whole game's frame, not only the 3D part) */
@@ -7017,18 +6616,15 @@ function frame3D(now, dt) {
 
 /* the hook: v0's frame() calls drawPOV(now, dt) once per frame */
 drawPOV = function (now, dt) {
-  if (G3.state !== 'on') return old2D(now, dt);
-  try { frame3D(now, dt); } catch (e) { fail3D(e); try { old2D(now, dt); } catch (_) { } }
+  if (G3.state !== 'on') return;
+  try { frame3D(now, dt); } catch (e) { fail3D(e); }
 };
-G3.old2D = old2D;
 
 /* when the phone comes back from the background WebGL is often gone: rebuild it once the page is visible again */
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && G3.state === 'lost' && G3.reason === 'context-lost' && !cfg.off) setTimeout(boot3D, 300); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && G3.state === 'lost' && G3.reason === 'context-lost') setTimeout(boot3D, 300); });
 
-/* start (after v0's first frame so the page is interactive at once; ?r3d=0 keeps the original 2D scene, for comparison tests) */
-if (QS.get('r3d') === '0') { G3.state = 'off'; G3.reason = 'disabled-by-url'; }
-else if (cfg.off) { buildUI(); G3.state = 'manual'; G3.reason = 'manual'; syncUI(); }
-else setTimeout(boot3D, 60);
+/* start (after v0's first frame so the page is interactive at once) */
+setTimeout(boot3D, 60);
 
 })();
 </script>
