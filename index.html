@@ -1117,7 +1117,7 @@ html.hud #r3dTools>button{min-height:34px;font-size:11px;padding:3px 9px}
 html.hud #r3Menu{top:auto;bottom:0;right:calc(100% + 6px);min-width:120px}
 html.hud #r3On{top:calc(var(--st) + 100px);right:var(--sr)}
 /* toast, banner, loading pill */
-#r3dToast,#r3dBanner,#r3dPill,#r3ProHud{position:absolute;z-index:3;pointer-events:none;text-align:center}
+#r3dToast,#r3dBanner,#r3dPill{position:absolute;z-index:3;pointer-events:none;text-align:center}
 #r3dToast{left:50%;top:22px;transform:translateX(-50%);max-width:80%;padding:5px 12px;border-radius:999px;background:rgba(8,14,20,.72);color:#e8f1f8;font-size:12px;opacity:0;transition:opacity .3s}
 #r3dToast.on{opacity:1}
 #r3dBanner{left:50%;top:36%;transform:translate(-50%,-50%);max-width:86%;padding:10px 16px;border-radius:12px;background:rgba(120,10,16,.80);border:1px solid rgba(255,120,120,.6);color:#fff;font-size:15px;font-weight:700;opacity:0;transition:opacity .25s}
@@ -1127,8 +1127,6 @@ html.hud #r3On{top:calc(var(--st) + 100px);right:var(--sr)}
 html.hud #r3dToast{top:calc(var(--st) + 26px)}
 html.hud #r3dBanner{top:calc((100% - var(--deckH)) * .4)}
 html.hud #r3dPill{bottom:calc(var(--deckH) + 10px);left:var(--sl)}
-#r3ProHud{left:22px;bottom:18px;padding:5px 9px;border:1px solid rgba(160,200,230,.24);border-radius:9px;background:rgba(8,14,20,.72);color:#d8e9f4;font:500 10px/1.35 ui-monospace,monospace;letter-spacing:.02em}
-html.hud #r3ProHud{left:var(--sl);bottom:calc(var(--deckH) + 10px);font-size:10px}
 /* credits / showroom overlay */
 .r3ov{position:fixed;inset:0;z-index:90;background:rgba(3,6,10,.95);display:flex;align-items:stretch;justify-content:center;padding:max(12px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
 .r3ov[hidden]{display:none}
@@ -5491,7 +5489,7 @@ function buildR6(R) {
    brake, clutch, tps (0..1), rider (bool), hideHead + hideTorso (bool: first-person view), dashTex }.
    Mb = world matrix of the bike frame, Msh = ground shadow matrix.
    ===================================================================================================== */
-const _MA = M4.id(), _MB = M4.id(), _MC = M4.id(), _MS = M4.id(), _MG = M4.id(), _MR = M4.id(), _MH = M4.id();
+const _MA = M4.id(), _MB = M4.id(), _MC = M4.id(), _MS = M4.id(), _MG = M4.id();
 const RIDER = { hipJ: [.145, .955, .345], shJ: [.205, 1.155, -.060], armPole: [.80, -.10, .30], legPole: [.12, .25, -.96], wrist: [0, .060, .098], ankle: [0, .095, .060] };
 /* frame for a limb mesh: +Y = p0 -> p1, +X = the rider's right (projected), +Z = X cross Y. Same orientation for both sides, so side-specific details (sliders) stay on the right side. */
 function limbFrame(o, p0, p1) {
@@ -5501,32 +5499,21 @@ function limbFrame(o, p0, p1) {
 }
 function poseRider(R, B, st, Mb, Ms) {
   const Rd = B.rider, g = K.grip, tw = (st.tps || 0) * 0.9;
-  const hx = clampf(st.riderX || 0, -.19, .19), drop = clampf(st.riderDrop || 0, 0, .06);
-  const back = clampf(st.riderBack || 0, -.07, .02), roll = clampf(st.riderRoll || 0, -.18, .18);
-  const turn = Math.sign(hx), knee = clampf(st.kneeOut || 0, 0, 1);
-  /* Upper body rotates about the pelvis and shifts to the inside of the turn. */
-  M4.copy(_MR, Mb); M4.trans(_MR, 0, .93, .36); M4.rotZ(_MR, roll);
-  M4.trans(_MR, hx * .78, -drop, back); M4.rotX(_MR, st.riderPitch || 0); M4.trans(_MR, 0, -.93, -.36);
-  if (!st.hideTorso) R.draw(Rd.torso, _MR, null, null, 1);
-  /* The head counter-rolls slightly to keep the rider's sightline more stable. */
-  M4.copy(_MH, _MR); M4.trans(_MH, 0, .385, -.485); M4.rotZ(_MH, clampf(st.headRoll || 0, -.12, .12)); M4.trans(_MH, 0, -.385, .485);
-  if (!st.hideHead) R.draw(Rd.helmet, _MH, null, null, 1);
+  if (!st.hideTorso) R.draw(Rd.torso, Mb, null, null, 1);
+  if (!st.hideHead) R.draw(Rd.helmet, Mb, null, null, 1);
   for (const s of [-1, 1]) {
     const si = s > 0 ? 1 : 0;
-    /* Gloves remain attached to the independently steered handlebar. */
+    /* glove rides on the bars (and the right one rolls with the throttle) */
     M4.copy(_MG, Ms); M4.trans(_MG, s * g[0], g[1], g[2]); if (s > 0) M4.rotX(_MG, tw);
     const wrist = M4.xf(_MG, RIDER.wrist[0], RIDER.wrist[1], RIDER.wrist[2]);
     M4.mul(_MA, Mb, _MG); R.draw(s > 0 ? Rd.gloveR : Rd.gloveL, _MA, null, null, 1);
-    const sh = [s * RIDER.shJ[0] + hx * .62, RIDER.shJ[1] - drop * .42, RIDER.shJ[2] + back * .55];
-    const el = ik2(sh, wrist, .30, .27, [s * RIDER.armPole[0] + hx * .35, RIDER.armPole[1], RIDER.armPole[2]]);
+    const sh = [s * RIDER.shJ[0], RIDER.shJ[1], RIDER.shJ[2]];
+    const el = ik2(sh, wrist, .30, .27, [s * RIDER.armPole[0], RIDER.armPole[1], RIDER.armPole[2]]);
     M4.mul(_MA, Mb, limbFrame(_MB, sh, el)); R.draw(Rd.armU[si], _MA, null, null, 1);
     M4.mul(_MA, Mb, limbFrame(_MB, el, wrist)); R.draw(Rd.armF[si], _MA, null, null, 1);
-    /* Hips move less than the shoulders; the inside knee opens farther during hang-off. */
-    const hip = [s * RIDER.hipJ[0] + hx * .38, RIDER.hipJ[1] - drop * .18, RIDER.hipJ[2] + back * .2];
-    const insideKnee = turn && s === turn ? knee : 0;
-    const ank = [s * .205, K.pegY + RIDER.ankle[1], K.pegZ + RIDER.ankle[2]];
-    const pole = [s * (.12 + insideKnee * .16), .25 - insideKnee * .045, -.96];
-    const kn = ik2(hip, ank, .42, .42, pole);
+    /* legs: hip - knee - ankle, ankle on the peg */
+    const hip = [s * RIDER.hipJ[0], RIDER.hipJ[1], RIDER.hipJ[2]], ank = [s * .205, K.pegY + RIDER.ankle[1], K.pegZ + RIDER.ankle[2]];
+    const kn = ik2(hip, ank, .42, .42, [s * RIDER.legPole[0], RIDER.legPole[1], RIDER.legPole[2]]);
     M4.mul(_MA, Mb, limbFrame(_MB, hip, kn)); R.draw(Rd.thigh[si], _MA, null, null, 1);
     M4.mul(_MA, Mb, limbFrame(_MB, kn, ank)); R.draw(Rd.shin[si], _MA, null, null, 1);
     M4.id(_MB); _MB[12] = ank[0]; _MB[13] = ank[1] - .060; _MB[14] = ank[2] - .015; M4.mul(_MA, Mb, _MB); R.draw(Rd.boot, _MA, null, null, 1);
@@ -6000,251 +5987,67 @@ function createWorld(R, opt) {
 }
 
 /* ---- src/40_ride.js ---- */
-/* ===== 40_ride.js — Pro-style motorcycle dynamics v4 =====
-   Deterministic fixed-substep simulation for the R6 game.
-   Includes roll/yaw response, rider mass shift, front/rear tyre slip and grip,
-   longitudinal load transfer, suspension response and steering self-alignment.
-   This is a game-oriented semi-empirical model; it is not an OEM/MotoGP tyre-data solver.
-*/
+/* ===== 40_ride.js — lateral / lean physics on the road path (additive to the v0 longitudinal model) =====
+   Reads the game's S (speed S.v, longitudinal accel S.accS, tyre temp S.tyT, surface S.surf, S.tscale), U, SURF, tyreMu.
+   Writes S.steer (-1..1) and S.extF (extra opposing force in N: rail scrape, gravel, crash slide; v0's Fres adds it).
+   Path coordinates: s = arclength along the road, d = lateral offset (+ right), e = heading error vs the road tangent, phi = lean (+ right).
+     ds = v cos e /(1 - k d) · dd = v sin e · de = omega - k ds · omega = g tan(phi) v /(v^2 + v0^2)   (steady-turn relation, v0 regularises v->0)
+   Lean follows its demand as a 2nd-order system (wn ~ 8 rad/s, zeta ~ 0.9). Grip: tan(phi_max) = 0.92 mu_eff sqrt(1-(a_long/(mu_eff g))^2). */
 function createRide(W) {
-  const RD = {
-    s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, phiTarget: 0,
-    om: 0, beta: 0, ay: 0, v: 0, kappa: 0,
-    crash: false, crashT: 0, kind: '', rail: 0, off: false,
-    sparks: 0, ratio: 0, ratioF: 0, ratioR: 0, gripF: 0, gripR: 0,
-    assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0,
-    steerRate: 0, slipLevel: 0,
-    slipAngleF: 0, slipAngleR: 0, slipF: 0, slipR: 0,
-    fyF: 0, fyR: 0, fzF: 0, fzR: 0, frontLoad: .48, rearLoad: .52,
-    suspF: .038, suspR: .040, suspFD: 0, suspRD: 0,
-    pitch: 0, pitchD: 0, hang: 0, hangD: 0, riderX: 0,
-    riderRoll: 0, headRoll: 0, riderPitch: 0, riderDrop: 0,
-    riderBack: 0, kneeOut: 0, riderComp: 0, combinedLean: 0,
-    alphaF: 0, alphaR: 0, tireUseF: 0, tireUseR: 0
-  };
-  const G = 9.80665, V0 = 3, ZE = .93, PHI_USER = .80;
-  const LANE = -1.5, L_WB = 1.375, CG_H = .56;
-  const L_F = .62, L_R = L_WB - L_F;
-  const RIDER_MASS_FRAC = .18;
-  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-  const expStep = (rate, h) => 1 - Math.exp(-Math.max(0, rate) * h);
-  const smooth = (a, b, x) => {
-    const t = clamp((x - a) / Math.max(1e-6, b - a), 0, 1);
-    return t * t * (3 - 2 * t);
-  };
-  const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : 250) +
-    (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
-
+  const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0 };
+  const G = 9.80665, V0 = 3, WN = 8, ZE = .9, PHI_USER = .80, LANE = -1.5, L_WB = 1.375;
+  const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : 250) + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
+  const clampr = (x, a, b) => x < a ? a : x > b ? b : x;
   RD.reset = function (o) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
-    RD.d = o.d !== undefined ? o.d : LANE;
-    RD.e = RD.phi = RD.phiD = RD.phiTarget = RD.om = RD.beta = RD.ay = 0;
-    RD.v = RD.kappa = 0; RD.crash = false; RD.crashT = 0; RD.kind = '';
-    RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0;
-    RD.ratio = RD.ratioF = RD.ratioR = RD.gripF = RD.gripR = 0;
-    RD.steerCmd = RD.steerVis = RD.steerRate = RD.slipLevel = 0;
-    RD.slipAngleF = RD.slipAngleR = RD.slipF = RD.slipR = 0;
-    RD.fyF = RD.fyR = RD.fzF = RD.fzR = 0; RD.frontLoad = .48; RD.rearLoad = .52;
-    RD.suspF = .038; RD.suspR = .040; RD.suspFD = RD.suspRD = 0;
-    RD.pitch = RD.pitchD = RD.hang = RD.hangD = RD.riderX = 0;
-    RD.riderRoll = RD.headRoll = RD.riderPitch = RD.riderDrop = RD.riderBack = RD.kneeOut = 0;
-    RD.riderComp = RD.combinedLean = RD.alphaF = RD.alphaR = RD.tireUseF = RD.tireUseR = 0;
+    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
     S.extF = 0; S.steer = 0;
   };
-
   function doCrash(kind, dir) {
     if (RD.crash) return;
-    RD.crash = true; RD.crashT = 0; RD.kind = kind;
-    RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
-    S.run = false; S.stall = false; S.starting = false;
+    RD.crash = true; RD.crashT = 0; RD.kind = kind; RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
+    S.run = false; S.stall = false; S.starting = false;                       /* lean-angle / tip-over sensor kills the engine */
   }
-
-  function springStep(x, xd, target, wn, zeta, h) {
-    const a = wn * wn * (target - x) - 2 * zeta * wn * xd;
-    xd += a * h; x += xd * h;
-    return [x, xd];
-  }
-
-  /* One fixed substep. Positive yaw/lean = right. All angles are radians. */
+  /* one substep h (s of game time) */
   function sub(h, steer, assist) {
-    const v = Math.max(0, S.v || 0);
-    RD.v = v;
-    const k = W.kappa(RD.s);
-    RD.kappa = k;
+    const v = Math.max(0, S.v || 0); RD.v = v;
+    const k = W.kappa(RD.s); RD.kappa = k;
     const lim = W.limits(RD.s);
     const surfIdx = Math.min(2, Math.max(S.surf | 0, W.surf(RD.s, RD.d)));
     const mu = Math.max(.15, SURF[surfIdx].mu * tyreMu(S.tyT));
-    const aLong = clamp(S.accS || 0, -mu * G * .95, mu * G * .95);
-    const longUse = clamp(aLong / (mu * G), -.95, .95);
-    const muSafe = mu * .92;
-    const tanMax = muSafe * Math.sqrt(Math.max(.04, 1 - longUse * longUse));
-    const phiGrip = Math.atan(tanMax);
-    const speedGate = smooth(1.2, 5.0, v);
-    const den = Math.max(.25, 1 - k * RD.d);
-    const ds0 = v * Math.cos(RD.e + RD.beta) / den;
-    let demandPhi = 0, yawDemand = 0;
-
+    const al = clampr((S.accS || 0) / (mu * G), -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
+    const den = Math.max(.25, 1 - k * RD.d), ds0 = v * Math.cos(RD.e) / den;
+    let cmd = 0, need = 0;
+    const fv = sstep(1.5, 4.5, v);
     if (RD.crash) {
-      demandPhi = (RD.crashDir || 1) * 1.35;
-      RD.om *= Math.exp(-4 * h);
+      cmd = (RD.crashDir || 1) * 1.45; RD.om = 0;                                /* lying on the side, sliding straight on */
     } else if (assist) {
-      /* Path controller requests a path; the chassis still has to roll/yaw into it. */
-      const dT = clamp(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9);
-      const dErr = RD.d - dT;
-      const dDes = clamp(-.7 * dErr, -2.4, 2.4);
-      const eDes = Math.asin(clamp(dDes / Math.max(v, 3), -.35, .35));
-      yawDemand = k * ds0 + 3.6 * (eDes - RD.e);
-      demandPhi = Math.atan(yawDemand * (v * v + V0 * V0) / (G * Math.max(v, .5)));
+      const dT = clampr(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9), dErr = RD.d - dT;
+      const dDes = clampr(-.7 * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
+      const omDes = k * ds0 + 3.6 * (eDes - RD.e);
+      const tanNeed = omDes * (v * v + V0 * V0) / (G * Math.max(v, .5));
+      need = Math.abs(tanNeed) * fv; cmd = Math.atan(tanNeed) * fv;
+      RD.ratio = need / tanMax; cmd = clampr(cmd, -phiGrip * .985, phiGrip * .985);
     } else {
-      /* Manual mode requests a system lean; roll inertia and tyre response create the turn-in delay. */
-      demandPhi = steer * PHI_USER * speedGate;
-      yawDemand = G * Math.tan(demandPhi) * v / (v * v + V0 * V0);
+      cmd = steer * PHI_USER * fv; need = Math.tan(Math.abs(cmd)); RD.ratio = need / tanMax; if (need > tanMax) cmd = Math.sign(cmd) * phiGrip;
     }
-
-    demandPhi = clamp(demandPhi, -1.18, 1.18);
-
-    /* Racing rider hang-off: the rider moves inward with a finite response time.
-       This moves the combined centre of mass, so the chassis needs slightly less lean. */
-    const hangTarget = RD.crash ? 0 : clamp(Math.tanh(demandPhi * 1.45) * .185 * smooth(3.5, 18, v), -.185, .185);
-    const hangWn = 4.8 + 1.0 * smooth(8, 30, v);
-    const hangState = springStep(RD.hang, RD.hangD, hangTarget, hangWn, .96, h);
-    RD.hang = clamp(hangState[0], -.19, .19); RD.hangD = hangState[1];
-    RD.riderX = RD.hang;
-    RD.riderComp = Math.atan2(RIDER_MASS_FRAC * RD.hang, CG_H);
-    RD.combinedLean = demandPhi;
-
-    /* Front/rear normal load split. Braking transfers load forward; drive unloads it. */
+    /* grip budget exceeded for too long -> the tyre lets go: lowside */
+    if (!RD.crash) { if (RD.ratio > 1.04 && v > 6) RD.over += h; else RD.over = Math.max(0, RD.over - h * 1.5); if (RD.over > .55) doCrash('lowside', RD.phi >= 0 ? 1 : -1); }
+    /* lean dynamics */
+    const acc = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD; RD.phiD += acc * h; RD.phi += RD.phiD * h;
+    if (!RD.crash) RD.om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0);
+    /* kinematics */
+    RD.s += ds0 * h; RD.d += v * Math.sin(RD.e) * h; RD.e += (RD.om - k * ds0) * h;
+    if (!RD.crash) RD.e = clampr(RD.e, -1.2, 1.2);
+    /* barriers and verge */
+    RD.rail = 0; let extra = 0;
     const m = mass();
-    const transfer = aLong * CG_H / (L_WB * G);
-    const frontFrac = clamp(.48 - transfer, .34, .64);
-    const rearFrac = 1 - frontFrac;
-    const fzF = Math.max(m * G * .22, m * G * frontFrac);
-    const fzR = Math.max(m * G * .22, m * G * rearFrac);
-    RD.frontLoad = frontFrac; RD.rearLoad = rearFrac; RD.fzF = fzF; RD.fzR = fzR;
-    const fxF = m * aLong * (aLong >= 0 ? .08 : .68);
-    const fxR = m * aLong - fxF;
-    const rawCapF = mu * fzF, rawCapR = mu * fzR;
-    const capF = muSafe * fzF * Math.sqrt(Math.max(.025, 1 - Math.pow(fxF / Math.max(1, rawCapF), 2)));
-    const capR = muSafe * fzR * Math.sqrt(Math.max(.025, 1 - Math.pow(fxR / Math.max(1, rawCapR), 2)));
-    RD.gripF = capF; RD.gripR = capR;
-
-    /* Front/rear suspension: a damped spring follows load transfer rather than an instant visual pitch. */
-    const susFTarget = clamp(.038 + (frontFrac - .48) * .27 + Math.max(0, -aLong) * .0010, .012, .115);
-    const susRTarget = clamp(.040 - (frontFrac - .48) * .23 + Math.max(0, aLong) * .00065, .012, .105);
-    let sp = springStep(RD.suspF, RD.suspFD, susFTarget, 11.5, .82, h); RD.suspF = clamp(sp[0], .008, .12); RD.suspFD = sp[1];
-    sp = springStep(RD.suspR, RD.suspRD, susRTarget, 10.2, .86, h); RD.suspR = clamp(sp[0], .008, .11); RD.suspRD = sp[1];
-
-    /* Steering geometry + counter-steer transient. The bar turns opposite the roll-in rate,
-       then settles toward the geometric steering angle and self-aligns as the turn stabilises. */
-    const vSteer = Math.max(v, 1.2);
-    const targetCurvature = yawDemand / vSteer;
-    const geometric = Math.atan(L_WB * targetCurvature);
-    const counter = -clamp(RD.phiD * .105 * smooth(1.5, 14, v), -.125, .125);
-    const slipCorrection = clamp(-RD.beta * .10, -.025, .025);
-    const steerTarget = clamp(geometric + counter + slipCorrection, -.36, .36);
-    const steerRateMax = 8.5 + 7.5 * smooth(4, 35, v);
-    const steerErr = steerTarget - RD.steerVis;
-    const steerDelta = clamp(steerErr, -steerRateMax * h, steerRateMax * h);
-    RD.steerRate = h > 0 ? steerDelta / h : 0;
-    RD.steerVis = clamp(RD.steerVis + steerDelta, -.38, .38);
-
-    /* Tyre slip angles with relaxation length. Cornering stiffness is load-sensitive;
-       each axle saturates independently against its friction-circle budget. */
-    const invV = 1 / Math.max(v, 2.0);
-    const alphaF = clamp(RD.steerVis - RD.beta - L_F * RD.om * invV, -.32, .32);
-    const alphaR = clamp(-RD.beta + L_R * RD.om * invV, -.32, .32);
-    const relax = expStep(Math.max(.8, v / .32), h);
-    RD.alphaF += (alphaF - RD.alphaF) * relax;
-    RD.alphaR += (alphaR - RD.alphaR) * relax;
-    RD.slipAngleF = RD.alphaF; RD.slipAngleR = RD.alphaR;
-    const caF = 52000 * Math.sqrt(clamp(fzF / (m * G * .48), .55, 1.30));
-    const caR = 58500 * Math.sqrt(clamp(fzR / (m * G * .52), .55, 1.30));
-    const rawFyF = caF * Math.tanh(RD.alphaF / .085);
-    const rawFyR = caR * Math.tanh(RD.alphaR / .085);
-    RD.fyF = capF * Math.tanh(rawFyF / Math.max(capF, 1));
-    RD.fyR = capR * Math.tanh(rawFyR / Math.max(capR, 1));
-    const latForceDemand = m * G * Math.abs(Math.tan(demandPhi));
-    const shareF = clamp(.46 - .025 * Math.sign(aLong), .40, .52);
-    RD.ratioF = latForceDemand * shareF / Math.max(1, capF);
-    RD.ratioR = latForceDemand * (1 - shareF) / Math.max(1, capR);
-    RD.ratio = Math.max(RD.ratioF, RD.ratioR);
-    RD.tireUseF = Math.hypot(Math.abs(RD.fyF) / Math.max(capF, 1), Math.abs(fxF) / Math.max(rawCapF, 1));
-    RD.tireUseR = Math.hypot(Math.abs(RD.fyR) / Math.max(capR, 1), Math.abs(fxR) / Math.max(rawCapR, 1));
-
-    /* The chassis target is the required combined lean minus the rider's inward COM shift. */
-    const limitedCombined = clamp(demandPhi, -phiGrip * .985, phiGrip * .985);
-    const limitedPhi = clamp(limitedCombined - RD.riderComp, -1.18, 1.18);
-    RD.phiTarget = limitedPhi;
-
-    /* Progressive tyre saturation: brief peaks recover, persistent overload loses yaw authority. */
-    const ratioExcess = smooth(.88, 1.18, RD.ratio);
-    const angleExcess = smooth(.075, .19, Math.max(Math.abs(RD.alphaF), Math.abs(RD.alphaR))) * .62;
-    const excess = Math.max(ratioExcess, angleExcess);
-    RD.slipLevel += (excess - RD.slipLevel) * expStep(excess > RD.slipLevel ? 7.0 : 3.2, h);
-    if (!RD.crash) {
-      if (RD.ratio > 1.04 && v > 6) RD.over += h;
-      else RD.over = Math.max(0, RD.over - h * 1.35);
-      if (RD.over > .55) doCrash('lowside', RD.phi >= 0 ? 1 : -1);
-    }
-
-    /* Roll inertia and damping; rider body movement changes the combined COM, not the tyre limit. */
-    const wn = 5.8 + 1.65 * smooth(3, 28, v);
-    const rollAcc = wn * wn * (limitedPhi - RD.phi) - 2 * ZE * wn * RD.phiD;
-    RD.phiD += rollAcc * h;
-    RD.phi += RD.phiD * h;
-    RD.phi = clamp(RD.phi, -1.22, 1.22);
-
-    /* Small pitch response to longitudinal acceleration, damped independently from engine chassis pitch. */
-    const pitchTarget = clamp(-aLong / G * .055, -.055, .065);
-    const pitchState = springStep(RD.pitch, RD.pitchD, pitchTarget, 7.2, .94, h);
-    RD.pitch = clamp(pitchState[0], -.075, .085); RD.pitchD = pitchState[1];
-
-    /* Yaw follows the combined system lean. Saturated tyres progressively reduce authority. */
-    const combinedNow = RD.phi + RD.riderComp;
-    const yawFromLean = G * Math.tan(combinedNow) * v / (v * v + V0 * V0);
-    const gripYaw = 1 - .46 * RD.slipLevel;
-    const yawTarget = RD.crash ? 0 : yawFromLean * gripYaw;
-    const yawTau = .085 + .105 * smooth(3, 35, v) + .15 * RD.slipLevel;
-    RD.om += (yawTarget - RD.om) * expStep(1 / yawTau, h);
-    RD.ay = RD.om * v;
-
-    /* Sideslip develops progressively with tyre saturation and relaxes when grip returns. */
-    const turnSign = Math.sign(RD.om || demandPhi || 0);
-    const betaTarget = -turnSign * (.115 * RD.slipLevel) + clamp((RD.alphaR - RD.alphaF) * .10, -.025, .025);
-    RD.beta += (betaTarget - RD.beta) * expStep(3.8 + 3 * RD.slipLevel, h);
-    RD.beta = clamp(RD.beta, -.18, .18);
-
-    /* Rider pose follows the bike dynamics: tuck with speed, hang-off in a corner, knees move with turn side. */
-    RD.riderRoll = clamp(RD.phi * .24, -.16, .16);
-    RD.headRoll = clamp(RD.phi * .13, -.10, .10);
-    RD.riderPitch = clamp(RD.pitch * .42 - .035 * smooth(16, 48, v), -.075, .055);
-    RD.riderDrop = .012 + .035 * smooth(12, 42, v);
-    RD.riderBack = -.052 * smooth(12, 44, v);
-    RD.kneeOut = clamp(Math.abs(RD.hang) / .185, 0, 1);
-
-    /* Integrate on the road's Frenet frame. */
-    const ds = v * Math.cos(RD.e + RD.beta) / den;
-    RD.s += ds * h;
-    RD.d += v * Math.sin(RD.e + RD.beta) * h;
-    RD.e += (RD.om - k * ds) * h;
-    if (!RD.crash) RD.e = clamp(RD.e, -1.2, 1.2);
-
-    /* Road edge / barrier response. */
-    RD.rail = 0;
-    let extra = 0;
     if (RD.d < lim.dmin || RD.d > lim.dmax) {
-      const left = RD.d < lim.dmin;
-      const vn = left ? -v * Math.sin(RD.e + RD.beta) : v * Math.sin(RD.e + RD.beta);
+      const left = RD.d < lim.dmin, vn = left ? -v * Math.sin(RD.e) : v * Math.sin(RD.e);
       RD.d = left ? lim.dmin : lim.dmax;
       if (vn > 7 && !RD.crash) doCrash('rail', left ? -1 : 1);
-      else {
-        RD.rail = 1;
-        RD.e *= Math.exp(-5 * h);
-        RD.beta *= Math.exp(-3 * h);
-        extra += m * G * .5;
-        if (!RD.crash && RD.phi * (left ? -1 : 1) > .35) RD.phiD -= (left ? -1 : 1) * 2 * h * 8;
-      }
+      else { RD.rail = 1; RD.e *= Math.exp(-5 * h); extra += m * G * .5; if (!RD.crash && RD.phi * (left ? -1 : 1) > .35) RD.phiD -= (left ? -1 : 1) * 2 * h * 8; }
     }
     RD.off = Math.abs(RD.d) > 3.4;
     if (RD.off && !RD.crash) extra += m * G * .09;
@@ -6252,51 +6055,31 @@ function createRide(W) {
     RD.sparks = RD.rail ? 1 : (RD.crash && v > 3 ? .6 : 0);
     return extra;
   }
-
   RD.update = function (dt, inp) {
     inp = inp || {};
-    const steer = clamp(+inp.steer || 0, -1, 1);
-    const assist = inp.assist !== false;
-    RD.assist = assist; RD.steerCmd = steer;
-    const sdt = Math.max(0, Math.min(.25, dt)) * (S.tscale || 1);
-    const n = Math.max(1, Math.ceil(sdt * 120));
-    const h = n ? sdt / n : 0;
-    let extra = 0;
+    const steer = clampr(+inp.steer || 0, -1, 1), assist = inp.assist !== false; RD.assist = assist; RD.steerCmd = steer;
+    const sdt = Math.max(0, Math.min(.25, dt)) * (S.tscale || 1), n = Math.max(1, Math.ceil(sdt * 120)), h = sdt / n; let extra = 0;
     for (let i = 0; i < n; i++) extra = sub(h, steer, assist);
-
     if (RD.crash) {
       RD.crashT += sdt;
-      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) {
-        RD.reset({ s: RD.s, d: LANE });
-        S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0;
-        RD.evt = 'respawn'; extra = 0;
-      }
+      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) { RD.reset({ s: RD.s, d: LANE }); S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0; RD.evt = 'respawn'; extra = 0; }
     }
     S.extF = extra;
-    S.steer = clamp(RD.phi / .8, -1, 1);
+    const phiGrip = .8; S.steer = clampr(RD.phi / phiGrip, -1, 1);
+    /* visual handlebar angle: front-wheel angle needed for the current path curvature (+ a little countersteer feel while the lean changes) */
+    const v = Math.max(S.v || 0, .1), kAct = RD.om / v, tgt = clampr(Math.atan(L_WB * kAct) * 1.25 - RD.phiD * .03, -.35, .35);
+    RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 14);
   };
-
-  /* World pose of the bike origin (on the road under the contact patches). */
+  /* world pose of the bike origin (on the road under the contact patches) */
   RD.pose = function (o) {
-    o = o || { pos: [0, 0, 0] };
-    W.pos(RD.s, RD.d, o.pos);
-    o.h = W.heading(RD.s) + RD.e;
-    o.lean = RD.phi;
-    o.grade = Math.atan(W.grade(RD.s));
-    o.bank = W.bank(RD.s);
-    o.suspF = RD.suspF; o.suspR = RD.suspR;
-    o.riderX = RD.riderX; o.riderRoll = RD.riderRoll; o.riderPitch = RD.riderPitch;
+    o = o || { pos: [0, 0, 0] }; W.pos(RD.s, RD.d, o.pos);
+    o.h = W.heading(RD.s) + RD.e; o.lean = RD.phi; o.grade = Math.atan(W.grade(RD.s)); o.bank = W.bank(RD.s);
     return o;
   };
-
-  /* Model matrix: translation, road heading, grade, chassis roll and longitudinal pitch. */
+  /* model matrix for drawBike: T(pos) Ry(-h) Rx(grade) Rz(-lean), wheelie pivots about the rear contact, stoppie about the front contact */
   RD.bikeMatrix = function (M, P) {
-    const zr = (typeof K !== 'undefined' && K.axleR) ? K.axleR[2] : .6875;
-    const zf = (typeof K !== 'undefined' && K.axleF) ? K.axleF[2] : -.6875;
-    const DG = Math.PI / 180;
-    M4.id(M); M4.trans(M, P.pos[0], P.pos[1], P.pos[2]);
-    M4.rotY(M, -P.h); M4.rotX(M, P.grade); M4.rotZ(M, -P.lean);
-    M4.rotX(M, RD.pitch);
+    const zr = (typeof K !== 'undefined' && K.axleR) ? K.axleR[2] : .6875, zf = (typeof K !== 'undefined' && K.axleF) ? K.axleF[2] : -.6875, DG = Math.PI / 180;
+    M4.id(M); M4.trans(M, P.pos[0], P.pos[1], P.pos[2]); M4.rotY(M, -P.h); M4.rotX(M, P.grade); M4.rotZ(M, -P.lean);
     const fl = ((S.th || 0) + (S.sus || 0)) * DG, st = (S.stp || 0) * DG;
     if (Math.abs(fl) > 1e-4) { M4.trans(M, 0, 0, zr); M4.rotX(M, fl); M4.trans(M, 0, 0, -zr); }
     if (Math.abs(st) > 1e-4) { M4.trans(M, 0, 0, zf); M4.rotX(M, -st); M4.trans(M, 0, 0, -zf); }
@@ -6439,13 +6222,13 @@ function createCam(B, K) {
       e[0] += (Math.sin(tt * 61) + Math.sin(tt * 37.3)) * vib; e[1] += (Math.sin(tt * 53.1) + Math.sin(tt * 29.7)) * vib + .004 * spd * Math.sin(tt * 9.1 + RD.s * .8);
       const ahead = W.pos(RD.s + 14 + kmh * .12, RD.d, tmp), a = aimHP(e, ahead);
       lookYaw += (clampf(angd(a.h, P.h) * .55, -.35, .35) - lookYaw) * (1 - Math.exp(-dt * 2.2));
-      h = P.h + lookYaw; p = -.17 - .05 * wide + P.grade * .6 - pitchB * .35; rho = ROLL * (P.lean * .56 - (RD.headRoll || 0) * .40); hfov = 76 + 14 * spd; vmin = (56 + 6 * spd) * (1 - .35 * wide); out.near = .04;
+      h = P.h + lookYaw; p = -.17 - .05 * wide + P.grade * .6 - pitchB * .35; rho = ROLL * P.lean * .55; hfov = 76 + 14 * spd; vmin = (56 + 6 * spd) * (1 - .35 * wide); out.near = .04;
     } else if (CM.mode === 1) {                                                /* chase */
       if (!chInit) { chH = P.h; chInit = true; } chH += angd(P.h, chH) * (1 - Math.exp(-dt * 5));
       const bx = -Math.sin(chH), bz = Math.cos(chH), dist = 4.8 + 1.2 * spd, gy = W.pos(RD.s - 5, RD.d, tmp)[1];
       out.pos[0] = P.pos[0] + bx * dist; out.pos[2] = P.pos[2] + bz * dist; out.pos[1] = Math.max(P.pos[1] + 1.75, gy + 1.0);
       const tgt = [P.pos[0] - bx * 8, P.pos[1] + .95, P.pos[2] - bz * 8], a = aimHP(out.pos, tgt);
-      h = a.h; p = a.p; rho = ROLL * (P.lean * .22 - (RD.headRoll || 0) * .15); hfov = 62 + 8 * spd; vmin = 42 * (1 - .3 * wide); out.near = .12;
+      h = a.h; p = a.p; rho = ROLL * P.lean * .22; hfov = 62 + 8 * spd; vmin = 42 * (1 - .3 * wide); out.near = .12;
     } else {                                                                   /* orbit */
       const c = [P.pos[0], P.pos[1] + .7, P.pos[2]], yw = CM.orbYaw + P.h, cp = Math.cos(CM.orbPit);
       out.pos[0] = c[0] + CM.orbD * cp * Math.sin(yw); out.pos[1] = c[1] + CM.orbD * Math.sin(CM.orbPit); out.pos[2] = c[2] + CM.orbD * cp * Math.cos(yw);
@@ -6545,10 +6328,10 @@ function drawBikeGLB(R, B, G, st, Mb, Msh) {
   R.pass('opaque');
   R.setLamp(st.lampW === undefined ? (window.__r3hl === false ? .12 : 1) : st.lampW, st.lampR === undefined ? .28 + 3.8 * (st.brake || 0) : st.lampR);     /* tail lamp dim, bright while braking (st.lampW / st.lampR override) */
   D(L.body, Mb); D(L.manifold, Mb); D(L.muffler, Mb);
-  M4.copy(_GA, Mb); M4.trans(_GA, 0, st.suspR || 0, (st.suspR || 0) * .10); M4.trans(_GA, P.axleR[0], P.axleR[1], P.axleR[2]); M4.rotX(_GA, -st.spinR); M4.trans(_GA, -P.axleR[0], -P.axleR[1], -P.axleR[2]);
+  M4.copy(_GA, Mb); M4.trans(_GA, P.axleR[0], P.axleR[1], P.axleR[2]); M4.rotX(_GA, -st.spinR); M4.trans(_GA, -P.axleR[0], -P.axleR[1], -P.axleR[2]);
   D(L.wheelR, _GA); D(L.tyreR, _GA);
   /* steering assembly: turn about the fitted steering axis; _GS is the bike-local matrix (the rider's hands ride on it), _GC the world one */
-  M4.id(_GS); M4.trans(_GS, P.steerP[0], P.steerP[1], P.steerP[2]); M4.rotAxis(_GS, P.steerA[0], P.steerA[1], P.steerA[2], -st.steer); M4.trans(_GS, -P.steerP[0], -P.steerP[1], -P.steerP[2]); M4.trans(_GS, 0, (st.suspF || 0) * .92, (st.suspF || 0) * .39);
+  M4.id(_GS); M4.trans(_GS, P.steerP[0], P.steerP[1], P.steerP[2]); M4.rotAxis(_GS, P.steerA[0], P.steerA[1], P.steerA[2], -st.steer); M4.trans(_GS, -P.steerP[0], -P.steerP[1], -P.steerP[2]);
   M4.mul(_GC, Mb, _GS);
   D(L.front, _GC);
   M4.copy(_GA, _GC); M4.trans(_GA, P.axleF[0], P.axleF[1], P.axleF[2]); M4.rotX(_GA, -st.spinF); M4.trans(_GA, -P.axleF[0], -P.axleF[1], -P.axleF[2]);
@@ -6592,7 +6375,7 @@ const START_S = 120, TODS = [.14, .5, .82, .95], TODN = ['เช้า', 'กล
 /* state: idle -> loading -> on | off (WebGL missing / failed) | lost (context lost / error, can be retried) */
 /* the floating controls / strip toggle (src/85_pads.js) are a separate script; null when it is missing or failed to start. Only the steering arrows feed into this scene (I.btn). */
 const PADS = window.__r3pads || null;
-const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '2.0-pro', pads: PADS };
+const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '1.1', pads: PADS };
 const CFG_KEY = 'ecuLab.r6.3d.v1', cfg = { cam: 0, tod: 1, assist: true };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (_) { }
 delete cfg.off;   /* saves from before the 2D scene was removed may still carry the old "3D off" switch: ignore it */
@@ -6604,7 +6387,7 @@ if (!cluster || !scene || typeof drawPOV !== 'function' || typeof createRenderer
 let R = null, W = null, RD = null, B = null, G = null, CM = null, I = null, dash = null, cv = null;
 let needResize = false, upWait = 5, sinceUp = 99, scale = 1, todI = Math.max(0, Math.min(3, cfg.tod | 0)), tod = TODS[todI], frameMs = 16.7, slowT = 0, fastT = 0, visible = true, lastOp = -1, lastAssist = true, toastT = 0, tPrev = 0, io = null, ro = null;
 const P = { pos: [0, 0, 0], h: 0, lean: 0, grade: 0, bank: 0 }, Mb = new Float64Array(16), Msh = new Float64Array(16);
-let ui = null, proHudT = 0;
+let ui = null;
 
 /* ---------------- small UI (created once) ---------------- */
 function buildUI() {
@@ -6622,18 +6405,17 @@ function buildUI() {
     '<button type="button" id="r3On" hidden aria-label="โหลดฉาก 3D ใหม่">โหลดฉาก 3D ใหม่</button>' +
     '<div id="r3dToast" role="status" aria-live="polite"></div>' +
     '<div id="r3dBanner" role="alert"></div>' +
-    '<div id="r3dPill" role="status" hidden></div>' +
-    '<div id="r3ProHud" aria-live="off">PRO · LEAN 0.0° · GRIP 100% · RIDER 0%</div>');
+    '<div id="r3dPill" role="status" hidden></div>');
   document.body.insertAdjacentHTML('beforeend',
     '<div class="r3ov" id="r3Ov" hidden role="dialog" aria-modal="true" aria-label="เครดิตโมเดล"><div class="r3ovIn">' +
     '<button type="button" class="r3x" id="r3OvX">ปิด ✕</button><h2>เครดิต / ข้อมูลโมเดล</h2><div class="r3body" id="r3OvBody">' +
     '<p><b>โมเดลรถ:</b> “Yamaha YZF-R6 RACE” โดย <a href="https://sketchfab.com/dragos12_" target="_blank" rel="nofollow noopener">dragos12_</a> บน <a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930" target="_blank" rel="nofollow noopener">Sketchfab</a> — ใบอนุญาต <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="nofollow noopener">CC BY 4.0</a> (ตามที่ผู้อัปโหลดระบุ)</p>' +
     '<p><b>สิ่งที่ดัดแปลง:</b> แยกชิ้นส่วน (ตัวถัง/โช้ค-แฮนด์/ล้อ), ลดจำนวนสามเหลี่ยมเหลือ 2 ระดับ, บีบอัดเท็กซ์เจอร์ยาง/ท่อ, กำหนดสีตัวถัง/วัสดุใหม่ในเกม, ใส่หน้าจอ TFT ของเกม</p>' +
     '<p><b>ข้อควรระวัง:</b> คำอธิบายบนหน้า Sketchfab ระบุว่าโมเดลสร้างโดย Milestone สำหรับเกม Ride 4 และมีตราสินค้า Yamaha — สิทธิ์การใช้งานจริงอาจต่างจากที่ผู้อัปโหลดระบุ ไม่ใช่คำปรึกษาทางกฎหมาย ควรตรวจสอบก่อนเผยแพร่สู่สาธารณะหรือหาประโยชน์เชิงพาณิชย์</p>' +
-    '<p><b>ฟิสิกส์การขับขี่:</b> Pro-style motorcycle dynamics — roll/yaw response, rider hang-off, front/rear tyre slip, friction-circle grip, load transfer และ suspension response; เป็นแบบจำลองกึ่งประจักษ์สำหรับเกม ไม่ใช่ข้อมูลยาง MotoGP/OEM ที่ผ่านการรับรอง<br><b>เอนจิน/ถนน:</b> เขียนใหม่สำหรับเกมนี้ (WebGL ล้วน ไม่ใช้ไลบรารีภายนอก) — ถนนภูเขาญี่ปุ่นสร้างแบบโปรซีเดอรัล; ระบบ ECU / ไดโน / ฟิสิกส์ตามยาว / เสียงเครื่อง เป็นของเกมเดิมทั้งหมด</p>' +
+    '<p><b>เอนจิน/ถนน/ฟิสิกส์ด้านข้าง:</b> เขียนใหม่สำหรับเกมนี้ (WebGL ล้วน ไม่ใช้ไลบรารีภายนอก) — ถนนภูเขาญี่ปุ่นสร้างแบบโปรซีเดอรัล; ระบบ ECU / ไดโน / ฟิสิกส์ตามยาว / เสียงเครื่อง เป็นของเกมเดิมทั้งหมด</p>' +
     '<p><button type="button" id="r3Show">เปิดโชว์รูม (ดูโมเดลต้นฉบับบน Sketchfab — ต้องต่ออินเทอร์เน็ต)</button></p>' +
     '<div id="r3ShowBox"></div></div></div></div>');
-  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), pro: byId('r3ProHud'), ov: byId('r3Ov') };
+  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov') };
   ui.cam.onclick = () => nextCam();
   ui.assist.onclick = () => setAssist(!I.assist);
   ui.more.onclick = () => { const o = ui.menu.hidden; ui.menu.hidden = !o; ui.more.setAttribute('aria-expanded', String(o)); };
@@ -6761,7 +6543,6 @@ function frame3D(now, dt) {
   I.btn = PADS ? PADS.steer | 0 : 0; I.read(dt); if (I.camPress) { I.camPress = 0; nextCam(); }
   if (I.assist !== lastAssist) { lastAssist = I.assist; cfg.assist = I.assist; saveCfg(); syncUI(); toast(I.assist ? 'ช่วยเลน: เปิด' : 'ช่วยเลน: ปิด (บังคับเอง)'); }
   RD.update(dt, { steer: I.steer, assist: I.assist });
-  proHudT += dt; if (ui && ui.pro && proHudT >= .12) { proHudT = 0; const lean = (RD.phi || 0) * 180 / Math.PI, use = Math.max(RD.ratioF || 0, RD.ratioR || 0, RD.tireUseF || 0, RD.tireUseR || 0), hang = Math.abs(RD.hang || 0) / .185; ui.pro.textContent = 'PRO · LEAN ' + lean.toFixed(1) + '° · GRIP ' + Math.max(0, 100 * (1 - Math.min(1, use))).toFixed(0) + '% · RIDER ' + Math.round(hang * 100) + '%'; ui.pro.style.borderColor = use > .88 ? 'rgba(255,178,31,.65)' : 'rgba(160,200,230,.24)'; }
   if (RD.evt) {
     if (RD.evt === 'crash') { ui.banner.textContent = RD.kind === 'rail' ? 'ชนราวกั้น! — กำลังตั้งรถใหม่…' : 'ล้ม! ยางเสียการยึดเกาะ (lowside) — กำลังตั้งรถใหม่…'; ui.banner.classList.add('on'); }
     else if (RD.evt === 'respawn') { ui.banner.classList.remove('on'); toast('ตั้งรถใหม่แล้ว — เครื่องดับ กดสตาร์ทใหม่'); }
@@ -6776,7 +6557,7 @@ function frame3D(now, dt) {
   W.tick(dt); W.update(RD.s, cam.pos); mark('world');
   const env = W.env(tod, S.surf === 1 ? 1 : 0); env.time = now / 1000;
   const keyOn = !!S.key, bl = sstep(16, 44, S.v), lod = CM.mode === 0 ? 1 : (R.q >= 2 ? 0 : 1);
-  const st = { steer: RD.steerVis, spinF: S.rotF, spinR: S.rotR, blurF: bl, blurR: bl, brake: U.brake, clutch: U.clutch, tps: U.tps, rider: true, riderX: RD.riderX, riderRoll: RD.riderRoll, headRoll: RD.headRoll, riderPitch: RD.riderPitch, riderDrop: RD.riderDrop, riderBack: RD.riderBack, kneeOut: RD.kneeOut, suspF: RD.suspF - .038, suspR: RD.suspR - .040, hideHead: CM.st.hideHead, hideTorso: CM.st.hideTorso, dashTex: dash.tex, lod, lampW: keyOn ? 1 : .12, lampR: keyOn ? undefined : .1 };
+  const st = { steer: RD.steerVis, spinF: S.rotF, spinR: S.rotR, blurF: bl, blurR: bl, brake: U.brake, clutch: U.clutch, tps: U.tps, rider: true, hideHead: CM.st.hideHead, hideTorso: CM.st.hideTorso, dashTex: dash.tex, lod, lampW: keyOn ? 1 : .12, lampR: keyOn ? undefined : .1 };
   dash.setRate(CM.mode === 0 ? 30 : 12); dash.draw(now); mark('dash');
   R.begin({ x: 0, y: 0, w: R.W, h: R.H }, cam, env);
   if (R.q > 0) { R.shadowBegin([P.pos[0], P.pos[1] + .6, P.pos[2]], 3.2, env.sunW); drawBikeGLB(R, B, G, { ...st, lod: 1 }, Mb, null); R.shadowEnd(); } mark('shadow');
