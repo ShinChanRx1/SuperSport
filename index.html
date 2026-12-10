@@ -1227,7 +1227,7 @@ html.hud.r3pads #r3On{top:calc(var(--st) + 214px)}
 /* layout editor */
 html.r3ed #r3Pads{pointer-events:auto;opacity:1;background:rgba(3,7,11,.42);touch-action:none}
 html.r3ed .r3pItem{outline:2px dashed rgba(255,255,255,.7);outline-offset:3px;border-radius:12px;cursor:grab}
-html.r3ed .r3pItem.sel{outline:none;background:transparent}
+html.r3ed .r3pItem.sel{outline:2px solid #52c4ff;background:rgba(82,196,255,.1)}
 html.r3ed .r3pItem.hid{display:block;opacity:.38}
 html.r3ed .r3pItem *{pointer-events:none!important}
 html.r3ed .r3pItem::before{content:attr(data-n);position:absolute;left:50%;top:-24px;transform:translateX(-50%);font:600 11px/1 var(--f-ui,system-ui,sans-serif);color:#fff;background:rgba(0,0,0,.74);padding:3px 7px;border-radius:8px;white-space:nowrap;pointer-events:none;z-index:2}
@@ -1279,6 +1279,7 @@ html.hud #r3pToast{top:calc(var(--st,8px) + 44px)}
   }
 }
 </style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.151.3/build/three.module.js"}}</script>
 </head><body>
 <div class="wrap">
 <header class="top">
@@ -4245,7 +4246,7 @@ function setOn(v) { st.on = !!v; prefs.on = st.on; savePrefs(); refresh(); say(s
 
 /* ---------------- layout editor ---------------- */
 function select(k) {
-  st.sel = k; /* Keep editor selection state internally; do not add the visual .sel class that can draw the blue selection ring on mobile browsers. */ for (const it of ALL) els[it.k].classList.remove('sel');
+  st.sel = k; for (const it of ALL) els[it.k].classList.toggle('sel', st.editing && it.k === k);
   if (!st.editing || !work) return; const l = work[k];
   ed.n.textContent = BY[k].n; ed.sz.value = Math.round(l.s * 100); ed.szo.textContent = Math.round(l.s * 100) + '%'; ed.hide.setAttribute('aria-pressed', String(!!l.h)); ed.hide.disabled = !!BY[k].noHide;
 }
@@ -6347,7 +6348,7 @@ function drawBikeGLB(R, B, G, st, Mb, Msh) {
   D(L.front, _GC);
   M4.copy(_GA, _GC); M4.trans(_GA, P.axleF[0], P.axleF[1], P.axleF[2]); M4.rotX(_GA, -st.spinF); M4.trans(_GA, -P.axleF[0], -P.axleF[1], -P.axleF[2]);
   D(L.wheelF, _GA); D(L.tyreF, _GA);
-  if (st.rider && B) poseRider(R, B, st, Mb, _GS);
+  if (st.rider && B && !(riderAvatar && !st.hideTorso)) poseRider(R, B, st, Mb, _GS);
   if (L.display && L.display.mesh) R.draw(L.display.mesh, Mb, null, st.dashTex || L.display.tex || null, 1);   /* the TFT: the live dash canvas (st.dashTex) is the display part's texture (planar UVs) */
   R.pass('trans');
   if (L.glass) D(L.glass, Mb, L.glass.alpha || .34);
@@ -6396,6 +6397,8 @@ const cluster = byId('cluster'), scene = cluster && cluster.querySelector('.povS
 if (!cluster || !scene || typeof drawPOV !== 'function' || typeof createRenderer !== 'function') { G3.state = 'off'; G3.reason = 'host-missing'; return; }
 
 let R = null, W = null, RD = null, B = null, G = null, CM = null, I = null, dash = null, cv = null;
+/* External seated rider (YYB Hatsune Miku GLB). It shares the game's WebGL1 context so it follows the same bike matrix and camera. */
+let riderAvatar = null, riderLoadToken = 0;
 let needResize = false, upWait = 5, sinceUp = 99, scale = 1, todI = Math.max(0, Math.min(3, cfg.tod | 0)), tod = TODS[todI], frameMs = 16.7, slowT = 0, fastT = 0, visible = true, lastOp = -1, lastAssist = true, toastT = 0, tPrev = 0, io = null, ro = null;
 const P = { pos: [0, 0, 0], h: 0, lean: 0, grade: 0, bank: 0 }, Mb = new Float64Array(16), Msh = new Float64Array(16);
 let ui = null;
@@ -6421,6 +6424,7 @@ function buildUI() {
     '<div class="r3ov" id="r3Ov" hidden role="dialog" aria-modal="true" aria-label="เครดิตโมเดล"><div class="r3ovIn">' +
     '<button type="button" class="r3x" id="r3OvX">ปิด ✕</button><h2>เครดิต / ข้อมูลโมเดล</h2><div class="r3body" id="r3OvBody">' +
     '<p><b>โมเดลรถ:</b> “Yamaha YZF-R6 RACE” โดย <a href="https://sketchfab.com/dragos12_" target="_blank" rel="nofollow noopener">dragos12_</a> บน <a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930" target="_blank" rel="nofollow noopener">Sketchfab</a> — ใบอนุญาต <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="nofollow noopener">CC BY 4.0</a> (ตามที่ผู้อัปโหลดระบุ)</p>' +
+    '<p><b>โมเดลคนขับ:</b> “YYB Hatsune Miku” โดย <a href="https://sketchfab.com/MMDSKETCH" target="_blank" rel="nofollow noopener">MMSkecthfab</a> บน Sketchfab — <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="nofollow noopener">CC BY 4.0</a>; ดัดแปลงท่านั่งให้เหมาะกับรถแข่ง</p>' +
     '<p><b>สิ่งที่ดัดแปลง:</b> แยกชิ้นส่วน (ตัวถัง/โช้ค-แฮนด์/ล้อ), ลดจำนวนสามเหลี่ยมเหลือ 2 ระดับ, บีบอัดเท็กซ์เจอร์ยาง/ท่อ, กำหนดสีตัวถัง/วัสดุใหม่ในเกม, ใส่หน้าจอ TFT ของเกม</p>' +
     '<p><b>ข้อควรระวัง:</b> คำอธิบายบนหน้า Sketchfab ระบุว่าโมเดลสร้างโดย Milestone สำหรับเกม Ride 4 และมีตราสินค้า Yamaha — สิทธิ์การใช้งานจริงอาจต่างจากที่ผู้อัปโหลดระบุ ไม่ใช่คำปรึกษาทางกฎหมาย ควรตรวจสอบก่อนเผยแพร่สู่สาธารณะหรือหาประโยชน์เชิงพาณิชย์</p>' +
     '<p><b>เอนจิน/ถนน/ฟิสิกส์ด้านข้าง:</b> เขียนใหม่สำหรับเกมนี้ (WebGL ล้วน ไม่ใช้ไลบรารีภายนอก) — ถนนภูเขาญี่ปุ่นสร้างแบบโปรซีเดอรัล; ระบบ ECU / ไดโน / ฟิสิกส์ตามยาว / เสียงเครื่อง เป็นของเกมเดิมทั้งหมด</p>' +
@@ -6485,9 +6489,158 @@ function setQuality(q) { q = Math.max(0, Math.min(2, q)); R.setQuality(q); W.set
 const tick = ms => new Promise(r => setTimeout(r, ms));
 const errMsg = e => String(e && e.message || e).replace(/\s+/g, ' ').slice(0, 110);
 
+/* ---------------- external rider model ----------------
+   The game renderer is WebGL1 and owns the POV canvas. Three.js r151 is used only as a GLTF/skinning renderer on
+   that exact same context; no second canvas or overlay is created. Keep rider.glb beside index.html. */
+function disposeRiderAvatar() {
+  riderLoadToken++;
+  const a = riderAvatar; riderAvatar = null;
+  if (!a) return;
+  try { a.renderer.dispose(); } catch (_) { }
+  try {
+    a.scene.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.geometry) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) if (m) {
+        for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); }
+        m.dispose();
+      }
+    });
+  } catch (_) { }
+}
+
+async function loadRiderAvatar(ownerR, canvas) {
+  const token = ++riderLoadToken;
+  try {
+    /* r151 keeps WebGL1 support, matching the simulator's existing renderer. */
+    const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.151.3/build/three.module.js';
+    const GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.151.3/examples/jsm/loaders/GLTFLoader.js';
+    const [THREE, loaderMod] = await Promise.all([import(THREE_URL), import(GLTF_URL)]);
+    if (token !== riderLoadToken || R !== ownerR || G3.state !== 'on' && G3.state !== 'loading') return;
+    const loader = new loaderMod.GLTFLoader();
+    const url = new URL('./rider.glb', document.baseURI || location.href).href;
+    const gltf = await new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
+    if (token !== riderLoadToken || R !== ownerR || G3.state !== 'on' && G3.state !== 'loading') return;
+    const model = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+    if (!model) throw new Error('ไม่พบ scene ใน rider.glb');
+
+    /* Resolve joints by their original glTF node IDs, then place the arms, torso and legs in a tucked riding pose. */
+    const nodeById = new Map();
+    model.traverse(o => {
+      const a = gltf.parser && gltf.parser.associations && gltf.parser.associations.get(o);
+      if (a && Number.isInteger(a.nodes)) nodeById.set(a.nodes, o);
+    });
+    const rotateBoneWorld = (id, axis, angle) => {
+      const bone = nodeById.get(id);
+      if (!bone || !bone.parent) return false;
+      model.updateMatrixWorld(true);
+      const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+      const worldQ = bone.getWorldQuaternion(new THREE.Quaternion());
+      worldQ.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(axis[0], axis[1], axis[2]).normalize(), angle));
+      bone.quaternion.copy(parentQ.invert().multiply(worldQ));
+      bone.updateMatrix(); model.updateMatrixWorld(true);
+      return true;
+    };
+    /* Lean the upper body forward while counter-rotating the pelvis branch; then tuck knees and bring both arms to the bars. */
+    rotateBoneWorld(11,  [1, 0, 0], 0.98);
+    rotateBoneWorld(628, [1, 0, 0], -0.98);
+    rotateBoneWorld(423, [0, 1, 0],  Math.PI * 0.50);
+    rotateBoneWorld(516, [0, 1, 0], -Math.PI * 0.50);
+    rotateBoneWorld(425, [1, 0, 0],  0.48);
+    rotateBoneWorld(518, [1, 0, 0],  0.48);
+    rotateBoneWorld(629, [1, 0, 0], -1.18);
+    rotateBoneWorld(658, [1, 0, 0], -1.18);
+    rotateBoneWorld(631, [1, 0, 0],  1.65);
+    rotateBoneWorld(660, [1, 0, 0],  1.65);
+
+    /* Convert the ~20-unit source model to a human-sized scale and align its hip midpoint with the R6 seat. */
+    const avatarRoot = new THREE.Group();
+    avatarRoot.rotation.y = Math.PI;       // model's +Z forward -> motorcycle's -Z forward
+    avatarRoot.scale.setScalar(0.08);      // source height ~1.6 m after scaling
+    avatarRoot.add(model);
+    avatarRoot.updateMatrix(); model.updateMatrixWorld(true);
+    const hipR = nodeById.get(629), hipL = nodeById.get(658);
+    if (hipR && hipL) {
+      /* getWorldPosition already includes avatarRoot's 0.08 scale and 180-degree facing rotation. */
+      const current = hipR.getWorldPosition(new THREE.Vector3()).add(hipL.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+      avatarRoot.position.set(-current.x, 0.955 - current.y, 0.345 - current.z);
+      avatarRoot.updateMatrix();
+    } else {
+      avatarRoot.position.set(0, 0.01, 0.36);
+    }
+
+    const riderScene = new THREE.Scene();
+    riderScene.add(new THREE.HemisphereLight(0xeaf3ff, 0x303642, 1.25));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    keyLight.position.set(-4, 8, 5); riderScene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xb8d7ff, 0.55);
+    fillLight.position.set(4, 3, -5); riderScene.add(fillLight);
+
+    /* Share the original canvas/context; autoClear=false preserves the road and bike depth buffer underneath the rider. */
+    const avatarRenderer = new THREE.WebGLRenderer({ canvas, context: ownerR.gl, alpha: false, antialias: false, powerPreference: 'high-performance' });
+    avatarRenderer.autoClear = false;
+    avatarRenderer.autoClearColor = false;
+    avatarRenderer.autoClearDepth = false;
+    avatarRenderer.autoClearStencil = false;
+    avatarRenderer.outputEncoding = THREE.sRGBEncoding;
+    avatarRenderer.toneMapping = THREE.NoToneMapping;
+    avatarRenderer.shadowMap.enabled = false;
+    const avatarCamera = new THREE.PerspectiveCamera();
+    avatarCamera.matrixAutoUpdate = false;
+    avatarCamera.matrixWorldAutoUpdate = false;
+    const bikeRoot = new THREE.Group();
+    bikeRoot.matrixAutoUpdate = false;
+    bikeRoot.add(avatarRoot);
+    riderScene.add(bikeRoot);
+    riderAvatar = { THREE, renderer: avatarRenderer, scene: riderScene, camera: avatarCamera, bikeRoot };
+    /* The imported model replaces the procedural rider only in chase/orbit views. Cockpit view keeps the original gloves/arms. */
+    console.info('[R6] rider model loaded:', url);
+  } catch (e) {
+    if (token === riderLoadToken) console.warn('[R6] rider model unavailable; using the built-in rider:', e);
+  }
+}
+
+function drawRiderAvatar(cam, bikeMatrix) {
+  const a = riderAvatar;
+  if (!a || !R || CM.mode === 0) return;
+  try {
+    const T = a.THREE, camera = a.camera;
+    a.bikeRoot.matrix.fromArray(bikeMatrix);
+    const be = a.bikeRoot.matrix.elements;
+    /* Match the custom renderer's camera-relative coordinates to avoid large-world precision loss. */
+    be[12] -= cam.pos[0]; be[13] -= cam.pos[1]; be[14] -= cam.pos[2];
+    a.bikeRoot.matrixWorldNeedsUpdate = true;
+    a.bikeRoot.updateMatrixWorld(true);
+
+    const q = cam.rot;
+    camera.matrix.set(
+      q[0], q[3], q[6], 0,
+      q[1], q[4], q[7], 0,
+      q[2], q[5], q[8], 0,
+      0, 0, 0, 1
+    );
+    camera.matrixWorld.copy(camera.matrix);
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    camera.projectionMatrix.fromArray(R.pF);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.matrixWorldNeedsUpdate = false;
+    a.renderer.setViewport(0, 0, R.W, R.H);
+    a.renderer.setScissorTest(false);
+    a.renderer.resetState();
+    a.renderer.render(a.scene, camera);
+    /* The game renderer caches these bindings; Three.js changed them on the shared context. */
+    R._act = null; R._tex = null;
+  } catch (e) {
+    console.warn('[R6] rider draw stopped; using the built-in rider:', e);
+    disposeRiderAvatar();
+  }
+}
+
 /* ---------------- start / stop ---------------- */
 function showScene(on) { cluster.classList.toggle('g3d', !!on); }
 function dispose3D() {
+  try { disposeRiderAvatar(); } catch (_) { }
   try { if (I && I.dispose) I.dispose(); } catch (_) { }
   try { if (io) io.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', onWinResize); } catch (_) { } io = ro = null;
   try { if (W && W.dispose) W.dispose(); } catch (_) { }
@@ -6534,6 +6687,8 @@ async function boot3D() {
     K.grip = [0.27, 0.85, -0.356]; K.eye = [0, 1.25, -0.02];
     scale = QS.get('scale') ? +QS.get('scale') : 1; G3.scale = scale; G3.q = R.q;
     scene.appendChild(cv); showScene(true); resize();
+    /* Load the user's character without blocking the ECU/game boot. The original rider remains as a fallback. */
+    loadRiderAvatar(r, c);
     RD.pose(P); for (let i = 0; i < 40; i++) W.update(RD.s, [P.pos[0], P.pos[1] + 1.3, P.pos[2]]);
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => { needResize = true; }); ro.observe(scene); }
     window.addEventListener('resize', onWinResize);
@@ -6574,7 +6729,8 @@ function frame3D(now, dt) {
   if (R.q > 0) { R.shadowBegin([P.pos[0], P.pos[1] + .6, P.pos[2]], 3.2, env.sunW); drawBikeGLB(R, B, G, { ...st, lod: 1 }, Mb, null); R.shadowEnd(); } mark('shadow');
   R.sky(); W.draw(R, cam, env); mark('worldDraw');
   R.useMain(cam.near, cam.far); R.pass('opaque'); M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
-  drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh); mark('bike');
+  drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh);
+  drawRiderAvatar(cam, Mb); mark('bike');
   G3.frames++; G3.draws = R.draws; G3.tris = Math.round(R.tris);
   /* key off: the scene is dimmed like the original cluster; key on: it fades in over 0.85 s */
   const op = keyOn ? .62 + .38 * Math.max(0, Math.min(1, (now - POV.fadeAt) / 850)) : .62;
