@@ -1122,7 +1122,7 @@ html.hud #r3On{top:calc(var(--st) + 100px);right:var(--sr)}
 #r3dToast.on{opacity:1}
 #r3dBanner{left:50%;top:36%;transform:translate(-50%,-50%);max-width:86%;padding:10px 16px;border-radius:12px;background:rgba(120,10,16,.80);border:1px solid rgba(255,120,120,.6);color:#fff;font-size:15px;font-weight:700;opacity:0;transition:opacity .25s}
 #r3dBanner.on{opacity:1}
-#r3dPill{left:22px;bottom:18px;padding:4px 12px;border-radius:999px;background:rgba(8,14,20,.72);color:#cfe3f1;font-size:12px}
+#r3dPill{left:22px;bottom:18px;padding:5px 12px;border-radius:14px;background:rgba(8,14,20,.72);color:#cfe3f1;font-size:12px;line-height:1.35;max-width:calc(100% - 44px)}
 #r3dPill[hidden]{display:none}
 html.hud #r3dToast{top:calc(var(--st) + 26px)}
 html.hud #r3dBanner{top:calc((100% - var(--deckH)) * .4)}
@@ -4965,11 +4965,11 @@ void main(){gl_FragColor=packD(gl_FragCoord.z);}`;
 
 /* ---------- renderer ---------- */
 function createRenderer(canvas, opt) {
-  opt = opt || {};
+  opt = opt || {}; createRenderer.err = '';
   const attrs = { alpha: false, antialias: !!opt.aa, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.keep, failIfMajorPerformanceCaveat: false };
   let gl = null;
   try { gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs); } catch (e) { gl = null; }
-  if (!gl) return null;
+  if (!gl) { createRenderer.err = 'เบราว์เซอร์ไม่ให้สร้าง WebGL context'; return null; }
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s)); return s; };
   const UNAMES = ['uMV', 'uP', 'uSun', 'uUp', 'uSunC', 'uSkyC', 'uGndC', 'uFogC', 'uZen', 'uHor', 'uFogD', 'uAlpha', 'uWet', 'uExp', 'uNoiseQ', 'uLamp', 'uTex', 'uNoise', 'uSh', 'uLSR', 'uLSt', 'uShP', 'uShOn', 'uShQ', 'uCR', 'uTan', 'uSunW', 'uTime', 'uCloud', 'uOct'];
   const prog = (vs, fs, binds) => {
@@ -4988,7 +4988,7 @@ function createRenderer(canvas, opt) {
      gnd = with the noise-texture detail (asphalt grain, grass patches), lit = "lite", without those 2-3 texture fetches per pixel (bike, rider, props).
      Shadow softness and the noise detail level are uniforms (uShQ, uNoiseQ), not shader variants. */
   const getMain = lite => prog(VS_MAIN, '#define SHADOW\n' + (lite ? '' : '#define NOISE\n') + FS_MAIN, ATTR);
-  try { sky = prog(VS_SKY, FS_SKY, ['aP']); shp = prog(VS_SH, FS_SH, ['aPos']); gnd = getMain(false); lit = getMain(true); } catch (e) { console.error('[R3D] ' + e.message); return null; }
+  try { sky = prog(VS_SKY, FS_SKY, ['aP']); shp = prog(VS_SH, FS_SH, ['aPos']); gnd = getMain(false); lit = getMain(true); } catch (e) { console.error('[R3D] ' + e.message); createRenderer.err = 'คอมไพล์ชเดอร์ไม่ผ่าน: ' + e.message; return null; }
   const R = { gl, canvas, sky, mvF: new Float32Array(16), pF: new Float32Array(16), draws: 0, tris: 0, W: 1, H: 1, q: opt.quality === undefined ? 2 : opt.quality };
   R.cur = gnd; R.curLite = lit; R.main = gnd; R._act = null; R._tex = null; R.lamp = [1, 1]; R.liteBuild = false; R.vao = !!VAO;
   const skyBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -5994,240 +5994,208 @@ function createWorld(R, opt) {
      ds = v cos e /(1 - k d) · dd = v sin e · de = omega - k ds · omega = g tan(phi) v /(v^2 + v0^2)   (steady-turn relation, v0 regularises v->0)
    Lean follows its demand as a 2nd-order system (wn ~ 8 rad/s, zeta ~ 0.9). Grip: tan(phi_max) = 0.92 mu_eff sqrt(1-(a_long/(mu_eff g))^2). */
 function createRide(W) {
-  /* R6 cornering model v2.0
-     State: s = distance along road, d = lateral offset, e = heading error,
-     phi = chassis lean, om = yaw rate. Positive values are right-hand turns.
-     The rider input requests lateral acceleration; the chassis rolls with a
-     damped response, the tyres obey a combined-friction limit, and steering
-     shows the transient counter-steer that starts a lean. */
-  const RD = {
-    s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0,
-    crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0,
-    ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0,
-    steerAngle: 0, counterSteer: 0, rollTarget: 0, latG: 0,
-    latMax: 0, gripUse: 0, tyreSlip: 0, slipAngle: 0
-  };
-  const G = 9.80665, V0 = 2.5, L_WB = 1.375, LANE = -1.5;
-  const ZETA = .92, MASS_FALLBACK = 250;
-  const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : MASS_FALLBACK)
-    + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
-  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-  const smooth = (x, hz, h) => x + (1 - Math.exp(-Math.max(0, hz) * h)) * (0 - x);
-
+  const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0 };
+  const G = 9.80665, V0 = 3, WN = 8, ZE = .9, PHI_USER = .80, LANE = -1.5, L_WB = 1.375;
+  const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : 250) + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
+  const clampr = (x, a, b) => x < a ? a : x > b ? b : x;
   RD.reset = function (o) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
-    RD.d = o.d !== undefined ? o.d : LANE;
-    RD.e = RD.phi = RD.phiD = RD.om = RD.steerVis = RD.steerAngle = 0;
-    RD.counterSteer = RD.rollTarget = RD.latG = RD.gripUse = RD.tyreSlip = RD.slipAngle = 0;
-    RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false;
-    RD.sparks = 0; RD.over = 0; RD.ratio = 0; RD.evt = '';
+    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
     S.extF = 0; S.steer = 0;
   };
-
   function doCrash(kind, dir) {
     if (RD.crash) return;
-    RD.crash = true; RD.crashT = 0; RD.kind = kind;
-    RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
-    S.run = false; S.stall = false; S.starting = false;
+    RD.crash = true; RD.crashT = 0; RD.kind = kind; RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
+    S.run = false; S.stall = false; S.starting = false;                       /* lean-angle / tip-over sensor kills the engine */
   }
-
+  /* one substep h (s of game time) */
   function sub(h, steer, assist) {
-    const v = Math.max(0, S.v || 0);
-    RD.v = v;
-    const k = W.kappa(RD.s);
-    RD.kappa = k;
+    const v = Math.max(0, S.v || 0); RD.v = v;
+    const k = W.kappa(RD.s); RD.kappa = k;
     const lim = W.limits(RD.s);
     const surfIdx = Math.min(2, Math.max(S.surf | 0, W.surf(RD.s, RD.d)));
     const mu = Math.max(.15, SURF[surfIdx].mu * tyreMu(S.tyT));
-    const muG = mu * G;
-
-    /* Combined tyre-force budget: acceleration/braking consumes some grip
-       that would otherwise be available for cornering. */
-    const aLong = clamp((S.accS || 0) / muG, -.98, .98);
-    const latMax = Math.max(.35, .92 * muG * Math.sqrt(1 - aLong * aLong));
-    const speedFactor = Math.max(.14, (v * v) / (v * v + V0 * V0));
-    const phiGrip = Math.atan(latMax / (G * speedFactor));
-    RD.latMax = latMax;
-
-    const den = Math.max(.25, 1 - k * RD.d);
-    const ds = v * Math.cos(RD.e) / den;
-    const speedBlend = sstep(4, 14, v);
-    let aLatReq = 0;
-    let omegaReq = 0;
-
+    const al = clampr((S.accS || 0) / (mu * G), -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
+    const den = Math.max(.25, 1 - k * RD.d), ds0 = v * Math.cos(RD.e) / den;
+    let cmd = 0, need = 0;
+    const fv = sstep(1.5, 4.5, v);
     if (RD.crash) {
-      RD.rollTarget = (RD.crashDir || 1) * 1.08;
-      RD.om = 0;
+      cmd = (RD.crashDir || 1) * 1.45; RD.om = 0;                                /* lying on the side, sliding straight on */
     } else if (assist) {
-      /* Lane assist is a path-following controller, not an artificial
-         steering snap. Feed-forward follows road curvature; feedback
-         corrects lateral and heading error with bounded demand. */
-      const dTarget = clamp(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9);
-      const dError = RD.d - dTarget;
-      const eTarget = clamp(-Math.atan2(.95 * dError, Math.max(v, 3)), -.42, .42);
-      const headingCorrection = clamp(2.85 * (eTarget - RD.e), -1.25, 1.25);
-      omegaReq = k * ds + headingCorrection;
-      aLatReq = omegaReq * Math.max(v, 1.5);
+      const dT = clampr(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9), dErr = RD.d - dT;
+      const dDes = clampr(-.7 * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
+      const omDes = k * ds0 + 3.6 * (eDes - RD.e);
+      const tanNeed = omDes * (v * v + V0 * V0) / (G * Math.max(v, .5));
+      need = Math.abs(tanNeed) * fv; cmd = Math.atan(tanNeed) * fv;
+      RD.ratio = need / tanMax; cmd = clampr(cmd, -phiGrip * .985, phiGrip * .985);
     } else {
-      /* At parking / low speed, handlebar angle steers the front wheel.
-         As speed builds, input requests lateral acceleration and therefore
-         a lean angle. A soft input curve gives finer control near centre. */
-      const u = Math.sign(steer) * Math.pow(Math.abs(steer), 1.28);
-      const slowDelta = u * .235;
-      const omegaSlow = v * Math.tan(slowDelta) / L_WB;
-      const aSlow = clamp(omegaSlow * v, -latMax * .76, latMax * .76);
-      const aFast = u * latMax * .84;
-      aLatReq = aSlow * (1 - speedBlend) + aFast * speedBlend;
-      omegaReq = aLatReq / Math.max(v, .8);
+      cmd = steer * PHI_USER * fv; need = Math.tan(Math.abs(cmd)); RD.ratio = need / tanMax; if (need > tanMax) cmd = Math.sign(cmd) * phiGrip;
     }
-
-    /* Requested roll follows the acceleration needed for the turn.
-       A small allowance above the friction limit lets the tyre model show
-       progressive saturation instead of clipping every command instantly. */
-    const requestedRatio = Math.abs(aLatReq) / latMax;
-    RD.ratio = requestedRatio;
-    const rollAccel = clamp(aLatReq, -latMax * 1.08, latMax * 1.08);
-    const rollTarget = RD.crash ? (RD.crashDir || 1) * 1.08 : Math.atan(rollAccel / (G * speedFactor));
-    RD.rollTarget = rollTarget;
-
-    /* Roll inertia and damping: the bike does not instantly snap to its
-       equilibrium lean. The transient steering term below creates the
-       short counter-steer phase as the chassis starts rolling. */
-    if (!RD.crash) {
-      const wn = 5.7 + 1.0 * speedBlend;
-      const rollAcc = wn * wn * (rollTarget - RD.phi) - 2 * ZETA * wn * RD.phiD;
-      RD.phiD += rollAcc * h;
-      RD.phi += RD.phiD * h;
-      RD.phi = clamp(RD.phi, -.98, .98);
-    } else {
-      RD.phiD *= Math.exp(-2.4 * h);
-      RD.phi += (RD.rollTarget - RD.phi) * (1 - Math.exp(-3.5 * h));
-    }
-
-    /* Tyre lateral force saturates at the combined-grip limit. The resulting
-       yaw rate falls short of the requested rate, so the motorcycle naturally
-       runs wider when the front/rear tyre cannot supply the required force. */
-    const aLatFree = G * Math.tan(RD.phi) * speedFactor;
-    const aLatActual = clamp(aLatFree, -latMax, latMax);
-    const omegaLean = aLatActual / Math.max(v, .8);
-    const omegaTarget = RD.crash ? 0 : omegaLean;
-    const yawHz = 5.0 + 3.0 * speedBlend;
-    RD.om += (omegaTarget - RD.om) * (1 - Math.exp(-yawHz * h));
-    RD.latG = aLatActual / G;
-    RD.gripUse = Math.min(2, Math.abs(aLatFree) / latMax);
-
-    const slipTarget = clamp((RD.gripUse - .90) / .38, 0, 1);
-    const slipHz = slipTarget > RD.tyreSlip ? 7.5 : 2.2;
-    RD.tyreSlip += (slipTarget - RD.tyreSlip) * (1 - Math.exp(-slipHz * h));
-    RD.slipAngle = RD.tyreSlip * (3.5 + 9 * Math.max(0, RD.gripUse - 1));
-
-    /* Sustained demand beyond available grip produces a lowside; short
-       transients produce tyre scrub and a wider line before a fall. */
-    if (!RD.crash) {
-      if ((requestedRatio > 1.16 || (RD.gripUse > 1.12 && RD.tyreSlip > .45)) && v > 9) RD.over += h;
-      else RD.over = Math.max(0, RD.over - h * 1.35);
-      if (RD.over > .44) doCrash('lowside', RD.phi >= 0 ? 1 : -1);
-    }
-
-    /* Curvilinear road coordinates: distance along the centreline, lateral
-       displacement, and heading relative to the road's local tangent. */
-    RD.s += ds * h;
-    RD.d += v * Math.sin(RD.e) * h;
-    RD.e += (RD.om - k * ds) * h;
-    if (!RD.crash) RD.e = clamp(RD.e, -1.25, 1.25);
-
-    /* Road edge / barrier interaction. */
-    RD.rail = 0;
-    let extra = 0;
+    /* grip budget exceeded for too long -> the tyre lets go: lowside */
+    if (!RD.crash) { if (RD.ratio > 1.04 && v > 6) RD.over += h; else RD.over = Math.max(0, RD.over - h * 1.5); if (RD.over > .55) doCrash('lowside', RD.phi >= 0 ? 1 : -1); }
+    /* lean dynamics */
+    const acc = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD; RD.phiD += acc * h; RD.phi += RD.phiD * h;
+    if (!RD.crash) RD.om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0);
+    /* kinematics */
+    RD.s += ds0 * h; RD.d += v * Math.sin(RD.e) * h; RD.e += (RD.om - k * ds0) * h;
+    if (!RD.crash) RD.e = clampr(RD.e, -1.2, 1.2);
+    /* barriers and verge */
+    RD.rail = 0; let extra = 0;
     const m = mass();
     if (RD.d < lim.dmin || RD.d > lim.dmax) {
-      const left = RD.d < lim.dmin;
-      const vn = left ? -v * Math.sin(RD.e) : v * Math.sin(RD.e);
+      const left = RD.d < lim.dmin, vn = left ? -v * Math.sin(RD.e) : v * Math.sin(RD.e);
       RD.d = left ? lim.dmin : lim.dmax;
       if (vn > 7 && !RD.crash) doCrash('rail', left ? -1 : 1);
-      else {
-        RD.rail = 1;
-        RD.e *= Math.exp(-5 * h);
-        extra += m * G * .5;
-        if (!RD.crash && RD.phi * (left ? -1 : 1) > .35) RD.phiD -= (left ? -1 : 1) * 16 * h;
-      }
+      else { RD.rail = 1; RD.e *= Math.exp(-5 * h); extra += m * G * .5; if (!RD.crash && RD.phi * (left ? -1 : 1) > .35) RD.phiD -= (left ? -1 : 1) * 2 * h * 8; }
     }
     RD.off = Math.abs(RD.d) > 3.4;
-    if (RD.off && !RD.crash) extra += m * G * (.09 + .18 * RD.tyreSlip);
+    if (RD.off && !RD.crash) extra += m * G * .09;
     if (RD.crash) extra += m * G * (RD.kind === 'rail' ? .8 : .55);
     RD.sparks = RD.rail ? 1 : (RD.crash && v > 3 ? .6 : 0);
     return extra;
   }
-
   RD.update = function (dt, inp) {
     inp = inp || {};
-    const steer = clamp(+inp.steer || 0, -1, 1);
-    const assist = inp.assist !== false;
-    RD.assist = assist; RD.steerCmd = steer;
-    const sdt = Math.max(0, Math.min(.25, dt)) * (S.tscale || 1);
-    const n = Math.max(1, Math.ceil(sdt * 120));
-    const h = sdt / n;
-    let extra = 0;
+    const steer = clampr(+inp.steer || 0, -1, 1), assist = inp.assist !== false; RD.assist = assist; RD.steerCmd = steer;
+    const sdt = Math.max(0, Math.min(.25, dt)) * (S.tscale || 1), n = Math.max(1, Math.ceil(sdt * 120)), h = sdt / n; let extra = 0;
     for (let i = 0; i < n; i++) extra = sub(h, steer, assist);
-
     if (RD.crash) {
       RD.crashT += sdt;
-      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) {
-        RD.reset({ s: RD.s, d: LANE });
-        S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0;
-        RD.evt = 'respawn'; extra = 0;
-      }
+      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) { RD.reset({ s: RD.s, d: LANE }); S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0; RD.evt = 'respawn'; extra = 0; }
     }
     S.extF = extra;
-    S.steer = clamp(RD.phi / .80, -1, 1);
-
-    /* Front-wheel visual: low-speed direct steering, high-speed geometric
-       steering, plus a brief opposite-lock pulse while lean is building. */
-    const v = Math.max(S.v || 0, 0);
-    const blend = sstep(4, 14, v);
-    const slowBar = steer * .235 * (1 - blend);
-    const steadyBar = Math.atan(L_WB * RD.om / Math.max(v, 2.0)) * blend;
-    const counter = clamp(-RD.phiD * (.038 + .022 * blend), -.075, .075);
-    const targetBar = clamp(slowBar + steadyBar + counter, -.27, .27);
-    const steerHz = 13.5 - 3.0 * blend;
-    RD.steerVis += (targetBar - RD.steerVis) * (1 - Math.exp(-steerHz * Math.max(0, dt)));
-    RD.steerAngle = RD.steerVis;
-    RD.counterSteer = counter;
+    const phiGrip = .8; S.steer = clampr(RD.phi / phiGrip, -1, 1);
+    /* visual handlebar angle: front-wheel angle needed for the current path curvature (+ a little countersteer feel while the lean changes) */
+    const v = Math.max(S.v || 0, .1), kAct = RD.om / v, tgt = clampr(Math.atan(L_WB * kAct) * 1.25 - RD.phiD * .03, -.35, .35);
+    RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 14);
   };
-
+  /* world pose of the bike origin (on the road under the contact patches) */
   RD.pose = function (o) {
-    o = o || { pos: [0, 0, 0] };
-    W.pos(RD.s, RD.d, o.pos);
-    o.h = W.heading(RD.s) + RD.e;
-    o.lean = RD.phi;
-    o.grade = Math.atan(W.grade(RD.s));
-    o.bank = W.bank(RD.s);
+    o = o || { pos: [0, 0, 0] }; W.pos(RD.s, RD.d, o.pos);
+    o.h = W.heading(RD.s) + RD.e; o.lean = RD.phi; o.grade = Math.atan(W.grade(RD.s)); o.bank = W.bank(RD.s);
     return o;
   };
-
-  /* Model matrix: translate to the chassis, align to road grade, roll into
-     the turn, then apply wheelie / stoppie pivots about the axle contacts. */
+  /* model matrix for drawBike: T(pos) Ry(-h) Rx(grade) Rz(-lean), wheelie pivots about the rear contact, stoppie about the front contact */
   RD.bikeMatrix = function (M, P) {
-    const zr = (typeof K !== 'undefined' && K.axleR) ? K.axleR[2] : .6875;
-    const zf = (typeof K !== 'undefined' && K.axleF) ? K.axleF[2] : -.6875;
-    const DG = Math.PI / 180;
-    M4.id(M);
-    M4.trans(M, P.pos[0], P.pos[1], P.pos[2]);
-    M4.rotY(M, -P.h);
-    M4.rotX(M, P.grade);
-    M4.rotZ(M, P.bank - P.lean);
-    const fl = ((S.th || 0) + (S.sus || 0)) * DG;
-    const st = (S.stp || 0) * DG;
-    if (Math.abs(fl) > 1e-4) {
-      M4.trans(M, 0, 0, zr); M4.rotX(M, fl); M4.trans(M, 0, 0, -zr);
-    }
-    if (Math.abs(st) > 1e-4) {
-      M4.trans(M, 0, 0, zf); M4.rotX(M, -st); M4.trans(M, 0, 0, -zf);
-    }
+    const zr = (typeof K !== 'undefined' && K.axleR) ? K.axleR[2] : .6875, zf = (typeof K !== 'undefined' && K.axleF) ? K.axleF[2] : -.6875, DG = Math.PI / 180;
+    M4.id(M); M4.trans(M, P.pos[0], P.pos[1], P.pos[2]); M4.rotY(M, -P.h); M4.rotX(M, P.grade); M4.rotZ(M, -P.lean);
+    const fl = ((S.th || 0) + (S.sus || 0)) * DG, st = (S.stp || 0) * DG;
+    if (Math.abs(fl) > 1e-4) { M4.trans(M, 0, 0, zr); M4.rotX(M, fl); M4.trans(M, 0, 0, -zr); }
+    if (Math.abs(st) > 1e-4) { M4.trans(M, 0, 0, zf); M4.rotX(M, -st); M4.trans(M, 0, 0, -zf); }
     return M;
   };
   return RD;
+}
+
+/* ---- src/50_dash.js ---- */
+/* ===== 50_dash.js — the bike's TFT: a 512x427 logical canvas (aspect of the model's display face, 114 x 96 mm) drawn like the game's race-style dash, shown with the self-lit display material.
+   v2 (mobile cost): the dash is split into 3 horizontal BANDS (rpm bar | speed + gear | rpm number, time, info strip). Each band has its own small canvas, a pre-rendered static
+   layer (background + labels, drawn once per size), a "signature" of the values it shows (repaint only when one changed) and its own partial texture upload (texSubImage2D at its y offset).
+   A typical frame repaints 0-1 band instead of the whole 512x427 (875 KB) every 33 ms. The texture size follows the quality tier (size 1 / .75 / .5): on a phone the display covers
+   only ~150-300 screen pixels, and a 512 px texture minified without mip-maps would shimmer. Drawing code uses LOGICAL 512x427 coordinates at every size. ===== */
+function createDash(R, opt) {
+  opt = opt || {};
+  const LW = 512, LH = 427, BY = [0, 148, 300, LH];                       /* logical band boundaries: no glyph crosses them (bars+ticks | speed+gear box | rpm+time+info strip) */
+  const MONO = '"JetBrains Mono","SF Mono",Menlo,Consolas,"Courier New",monospace';
+  const SEGN = 72, X0 = 16, X1 = 496, YB = 118;
+  const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const D = { tex: null, W: LW, H: LH, size: 0, paints: 0, uploads: 0 };
+  let hz = 30, last = -1e9, TW = 0, TH = 0, bands = [];
+  const kfmt = r => r < 1000 ? String(r) : Math.floor(r / 1000) + ',' + String(r % 1000).padStart(3, '0');   /* = toLocaleString('en-US') for the integers shown here */
+
+  /* ---- static layers: background + the labels that never change (only shown while the key is on) ---- */
+  function paintStatic(i, g) {
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, LW, LH);
+    if (i === 0) {                                                            /* rpm scale numerals */
+      g.fillStyle = '#6d7f8c'; g.font = '14px ' + MONO; g.textAlign = 'center';
+      for (let r = 0; r <= TMAX; r += 2000) g.fillText(String(r / 1000), X0 + (X1 - X0) * r / TMAX, YB + 20);
+    } else if (i === 1) {
+      g.textAlign = 'left'; g.fillStyle = '#7d93a3'; g.font = '20px ' + MONO; g.fillText('km/h', 22, 288);
+    } else {
+      g.textAlign = 'center'; g.fillStyle = '#7d93a3'; g.font = '16px ' + MONO; g.fillText('TIME', 256, 362);
+    }
+  }
+  /* info-strip frame + its labels + separators: transparent layer, blitted over the lower edge of the time digits (as in the original single-canvas paint order) */
+  function paintStrip(g) {
+    rr(g, 14, 376, 484, 40, 9); g.fillStyle = '#0b141b'; g.fill();
+    g.textAlign = 'center'; g.fillStyle = '#7d93a3'; g.font = '12px ' + MONO;
+    ['MODE', 'ECT', 'TC', 'FUEL'].forEach((t, i) => g.fillText(t, 14 + 121 * (i + .5), 390));
+    g.fillStyle = '#1d3342'; for (let i = 1; i < 4; i++) g.fillRect(14 + 121 * i, 382, 1, 28);
+  }
+
+  /* ---- this frame's snapshot of everything the dash shows, and one signature per band ---- */
+  function snap(now) {
+    const on = !!S.key, flash = on && S.run && S.lim && Math.floor(now / 90) % 2 === 0;
+    const rpm = RPMW(S.w), shown = S.selfT > 0 ? TMAX * Math.sin(Math.PI * (1 - S.selfT / 1.8)) : (on ? rpm : 0);
+    const n = Math.max(0, Math.min(SEGN, Math.ceil(shown / 250 - .001)));
+    const tt = Math.floor((RUN.st === 'running' || RUN.st === 'ready' ? RUN.t : driveT) * 10);
+    return { on, flash, n, spd: Math.round(S.v * 3.6 * SPEEDO), gear: S.gear, shiftNow: !!(S.run && shown >= SHL[8]), rpm10: Math.round(shown / 10) * 10,
+      tm: Math.floor(tt / 600) + ':' + ((tt % 600) / 10).toFixed(1).padStart(4, '0'), mode: MODES[S.mode] ? MODES[S.mode].n : '-', ect: Math.round(S.ect), tc: opts.tc ? String(opts.tc) : 'OFF', fuel: S.fuel.toFixed(1) + 'L' };
+  }
+  const SIG = [
+    t => t.on + '|' + t.n + '|' + t.flash,
+    t => t.on + '|' + t.spd + '|' + t.gear + '|' + t.shiftNow,
+    t => t.on + '|' + t.rpm10 + '|' + t.tm + '|' + t.mode + '|' + t.ect + '|' + t.tc + '|' + t.fuel
+  ];
+  function paintDyn(i, g, t, b) {
+    if (!t.on) { if (i < 2) { g.fillStyle = 'rgba(40,60,80,.10)'; g.fillRect(0, 0, LW, 180); } return; }
+    if (i === 0) {
+      for (let k = 0; k < SEGN; k++) {
+        const r = k * 250, h = 14 + 84 * Math.pow((k + 1) / SEGN, 1.5), x = X0 + (X1 - X0) * k / SEGN, w = (X1 - X0) / SEGN - 1.6, red = r >= LIMIT, warn = r >= LIMIT - 2000;
+        g.fillStyle = k < t.n ? (t.flash || red ? '#ff4545' : warn ? '#ffb21f' : '#52c4ff') : (red ? '#2a1214' : '#14212b'); g.fillRect(x, YB - h, w, h);
+      }
+    } else if (i === 1) {
+      g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = 'bold 118px ' + MONO; g.fillText(String(t.spd), 16, 258);
+      rr(g, 352, 150, 144, 146, 14); g.fillStyle = t.shiftNow ? '#3a1416' : '#0b141b'; g.fill(); g.lineWidth = 3; g.strokeStyle = t.shiftNow ? '#ff4545' : '#1d3342'; g.stroke();
+      g.textAlign = 'center'; g.fillStyle = '#7d93a3'; g.font = '16px ' + MONO; g.fillText('GEAR', 424, 176);
+      g.fillStyle = t.gear === 0 ? '#52e08a' : '#52c4ff'; g.font = 'bold 104px ' + MONO; g.fillText(t.gear === 0 ? 'N' : String(t.gear), 424, 276);
+    } else {
+      g.textAlign = 'center'; g.fillStyle = '#d7e6f0'; g.font = 'bold 40px ' + MONO; g.fillText(kfmt(t.rpm10) + ' rpm', 256, 338);
+      g.font = 'bold 22px ' + MONO; g.fillText(t.tm, 256, 384);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(b.strip, 0, 0); g.setTransform(D.size, 0, 0, D.size, 0, -b.y0);      /* strip over the time digits' lower edge */
+      const cells = [t.mode, t.ect + '°', t.tc, t.fuel];
+      cells.forEach((c, k) => { g.fillStyle = t.ect > 105 && k === 1 ? '#ff4545' : '#d7e6f0'; g.font = 'bold 17px ' + MONO; g.fillText(c, 14 + 121 * (k + .5), 408); });
+    }
+  }
+  function paintBand(i, t) {
+    const b = bands[i], g = b.g; g.setTransform(1, 0, 0, 1, 0, 0);
+    if (t.on) g.drawImage(b.sc, 0, 0); else { g.fillStyle = '#05080c'; g.fillRect(0, 0, TW, b.h); }
+    g.setTransform(D.size, 0, 0, D.size, 0, -b.y0);
+    paintDyn(i, g, t, b); D.paints++;
+    R.texUpdate(D.tex, b.cv, 0, b.y0); D.uploads++;
+  }
+
+  /* ---- (re)allocate everything for a size factor (1, .75 or .5); returns the new texture (D.tex) ---- */
+  D.setSize = function (sz) {
+    sz = sz || 1; if (sz === D.size) return D.tex;
+    const old = D.tex; TW = Math.round(LW * sz); TH = Math.round(LH * sz); D.size = sz; bands = [];
+    for (let i = 0; i < 3; i++) {
+      const y0 = Math.round(BY[i] * sz), y1 = i === 2 ? TH : Math.round(BY[i + 1] * sz), h = y1 - y0;
+      const b = { cv: mk(TW, h), sc: mk(TW, h), y0, h, sig: null }, tf = c => c.setTransform(sz, 0, 0, sz, 0, -y0);
+      b.g = b.cv.getContext('2d'); const sg = b.sc.getContext('2d'); tf(sg); paintStatic(i, sg);
+      if (i === 2) { b.strip = mk(TW, h); const s2 = b.strip.getContext('2d'); tf(s2); paintStrip(s2); }
+      bands.push(b);
+    }
+    D.tex = R.tex(TW, TH, null, { mip: false });
+    D.redraw(0);
+    if (old) R.gl.deleteTexture(old);
+    return D.tex;
+  };
+  D.setRate = h => { hz = h; };
+  /* call every frame: repaints only the bands whose values changed, at most `hz` times per second. Returns the number of bands repainted. */
+  D.draw = function (now) {
+    if (now - last < 1000 / hz) return 0; last = now;
+    const t = snap(now); let c = 0;
+    for (let i = 0; i < 3; i++) { const sg = SIG[i](t); if (sg !== bands[i].sig) { bands[i].sig = sg; paintBand(i, t); c++; } }
+    return c;
+  };
+  D.redraw = function (now) { const t = snap(now); for (let i = 0; i < 3; i++) { bands[i].sig = SIG[i](t); paintBand(i, t); } };
+  /* all three bands stacked into one canvas (tests / screenshots only) */
+  D.compose = function () { const c = mk(TW, TH), g = c.getContext('2d'); for (const b of bands) g.drawImage(b.cv, 0, b.y0); return c; };
+  D.setSize(opt.size || 1);
+  return D;
 }
 
 /* ---- src/60_cam.js ---- */
@@ -6407,7 +6375,7 @@ const START_S = 120, TODS = [.14, .5, .82, .95], TODN = ['เช้า', 'กล
 /* state: idle -> loading -> on | off (WebGL missing / failed) | lost (context lost / error, can be retried) */
 /* the floating controls / strip toggle (src/85_pads.js) are a separate script; null when it is missing or failed to start. Only the steering arrows feed into this scene (I.btn). */
 const PADS = window.__r3pads || null;
-const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '2.0', pads: PADS };
+const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '1.1', pads: PADS };
 const CFG_KEY = 'ecuLab.r6.3d.v1', cfg = { cam: 0, tod: 1, assist: true };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (_) { }
 delete cfg.off;   /* saves from before the 2D scene was removed may still carry the old "3D off" switch: ignore it */
@@ -6504,6 +6472,7 @@ function resize() {
 function onWinResize() { needResize = true; }
 function setQuality(q) { q = Math.max(0, Math.min(2, q)); R.setQuality(q); W.setQuality(q); if (dash) dash.setSize(dashSize(q)); G3.q = q; }
 const tick = ms => new Promise(r => setTimeout(r, ms));
+const errMsg = e => String(e && e.message || e).replace(/\s+/g, ' ').slice(0, 110);
 
 /* ---------------- start / stop ---------------- */
 function showScene(on) { cluster.classList.toggle('g3d', !!on); }
@@ -6517,34 +6486,35 @@ function dispose3D() {
 }
 function leave3D(reason) {
   const was = G3.state; dispose3D(); G3.state = 'lost'; G3.reason = reason; showScene(false); S.extF = 0; S.steer = 0;
-  pill('ฉาก 3D หยุดทำงาน — แตะ “โหลดฉาก 3D ใหม่”');
+  pill('ฉาก 3D หยุดทำงาน (' + (reason === 'error' && G3.lastErr ? G3.lastErr : reason) + ') — แตะ “โหลดฉาก 3D ใหม่”');
   if (ui) { ui.banner.classList.remove('on'); syncUI(); }
   if (was !== 'lost') toast('ฉาก 3D หยุด (' + reason + ') — แตะ “โหลดฉาก 3D ใหม่” เพื่อลองใหม่');
 }
-function fail3D(e) { G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D]', e); } catch (_) { } leave3D('error'); }
+function fail3D(e) { G3.lastErr = errMsg(e); G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D]', e); } catch (_) { } leave3D('error'); }
 
 async function boot3D() {
   if (G3.state === 'loading' || G3.state === 'on') return;
   G3.state = 'loading'; G3.reason = ''; G3.boots++; buildUI(); syncUI(); pill('กำลังโหลดฉาก 3D…');
-  let c = null, r = null;
+  let c = null, r = null, step = 'renderer'; G3.lastErr = '';
+  const wd = setTimeout(() => { if (G3.state === 'loading') pill('โหลดฉาก 3D นานผิดปกติ (ติดที่ขั้น: ' + step + ') — ถ้ายังไม่ขึ้น ลองรีเฟรชหน้า'); }, 20000);
   try {
     c = document.createElement('canvas'); c.id = 'gl3d'; c.setAttribute('aria-hidden', 'true');
     const q0 = QS.get('q') !== null ? Math.max(0, Math.min(2, +QS.get('q'))) : (MOBILE ? 1 : 2);
     r = createRenderer(c, { aa: AA, keep: QS.get('keep') === '1', vao: QS.get('vao') !== '0', quality: q0 });
-    if (!r) { G3.state = 'off'; G3.reason = 'no-webgl'; pill('เครื่องนี้เปิด WebGL ไม่ได้ จึงแสดงฉาก 3D ไม่ได้'); toast('เครื่องนี้เปิด WebGL ไม่ได้ — แสดงฉาก 3D ไม่ได้'); syncUI(); return; }
+    if (!r) { const why = createRenderer.err || 'ไม่ทราบสาเหตุ'; G3.errors.push(why); G3.state = 'lost'; G3.reason = 'no-renderer'; showScene(false); pill('เริ่มระบบ 3D ไม่สำเร็จ: ' + errMsg(why) + ' — แตะ “โหลดฉาก 3D ใหม่”'); toast('เริ่มระบบ 3D ไม่สำเร็จ'); syncUI(); return; }
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (G3.state === 'on' || G3.state === 'loading') leave3D('context-lost'); });
-    await tick(20);
+    step = 'asset'; await tick(20);
     const A = await r6DecodeAsset(JSON.parse(byId('r6asset').textContent));
     if (G3.state !== 'loading') { try { r.dispose(); } catch (_) { } return; }
-    await tick(20);
+    step = 'bike'; await tick(20);
     r.lite(true); const g = createR6GLB(r, A), b = buildR6(r); r.lite(false);
     const d = createDash(r, { size: dashSize(r.q) }); d.redraw(0);
-    await tick(10);
+    step = 'world'; await tick(10);
     const w = createWorld(r, { quality: r.q, seed: 1 }); w.reset(1);
-    const rd = createRide(w); rd.reset({ s: QS.get('s') !== null ? +QS.get('s') : START_S, d: -1.5 });
+    step = 'ride'; const rd = createRide(w); rd.reset({ s: QS.get('s') !== null ? +QS.get('s') : START_S, d: -1.5 });
     const cm = createCam(b, K);
     if (G3.state !== 'loading') { try { r.dispose(); } catch (_) { } return; }
-    R = r; cv = c; G = g; B = b; dash = d; W = w; RD = rd; CM = cm;
+    step = 'setup'; R = r; cv = c; G = g; B = b; dash = d; W = w; RD = rd; CM = cm;
     const accept = e => { const t = e.target; if (!t || !t.closest || t.closest('#r3dTools,.r3ov,button,a,input,select,textarea,label')) return false; return (window.VM && VM.hud) ? true : !!t.closest('.povScene'); };
     I = createInput({ el: cluster, range: 90, accept }); I.onOrbit = (dx, dy) => CM.drag(dx, dy); I.assist = cfg.assist !== false; lastAssist = I.assist;
     CM.set(QS.get('cam') !== null ? +QS.get('cam') : cfg.cam | 0); I.orbit = CM.mode === 2;
@@ -6559,10 +6529,10 @@ async function boot3D() {
     if (typeof IntersectionObserver !== 'undefined') { io = new IntersectionObserver(es => { for (const e of es) visible = e.isIntersecting; }, { threshold: 0.01 }); io.observe(scene); }
     visible = true; tPrev = 0; slowT = fastT = 0; lastOp = -1;
     G3.R = R; G3.W = W; G3.RD = RD; G3.CM = CM; G3.I = I; G3.dash = dash; G3.B = B; G3.G = G; G3.P = P;
-    G3.state = 'on'; pill(''); syncUI();
+    G3.state = 'on'; clearTimeout(wd); pill(''); syncUI();
   } catch (e) {
-    G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D boot]', e); } catch (_) { }
-    try { if (r) r.dispose(); } catch (_) { } dispose3D(); G3.state = 'lost'; G3.reason = 'boot-error'; showScene(false); pill('โหลดฉาก 3D ไม่สำเร็จ — แตะ “โหลดฉาก 3D ใหม่”'); syncUI(); toast('โหลดฉาก 3D ไม่สำเร็จ — แตะ “โหลดฉาก 3D ใหม่” เพื่อลองใหม่');
+    clearTimeout(wd); G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D boot]', e); } catch (_) { }
+    try { if (r) r.dispose(); } catch (_) { } dispose3D(); G3.state = 'lost'; G3.reason = 'boot-error'; showScene(false); pill('โหลดฉาก 3D ไม่สำเร็จ (ขั้น: ' + step + ' — ' + errMsg(e) + ') — แตะ “โหลดฉาก 3D ใหม่”'); syncUI(); toast('โหลดฉาก 3D ไม่สำเร็จ — แตะ “โหลดฉาก 3D ใหม่” เพื่อลองใหม่');
   }
 }
 
