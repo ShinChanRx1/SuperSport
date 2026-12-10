@@ -1268,6 +1268,17 @@ html.hud #r3pToast{top:calc(var(--st,8px) + 44px)}
 #r3PadSet .toggles{display:flex;flex-wrap:wrap;gap:8px}
 #r3PadSet .toggles button{flex:1 1 150px}
 </style>
+
+<style id="ios-no-text-selection">
+/* Prevent iOS Safari's long-press text-selection menu without changing game controls. */
+@supports (-webkit-touch-callout:none){
+  html,html *,body,body *{
+    -webkit-touch-callout:none!important;
+    -webkit-user-select:none!important;
+    user-select:none!important;
+  }
+}
+</style>
 </head><body>
 <div class="wrap">
 <header class="top">
