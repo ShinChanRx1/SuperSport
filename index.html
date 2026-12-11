@@ -108,13 +108,14 @@ input,textarea,[contenteditable="true"],[role="textbox"],.allow-select,.allow-se
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{background:var(--bg);min-height:100%;overscroll-behavior-x:none}
+html,body{background:var(--bg);min-height:100%;overscroll-behavior:none}
 /* iOS Safari: apply touch handling across the entire game page.
    The viewport scale lock below prevents Safari double-tap/pinch page zoom.
    Keep dedicated gestures for the driving deck and sliders. */
 @supports (-webkit-touch-callout:none){
   html,body,*{
-    touch-action:manipulation;
+    /* Keep normal page/table panning, but exclude pinch-zoom gestures. */
+    touch-action:pan-x pan-y;
     -webkit-tap-highlight-color:transparent;
   }
   .deck,.pad,.mid button{touch-action:none}
