@@ -108,13 +108,14 @@ input,textarea,[contenteditable="true"],[role="textbox"],.allow-select,.allow-se
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{background:var(--bg);min-height:100%;overscroll-behavior-x:none}
+html,body{background:var(--bg);min-height:100%;overscroll-behavior:none}
 /* iOS Safari: apply touch handling across the entire game page.
    The viewport scale lock below prevents Safari double-tap/pinch page zoom.
    Keep dedicated gestures for the driving deck and sliders. */
 @supports (-webkit-touch-callout:none){
   html,body,*{
-    touch-action:manipulation;
+    /* Keep normal page/table panning, but exclude pinch-zoom gestures. */
+    touch-action:pan-x pan-y;
     -webkit-tap-highlight-color:transparent;
   }
   .deck,.pad,.mid button{touch-action:none}
@@ -1313,6 +1314,9 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
    touch-action:none / pan-y (deck, pads, sliders, 3D canvas) are more specific, so they keep winning. */
 @supports (-webkit-touch-callout:none){
   html,body,*{touch-action:manipulation}
+  /* Game controls (pads, gear keys, start, the floating pads, the 3D canvas): the finger belongs to the game alone.
+     Set on every child as well, so Safari can never fall back to the looser `manipulation` of an inner element. */
+  .pad,.pad *,.mid,.mid *,#dStart,.r3pItem:not(.r3x),.r3pItem:not(.r3x) *,#gl3d{touch-action:none}
 }
 </style>
 </head><body>
@@ -2839,7 +2843,7 @@ function ensureAudio(){
   }catch(e){AU=null;}
 }
 /* iOS Safari only unlocks audio on touchend/click, so listen to those too */
-['pointerdown','touchend','click','keydown'].forEach(ev=>addEventListener(ev,ensureAudio,{capture:true}));
+['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,ensureAudio,{capture:true}));
 function audioUpdate(){
   if(!AU)return;
   try{
@@ -3945,39 +3949,56 @@ requestAnimationFrame(frame);
 
 
 <script>
-/* iOS Safari: no double-tap page zoom, anywhere (buttons, pads and the deck included), with any number of fingers.
-   Safari starts the zoom when two quick taps land close together, and the only thing the page can do about it is cancel the
-   second touchend. That also makes Safari drop the click for that touchend, so every quick tap in it gets its click sent
-   again by hand and the controls behave exactly as if they had been tapped normally.
-   Each finger is followed on its own (by touch identifier): fingers that stay held down, or that are lifted in the same
-   instant, neither hide a double-tap from the guard nor get their own taps swallowed by it.
+/* iOS Safari: no page zoom while playing, by double-tap or by pinch.
+   The earlier guard (touch-action CSS + cancelling the 2nd touchend) leaked in exactly the way the game is played: one thumb stays on
+   the throttle while the other taps steer / gear / brake over and over. It gave up whenever a second finger was down, it paired the
+   wrong touch's start with the touchend, and it only looked 350 ms between touchends (Safari measures touchend -> next touchstart).
+   Three layers now:
+   1) Game controls cancel touchstart. They run on Pointer Events only, so nothing is lost, and Safari then has no tap to pair into a
+      double-tap zoom, no pinch to start and no scroll to take over (a takeover fires pointercancel and drops the throttle).
+   2) A pinch (2+ fingers moving, or touchmove.scale != 1) is cancelled anywhere except text fields.
+   3) Everywhere else (menus, pills, TFT buttons) the 2nd quick tap's touchend is cancelled and its click is re-sent by hand, per touch
+      id, so it also works while another finger is held down.
    Text fields / selects / sliders are left alone (they need focus and caret; the touch-action CSS covers them). */
 (function(){
   var ua=navigator.userAgent||'';
   var isIOS=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(!isIOS)return;
-  var WIN=350,SLOP=12,lastEnd=0,T={},KEEP='input,select,textarea,[contenteditable="true"],[role="textbox"]';
-  function forget(e){for(var i=0;i<e.changedTouches.length;i++)delete T[e.changedTouches[i].identifier];}
+  var KEEP='input,select,textarea,[contenteditable="true"],[role="textbox"]';
+  var GAME='.pad,.mid,#dStart,.r3pItem:not(.r3x),#gl3d';       /* Pointer-Events-only controls (.r3x = the real click buttons moved into the HUD) */
+  var WIN=450,starts={},lastTap=0,passes=0;
+  function elOf(t){return t&&(t.nodeType===1?t:t.parentElement)||null;}
+  function inside(t,sel){var el=elOf(t);return !!(el&&el.closest&&el.closest(sel));}
+  /* iOS unlocks WebAudio on touchend / click: let the first few touches through untouched until the engine sound is running */
+  function audioWaiting(){
+    try{if(AU&&AU.ctx&&AU.ctx.state==='running')return false;}catch(_){}
+    return passes++<3;
+  }
   document.addEventListener('touchstart',function(e){
-    var now=Date.now(),L=e.changedTouches;
-    for(var i=0;i<L.length;i++)T[L[i].identifier]={x:L[i].clientX,y:L[i].clientY,t:now};     /* where / when this finger came down */
+    var now=Date.now(),i,t;
+    for(i=0;i<e.changedTouches.length;i++){t=e.changedTouches[i];starts[t.identifier]={x:t.clientX,y:t.clientY,t:now};}
+    if(e.cancelable&&inside(e.target,GAME)&&!inside(e.target,KEEP)&&!audioWaiting())e.preventDefault();      /* layer 1 */
+  },{capture:true,passive:false});
+  document.addEventListener('touchmove',function(e){                                                        /* layer 2 */
+    if(!e.cancelable)return;
+    if(((e.touches&&e.touches.length>1)||(e.scale&&e.scale!==1))&&!inside(e.target,KEEP))e.preventDefault();
+  },{capture:true,passive:false});
+  document.addEventListener('touchcancel',function(e){
+    for(var i=0;i<e.changedTouches.length;i++)delete starts[e.changedTouches[i].identifier];
   },{capture:true,passive:true});
-  document.addEventListener('touchcancel',forget,{capture:true,passive:true});
-  document.addEventListener('touchend',function(e){
-    var now=Date.now(),prev=lastEnd,L=e.changedTouches,taps=[],i,c,s;
-    for(i=0;i<L.length;i++){
-      c=L[i];s=T[c.identifier];delete T[c.identifier];
-      if(s&&now-s.t<WIN&&Math.abs(c.clientX-s.x)<SLOP&&Math.abs(c.clientY-s.y)<SLOP)taps.push(c);   /* quick tap: short and barely moved */
-    }
-    if(!taps.length)return;                               /* only drags / long holds were lifted: that cannot start a zoom */
-    lastEnd=now;
-    if(!prev||now-prev>=WIN||!e.cancelable)return;        /* the first tap of a pair is left alone */
-    for(i=0;i<taps.length;i++){var t=taps[i].target;if(t&&t.closest&&t.closest(KEEP))return;}
-    e.preventDefault();                                   /* second quick tap: no zoom ... */
-    for(i=0;i<taps.length;i++){                           /* ... but every tap in this touchend still counts */
-      c=taps[i];
-      try{(c.target||e.target).dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,composed:true,view:window,detail:1,
-        clientX:c.clientX,clientY:c.clientY,screenX:c.screenX,screenY:c.screenY}));}catch(_){}
+  document.addEventListener('touchend',function(e){                                                         /* layer 3 */
+    var now=Date.now(),i,t,s,target,prev;
+    for(i=0;i<e.changedTouches.length;i++){
+      t=e.changedTouches[i];s=starts[t.identifier];delete starts[t.identifier];
+      if(!s)continue;
+      target=elOf(t.target);
+      if(!target||inside(target,GAME)||inside(target,KEEP))continue;                                       /* game controls: handled at touchstart; fields keep their own tap */
+      if(!(now-s.t<350&&Math.abs(t.clientX-s.x)<12&&Math.abs(t.clientY-s.y)<12))continue;                  /* a drag or a long hold cannot start a zoom */
+      prev=lastTap;lastTap=now;
+      if(!prev||now-prev>=WIN||!e.cancelable)continue;
+      e.preventDefault();                                                                                    /* second quick tap: no zoom ... */
+      try{target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,composed:true,view:window,detail:1,
+        clientX:t.clientX,clientY:t.clientY,screenX:t.screenX,screenY:t.screenY}));}catch(_){}              /* ... but the tap still counts */
     }
   },{capture:true,passive:false});
   document.addEventListener('dblclick',function(e){
