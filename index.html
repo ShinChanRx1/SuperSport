@@ -1306,6 +1306,15 @@ input[type=range]:focus-visible,input[type=checkbox]:focus-visible{outline:none!
 /* keep a focus ring only where you actually type */
 textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
 </style>
+<style id="no-double-tap-zoom">
+/* Double-tap zoom off. Chrome / Android already read `pan-x pan-y` above as "no double-tap zoom", but iOS Safari only
+   reliably turns it off with `touch-action: manipulation`, which the rule above had overwritten. On iOS the universal
+   rule goes back to `manipulation`; pinch stays blocked by the gesturestart handlers, and the class rules that set
+   touch-action:none / pan-y (deck, pads, sliders, 3D canvas) are more specific, so they keep winning. */
+@supports (-webkit-touch-callout:none){
+  html,body,*{touch-action:manipulation}
+}
+</style>
 </head><body>
 <div class="wrap">
 <header class="top">
