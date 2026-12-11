@@ -3945,19 +3945,31 @@ requestAnimationFrame(frame);
 
 
 <script>
-/* iOS Safari: suppress double-tap page zoom on non-control page areas.
-   Game controls keep their normal pointer/click behavior. */
+/* iOS Safari: no double-tap page zoom, anywhere (buttons, pads and the deck included).
+   Safari starts the zoom when two quick taps land close together, and the only thing the page can do about it is cancel the
+   second touchend. That also makes Safari drop the click for that tap, so for a real tap (short, barely moved) the click is
+   sent again by hand and the control behaves exactly as if it had been tapped normally.
+   Text fields / selects / sliders are left alone (they need focus and caret; the touch-action CSS covers them). */
 (function(){
   var ua=navigator.userAgent||'';
   var isIOS=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(!isIOS)return;
-  var lastEnd=0;
+  var lastEnd=0,sx=0,sy=0,st=0,KEEP='input,select,textarea,[contenteditable="true"],[role="textbox"]';
+  document.addEventListener('touchstart',function(e){
+    var t=e.changedTouches&&e.changedTouches[0];
+    if(t){sx=t.clientX;sy=t.clientY;st=Date.now();}
+  },{capture:true,passive:true});
   document.addEventListener('touchend',function(e){
-    if(!e.changedTouches||e.changedTouches.length!==1){lastEnd=0;return;}
-    var now=Date.now(),target=e.target;
-    var control=target&&target.closest&&target.closest('button,a,input,select,textarea,summary,[role="button"],.deck,.pad,.mid button');
-    if(!control&&lastEnd&&now-lastEnd<350)e.preventDefault();
-    lastEnd=now;
+    var t=e.changedTouches&&e.changedTouches[0];
+    if(!t||e.changedTouches.length!==1||(e.touches&&e.touches.length)){lastEnd=0;return;}   /* multi-touch: not a double-tap */
+    var now=Date.now(),prev=lastEnd,target=e.target;
+    var isTap=now-st<350&&Math.abs(t.clientX-sx)<12&&Math.abs(t.clientY-sy)<12;                /* a drag or a long hold cannot start a zoom */
+    lastEnd=isTap?now:0;
+    if(!isTap||!prev||now-prev>=350||!e.cancelable)return;
+    if(target&&target.closest&&target.closest(KEEP))return;
+    e.preventDefault();                                                                          /* second quick tap: no zoom ... */
+    try{target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,composed:true,view:window,detail:1,
+      clientX:t.clientX,clientY:t.clientY,screenX:t.screenX,screenY:t.screenY}));}catch(_){}      /* ... but the tap still counts */
   },{capture:true,passive:false});
   document.addEventListener('dblclick',function(e){
     var target=e.target;
