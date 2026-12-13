@@ -501,6 +501,27 @@ html.standalone #vmFs{display:none}
 .abTag.disp{color:var(--dim);border-color:var(--line);background:#0e1216}
 .abTag.ref{color:var(--accent);border-color:var(--accent-dim);background:#0b1620}
 .intT td .abTag{margin-left:5px}
+/* ---- แท็บแต่งรถ (ยาง · ลูกสูบ · น้ำมันเครื่อง · เกียร์/สเตอร์) ---- */
+.bldGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px;align-items:start}
+.bldSvg{width:100%;max-width:520px;height:auto;display:block;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.bldSvg text{font:500 9px var(--f-mono);fill:var(--mute)}
+.bldSvg text.big{font:500 11px var(--f-mono);fill:var(--fg)}
+.bldSvg .gd{stroke:var(--line);stroke-width:1}
+.bldSvg .rim{fill:var(--line2)}
+.bldSvg .lv{stroke:var(--crit);stroke-width:1.3}
+.bldSvg .lv2{stroke:var(--warn);stroke-width:1;stroke-dasharray:3 3}
+.bldSvg .dot{fill:var(--crit)}
+.bldViz{display:flex;flex-direction:column;gap:6px}
+.bldLeg{display:flex;flex-wrap:wrap;gap:4px 12px;font:500 11px var(--f-mono);color:var(--mute)}
+.bldLeg span.on{color:var(--fg)}
+.bldLeg i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.bldStep{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bldStep span{color:var(--mute);font-size:12px}
+.bldStep output{font:500 15px var(--f-mono);min-width:2.2em;text-align:center}
+.bldStep button{min-width:40px;min-height:36px}
+.sys.locked .seg button{opacity:.55}
+.bldTiles{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+.bldTiles .tile em{font-style:normal}
 .eqBox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;min-width:0}
 .eqBox h3{font:500 12.5px var(--f-disp);color:var(--accent);margin:0;text-transform:none;letter-spacing:0}
 .eqBox code{font:500 11.5px/1.6 var(--f-mono);color:var(--fg);display:block;white-space:pre-wrap;word-break:break-word}
@@ -1475,6 +1496,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <button role="tab" data-tab="dtc" aria-pressed="false">รหัสข้อผิดพลาด</button>
     <button role="tab" data-tab="log" aria-pressed="false">กราฟและไดโน</button>
     <button role="tab" data-tab="gear" aria-pressed="false">อัตราทดเกียร์</button>
+    <button role="tab" data-tab="build" aria-pressed="false">แต่งรถ: เกียร์ · ลูกสูบ · น้ำมัน · ยาง</button>
     <button role="tab" data-tab="chk" aria-pressed="false">สมการและการตรวจสอบ</button>
   </div>
 
@@ -1594,6 +1616,16 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     </div>
   </div>
 
+  <div id="tab-build" hidden>
+    <h2 style="margin:0 0 4px">แต่งรถ: เกียร์/สเตอร์ · ลูกสูบ · น้ำมันเครื่อง · ยาง</h2>
+    <p class="note" style="margin:0 0 6px">ทุกชิ้นส่วนเปลี่ยนค่าในแบบจำลองฟิสิกส์จริง (กริปและช่วงอุณหภูมิของยาง รัศมีล้อ น้ำหนัก จุดศูนย์ถ่วง กำลังอัด แรงเสียดทานของเครื่อง ความหนืดน้ำมัน อัตราทดปลาย ฯลฯ) ชุดโรงงาน = ยางสปอร์ต · ลูกสูบเดิม · กึ่งสังเคราะห์ 10W-40 · เกียร์เดิม · สเตอร์ 16/45 ให้ผลเท่าเกมเดิมทุกประการ</p>
+    <p class="note" id="bldRule" style="margin:0 0 6px"></p>
+    <p class="note" id="bldMsg" aria-live="polite" style="margin:0 0 10px;min-height:1.4em"></p>
+    <div class="bldGrid" id="bldCards"></div>
+    <div class="toggles" style="margin-top:12px"><button id="bldReset">คืนชุดโรงงานทั้งหมด (ยาง · ลูกสูบ · น้ำมัน · เกียร์ · สเตอร์)</button></div>
+    <p class="note">ป้าย <span class="abTag ref">REF</span> = สเปกอ้างอิง · <span class="abTag calc">CALC</span> = คำนวณจากสูตร · <span class="abTag est">EST</span> = ค่าประมาณตามหลักวิศวกรรมของชั้นผลิตภัณฑ์ (ไม่ใช่สเปกของแบรนด์ใด) · ยังไม่มีการเปลี่ยนรูปทรงของโมเดล 3D ตามชิ้นส่วนที่เลือก</p>
+  </div>
+
   <div id="tab-dtc" hidden>
     <div class="two">
       <div>
@@ -1697,19 +1729,19 @@ const R=0.315, MASS=265, GR=[0,15.06,11.66,9.72,8.42,7.50,6.70], ETA=.94, JE=.04
 const STOCK_FRONT=16, STOCK_REAR=45;
 let gearRatios=GR.slice(1), sprocketFront=STOCK_FRONT, sprocketRear=STOCK_REAR;
 let gearBaseline={ratios:gearRatios.slice(),front:sprocketFront,rear:sprocketRear};
-const CDA=.34, CRR=.015, G0=9.81, CGB=.60, CGH=.66, WB=1.375, TANK=17;
+const CDA=.34, CRR=.015, G0=9.81, CGB=.60, CGH0=.66, WB=1.375, TANK=17;let CGH=CGH0;   /* สูงขึ้นเมื่อสวมยางใหญ่ (bldApply) */
 /* ---- realism layer: rear wheel as its own body, tyre curve, tyre temperature, fuel mass ---- */
-const MASS_DRY=265-14*.74, FUEL_RHO=.74;   /* bike + rider without fuel; = 265 kg with the default 14 L, so the factory numbers are unchanged */
+const MASS_DRY0=265-14*.74, FUEL_RHO=.74;let MASS_DRY=MASS_DRY0;   /* bike + rider without fuel; = 265 kg with the default 14 L, so the factory numbers are unchanged */
 /* charging fault: the battery alone feeds the load. EST: ~5 Ah usable between 12.6 V (full) and the 9 V ECU/fuel-pump drop-out, so the drain per second = I_load x BATT_DV (about 20-35 min, not 4) */
 const BATT_DV=(12.6-9)/(5*3600);
-const JWH=.75, MV_EXTRA=6, VMIN=2, TCV0=10, QK=.45;          /* rear wheel + sprocket + disc inertia (kg·m²); front wheel as extra kg; low-speed floor for the slip ratio (m/s) */
-const SPEEDO=1.04;                          /* dashboards over-read: about +4% (legal rule: never under-read) */
+const JWH0=.75, MV_EXTRA0=6, VMIN=2, TCV0=10, QK=.45;let JWH=JWH0, MV_EXTRA=MV_EXTRA0;          /* rear wheel + sprocket + disc inertia (kg·m²); front wheel as extra kg; low-speed floor for the slip ratio (m/s) */
+const SPEEDO0=1.04;let SPEEDO=SPEEDO0;                          /* dashboards over-read: about +4% (legal rule: never under-read) */
 /* Longitudinal tyre, Magic-Formula shape: force / (mu·load) against slip ratio. Peak about 10% slip, then falls to ~0.9 when sliding */
-const TYB=29, TYC=1.26;
+let TYB=29, TYC=1.26, RR=R, RF=R, TYW={full:70,cold:.30,hotT:105,hot:.004};   /* ยางที่ติดตั้ง: ค่าสูตรยาง, รัศมีกลิ้งหลัง/หน้า, ช่วงอุณหภูมิ (ตั้งโดย bldApply) */
 function tyreF(k){const a=Math.abs(k),f=Math.sin(TYC*Math.atan(TYB*a));return k<0?-f:f;}
 function tyreK(k){const e=.004;return(tyreF(k+e)-tyreF(k-e))/(2*e);}
 /* grip against tyre temperature: ~70% when cold at 15°C, full from ~70°C, slowly lost once overheated */
-function tyreMu(T){return 1-.30*Math.pow(clamp((70-T)/55,0,1),1.3)-.004*Math.max(0,T-105);}
+function tyreMu(T){return 1-TYW.cold*Math.pow(clamp((TYW.full-T)/(TYW.full-15),0,1),1.3)-TYW.hot*Math.max(0,T-TYW.hotT);}
 let LIMIT=16000;   /* rev limit; the valve train raises it (see LIMIT0 in the parts catalog) */
 /* Base torque envelope before the AFR / ignition corrections in calcTorque (applied once, not pre-applied here). */
 const TQ=[[0,15],[1000,29],[2000,39],[3000,45],[4000,49],[5000,52],[6000,54],[7000,56],[8000,58.5],[9000,61],[10000,62.5],[10500,63],[11000,62.9],[12000,62],[13000,60.5],[14000,59.5],[14500,58.4],[15000,55.5],[16000,47],[17000,36],[17500,29],[18000,22],[19000,8],[20000,0]];   /* เกิน 17,000 ตารางเดิมแบน (กำลังเลยโตต่อ) จึงต่อช่วงตกลงไป เพื่อให้การปลดล็อกรอบตัดไม่ได้กำลังเพิ่มช่วงนั้น */
@@ -1871,7 +1903,7 @@ const cutOf=(su,m)=>m===maps&&ECUT.revOn?clamp(Math.round(ECUT.rev/50)*50,REV_MI
 /* อัตราความเสียหายถาวร (%/วินาที) ขณะเครื่องหมุนเกินเพดานปลอดภัย su.lim:
    ท่อนล่าง (ความเร็วลูกสูบ) โตตามกำลังสองของรอบที่เกิน + วาล์วลอย (วาล์วชนลูกสูบ) เมื่อเกินจุดลอย su.float ซึ่งเร็วกว่ามาก (EST) */
 function ovrevRate(su,rpm){
-  const over=Math.max(0,rpm-su.lim-REV_TOL)/1000,fl=Math.max(0,rpm-su.float)/500,ef=({stock:1,forged:.5,big:.8,head:.8}[su.sel.engine]||1);
+  const over=Math.max(0,rpm-su.lim-REV_TOL)/1000,fl=Math.max(0,rpm-su.float)/500,ef=({stock:1,forged:.5,big:.8,head:.8}[su.sel.engine]||1)*(su.pis?su.pis.ovr:1);
   return .5*ef*over*over+3*fl*fl;
 }
 /* ความจุการไหลของไอดี (VE สูงสุดที่ท่อนี้ส่งได้) — ใช้เป็นตัวเลขรายงานและเป็นตัวตรวจ "ไหลไม่พอ" */
@@ -1950,7 +1982,7 @@ const SYS=[
    d:'บิ๊กบอร์ 636 ซีซี พร้อมปาดฝาสูบเพิ่มกำลังอัดเป็นราว 14.2:1 ได้กำลังเพิ่มอีกราว 1.5% แต่น็อคง่ายมาก ควรใช้น้ำมันออกเทนสูงและลดไทม์มิ่ง'}]}];
 const optOf=(sys,id)=>SYS.find(s=>s.id===sys).opts.find(o=>o.id===id);
 const STOCK_SEL={intake:'stock',fuel:'stock',exhaust:'stock',valve:'stock',engine:'stock'};
-const SEL={intake:'stock',fuel:'stock',exhaust:'akra',valve:'stock',engine:'stock'};const SEL_FACTORY={...SEL};   /* fitted parts (default: stock bike + Akrapovic) */
+const SEL={intake:'stock',fuel:'stock',exhaust:'akra',valve:'stock',engine:'stock',piston:'oem',oil:'semi',tyre:'sport'};const SEL_FACTORY={...SEL};   /* fitted parts (default: stock bike + Akrapovic) */
 /* Drivetrain loss (gearbox, chain, sprocket, wheel bearings): a part that scales with power (sliding / meshing, ~8%) plus a part that scales with rpm (oil churning, bearing drag).
    DT_B is set so the stock bike loses ~15% at its power peak (rear-wheel dyno vs crank, RideApart), which is also why the loss is a bigger share at low revs. EST: not split by gear. */
 const DT_A=.08, DT_B=4.2e-4;   /* -, kW per rpm */
@@ -1962,6 +1994,158 @@ let REFV=null;   /* stock fuel flow reference, filled in once the internals laye
 let VIEW='crank', GRADE='95', TRIM=1;                                                              /* fuel grade, ECU power trim (1 = whatever the parts give) */
 
 function mulAt(su,rpm){const x=clamp(rpm/500,0,MN-1.001),i=x|0;return su.m[i]+(su.m[i+1]-su.m[i])*(x-i);}
+/* =====================================================================================================================
+   BUILD LAYER · เกียร์/สเตอร์ · ลูกสูบ · น้ำมันเครื่อง · ยาง   (เพิ่มเข้ามา: ไม่แตะแบบจำลองเดิม)
+   ทุกชิ้นส่วนคือ "ชุดพารามิเตอร์ทางกายภาพ". ชุดโรงงาน = ยางสปอร์ต + ลูกสูบ OEM + กึ่งสังเคราะห์ 10W-40 (MA2) + เกียร์เดิม 16/45
+   และ "ผลต่าง" ทุกตัวถูกวัดเทียบกับชุดนั้น → เมื่อใช้ชุดโรงงาน ค่าทุกตัวเท่ากับ 0 / ×1 พอดี แบบจำลองเดิมจึงให้ผลเหมือนเดิมทุกบิต
+   ป้ายที่มา: CALC = คำนวณจากสูตร · EST = ค่าประมาณตามหลักวิศวกรรม/ค่าทั่วไปของชั้นผลิตภัณฑ์ (ไม่ใช่สเปกแบรนด์ใด) · REF = สเปกอ้างอิง
+   ===================================================================================================================== */
+const RIM_R=.2159;                                              /* รัศมีขอบล้อ 17 นิ้ว (m) */
+const tyreRo=sz=>RIM_R+sz[0]*sz[1]/1e5;                         /* รัศมีนอกของยางที่ไม่รับน้ำหนัก: ขอบล้อ + กว้าง × อัตราส่วนความสูง */
+const EOT_REF=100;                                              /* อุณหภูมิน้ำมันเครื่องของสภาวะอ้างอิง (ไดโน) */
+
+/* ---------------------------------------------------- ยาง ---------------------------------------------------- */
+/* mu = ตัวคูณแรงเสียดทานของพื้น [แห้ง, เปียก, ลื่น(ทราย/น้ำมัน)] · B,C = สูตรยางของ Pacejka (ความชัน/รูปทรงโค้ง) · win = ช่วงอุณหภูมิทำงาน:
+   เต็มประสิทธิภาพที่ ≥ full °C, เย็นกว่านั้นเสีย cold × ((full−T)/(full−15))^1.3, ร้อนเกิน hotT เสีย hot/°C · rr = ตัวคูณแรงต้านการหมุน · mass = น้ำหนักยาง (kg) */
+const TYRES={
+  road:{id:'road',n:'ยางปกติ (ยางถนน)',en:'ROAD',sizeTxt:'หน้า 120/70 R17 · หลัง 180/55 R17',sz:{f:[120,70],r:[180,55]},mass:{f:4.6,r:7.0},mu:[.87,1.08,1.03],B:24,C:1.20,
+    win:{full:50,cold:.12,hotT:100,hot:.0045},rr:.90,warn:[95,110],coldMsg:30,
+    d:'ยางถนนทั่วไป เนื้อยางแข็ง ร่องดอกลึกถี่ อุ่นเร็วและใช้ได้แม้อากาศเย็น ระบายน้ำดี ลื่นช้าและไม่กระชาก แต่ยึดเกาะถนนแห้งสูงสุดน้อยกว่ายางสปอร์ตราว 13%'},
+  sport:{id:'sport',n:'ยางสปอร์ต (ของเดิม)',en:'SPORT',sizeTxt:'หน้า 120/70 R17 · หลัง 180/55 R17',sz:{f:[120,70],r:[180,55]},mass:{f:4.8,r:7.3},mu:[1,1,1],B:29,C:1.26,
+    win:{full:70,cold:.30,hotT:105,hot:.004},rr:1,warn:[105,120],coldMsg:45,
+    d:'ยางสปอร์ต-ทัวริ่งแบบเดียวกับที่ติดมากับรถ สมดุลระหว่างยึดเกาะ ความทน และช่วงอุณหภูมิ ใช้ค่ากริปเดิมของเกมทุกประการ'},
+  slick:{id:'slick',n:'ยางแข่ง MotoGP (สลิก)',en:'MotoGP SLICK',sizeTxt:'หน้า 125/80 R17 · หลัง 200/60 R17',sz:{f:[125,80],r:[200,60]},mass:{f:5.4,r:8.9},mu:[1.28,.55,.72],B:33,C:1.32,
+    win:{full:90,cold:.50,hotT:125,hot:.006},rr:1.15,warn:[125,140],coldMsg:65,
+    d:'ยางสลิกสเปกรถแข่ง หน้าเรียบไม่มีดอก กริปแห้งสูงสุดแต่ต้องอุ่นให้ถึง ~90 °C จึงเต็มที่ ตอนเย็นและบนถนนเปียกลื่นมาก ใหญ่และหนักกว่าเดิม ทำให้ตัวรถสูงขึ้น อัตราทดปลายยาวขึ้น และมาตรวัดความเร็วอ่านต่ำลง'}
+};
+const TYRE_IDS=['road','sport','slick'];
+let TYRE=TYRES.sport, bldLift=0, bldRRprev=RR;
+const tyreSurf=i=>SURF[i].mu*TYRE.mu[i];                        /* μ ของพื้นผิวเมื่อสวมยางชุดนี้ */
+/* ความร้อนจากการเลี้ยวเข้ายางหลัง (W): แรงข้าง × ความเร็ว × มุมลื่นไถลของยาง (มุมลื่นไถลโตตามสัดส่วนแรงที่ใช้ของกริป) — ต้องมี S.ay จากโหมดขับบนถนน */
+function bldLatHeat(M,v,ay,mu){
+  if(!(ay>.05)||v<2)return 0;
+  const u=clamp(ay/(Math.max(.3,mu)*G0),0,1.3);
+  return .5*.56*M*ay*v*(.012+.035*u*u);
+}
+
+/* ------------------------------------------------- ลูกสูบเครื่องยนต์ ------------------------------------------------- */
+/* mass = มวลชุดลูกสูบเทียบของเดิม · dCR = กำลังอัดที่เปลี่ยน · dF = แรงเสียดทานของชุดลูกสูบ-แหวน (บาร์ FMEP ที่ 12,000 รอบ; ลบ = เสียดทานน้อยลง)
+   dFc = ช่องว่างลูกสูบ-กระบอกสูบตอนเครื่องเย็น (เพิ่ม FMEP เมื่อน้ำหล่อเย็น < 60 °C) · cap = ความทนต่อกำลัง · ovr = อัตราความเสียหายเมื่อรอบเกิน (น้อย = ทนกว่า) */
+const PISTONS={
+  oem:{id:'oem',n:'ลูกสูบเดิม (OEM หล่อ)',en:'CAST · FACTORY',mass:1,dCR:0,dF:0,dFc:0,cap:1,ovr:1,crown:'flat',coat:'moly',
+    d:'ลูกสูบอะลูมิเนียมหล่อ หัวเรียบ เคลือบโมลีที่กระโปรง กำลังอัด 13.1:1 ตามโรงงาน'},
+  hc:{id:'hc',n:'หล่อ Hypereutectic · กำลังอัดสูง',en:'CAST · HIGH-CR DOME',mass:1.04,dCR:.5,dF:.03,dFc:0,cap:.95,ovr:1.15,crown:'dome',coat:'none',
+    d:'หัวนูนเพิ่มกำลังอัด +0.5 ได้แรงบิดเพิ่มนิดหน่อย แต่หนักกว่า เสียดทานมากกว่า ชนกับน็อกง่ายและทนกำลังน้อยลง'},
+  forged:{id:'forged',n:'ฟอร์จน้ำหนักเบา',en:'FORGED · LIGHTWEIGHT',mass:.91,dCR:0,dF:-.03,dFc:.04,cap:1.05,ovr:.75,crown:'flat',coat:'moly',
+    d:'ขึ้นรูปด้วยการตีขึ้นรูป เบากว่า 9% กระโปรงสั้นลง เสียดทานน้อยลง ทนรอบสูงและกำลังสูงกว่า แต่ต้องเว้นช่องว่างตอนเย็นมากกว่า จึงเสียดทานตอนเครื่องยังไม่อุ่น'},
+  race:{id:'race',n:'ฟอร์จแข่ง · เคลือบ DLC',en:'FORGED · DLC · RACE',mass:.85,dCR:.6,dF:-.08,dFc:.08,cap:1.08,ovr:.6,crown:'dome2',coat:'dlc',
+    d:'ฟอร์จสเปกแข่ง หัวนูนเล็กน้อย (+0.6 CR) เบากว่า 15% เคลือบ DLC ลดเสียดทานได้มากที่สุด ทนรอบเกินสุด แต่ตอนเครื่องเย็นหลวมและกระด้าง ต้องวอร์มก่อนใช้งานหนัก'}
+};
+const PISTON_IDS=['oem','hc','forged','race'];
+const PISTON_M0=190,ROD_SMALL_END=65,CRANK_R=21.25,ROD_LEN=98;   /* EST: ชุดลูกสูบ+แหวน+สลัก ≈ 190 g, ปลายก้านที่แกว่ง ≈ 65 g, รัศมีข้อเหวี่ยง = ช่วงชัก/2, ก้านสูบ ≈ 98 mm */
+/* แรงเฉื่อยสูงสุดของมวลที่แกว่ง ณ จุดศูนย์ตายบน (N) ที่รอบ rpm: F = m·r·ω²·(1+λ) */
+function pistonPeakForce(p,rpm){
+  const w=rpm*Math.PI/30,lam=CRANK_R/ROD_LEN,m=(PISTON_M0*p.mass+ROD_SMALL_END)/1000;
+  return m*CRANK_R/1000*w*w*(1+lam);
+}
+
+/* ------------------------------------------------- น้ำมันเครื่อง ------------------------------------------------- */
+/* kv40, kv100 = ความหนืดจลน์ (cSt) ที่ 40/100 °C → กราฟความหนืด-อุณหภูมิตามสูตร Walther (ASTM D341) · s = ตัวคูณ "ความหนืดที่ใช้คิดแรงเสียดทาน" (ยิ่งหนืดยืดได้ยิ่งถูกเฉือนบางตอนรอบสูง)
+   fm = ตัวคูณแรงเสียดทานขอบเขต (สารลดเสียดทาน/เอสเทอร์) · tmax = อุณหภูมิน้ำมันที่เริ่มเสื่อมจนทำร้ายเครื่อง (°C) · clutch = ตัวคูณแรงเสียดทานของคลัตช์เปียก (JASO MA2 = 1, MB ต่ำกว่า) */
+const OILS={
+  mineral:{id:'mineral',n:'น้ำมันแร่ 20W-50',en:'MINERAL 20W-50 · MA2',grade:'20W-50',jaso:'MA2',kv40:165,kv100:18.4,s:.85,fm:1.00,tmax:132,clutch:1,
+    d:'ถูกและหนืด ฟิล์มหนา แรงดันดี แต่เสียดทานสูง เครื่องวอร์มช้า และเสื่อมสภาพเร็วเมื่อร้อนจัด'},
+  semi:{id:'semi',n:'กึ่งสังเคราะห์ 10W-40 (ของเดิม)',en:'SEMI-SYN 10W-40 · MA2',grade:'10W-40',jaso:'MA2',kv40:88,kv100:14.2,s:.80,fm:1.00,tmax:140,clutch:1,
+    d:'น้ำมันมาตรฐานของรถจักรยานยนต์ ใช้ค่าเดิมของเกมทุกประการ'},
+  synth:{id:'synth',n:'สังเคราะห์แท้ 5W-40',en:'FULL-SYN 5W-40 · MA2',grade:'5W-40',jaso:'MA2',kv40:81,kv100:13.9,s:.84,fm:.93,tmax:148,clutch:1,
+    d:'ไหลคล่องตอนเย็น เสียดทานขอบเขตต่ำกว่า และทนความร้อนกว่าน้ำมันกึ่งสังเคราะห์ เกือบเท่าเดิมตอนร้อน'},
+  race:{id:'race',n:'เอสเทอร์สำหรับแข่ง 10W-50',en:'ESTER RACE 10W-50 · MA2',grade:'10W-50',jaso:'MA2',kv40:108,kv100:17.6,s:.90,fm:.88,tmax:152,clutch:1,
+    d:'ฟิล์มแข็งแรงทนอุณหภูมิ 150 °C เสียดทานขอบเขตต่ำสุด แต่หนืดกว่าเดิมตอนร้อน จึงกินกำลังนิดหน่อย เหมาะกับการใช้งานหนักต่อเนื่อง'},
+  thin:{id:'thin',n:'ประหยัดพิเศษ 0W-20 (JASO MB)',en:'THIN 0W-20 · MB (CAR-TYPE)',grade:'0W-20',jaso:'MB',kv40:45,kv100:8.8,s:.92,fm:.88,tmax:128,clutch:.42,
+    d:'บางมาก แรงเสียดทานต่ำสุด ได้กำลังเพิ่ม แต่เป็นสูตรรถยนต์ (มีสารลดเสียดทานสูง) คลัตช์เปียกลื่นเมื่อแรงบิดสูง แรงดันตกเมื่อร้อน และทนความร้อนน้อยที่สุด'}
+};
+const OIL_IDS=['mineral','semi','synth','race','thin'];
+(function(){const f=v=>Math.log10(Math.log10(v+.7)),l1=Math.log10(313.15),l2=Math.log10(373.15);
+  for(const k in OILS){const o=OILS[k],x1=f(o.kv40),x2=f(o.kv100);o.B=(x1-x2)/(l2-l1);o.A=x1+o.B*l1;}})();
+const oilNu=(o,T)=>Math.pow(10,Math.pow(10,o.A-o.B*Math.log10(clamp(T,-30,180)+273.15)))-.7;   /* ความหนืดจลน์ (cSt) ที่อุณหภูมิ T °C */
+const oilEta=(o,T)=>o.s*oilNu(o,T);
+const bldOilP=(o,T)=>o===OILS.semi?1:Math.pow(oilEta(o,T)/oilEta(OILS.semi,T),.5);         /* ตัวคูณแรงดันน้ำมันเทียบน้ำมันเดิม (ความหนืด^0.5) */
+const bldCrank=(o,T)=>o===OILS.semi?1:1+.5*clamp((40-T)/30,0,1)*(oilNu(o,T)/oilNu(OILS.semi,T)-1);   /* เวลาหมุนสตาร์ทเครื่องเย็น */
+
+/* ผลต่างแรงเสียดทานของเครื่อง (FMEP, บาร์) ของลูกสูบ+น้ำมันที่ติดตั้ง เทียบชุดโรงงาน — + = เสียดทานมากขึ้น
+   ฐาน = Chen-Flynn ที่โหลด ~10 บาร์ · แบ่งเป็นส่วนขอบเขต b (ลดลงตามรอบ), ส่วนฟิล์มไฮโดรไดนามิก h ∝ η^0.5, ส่วนกวน/ปั๊ม c ∝ η^0.3 */
+function bldFmep(su,rpm,eot,ect){
+  const p=su.pis,o=su.oil;
+  if(!p||!o||(p===PISTONS.oem&&o===OILS.semi))return 0;
+  const sp=.085*rpm/60,fb=.45*(.62+.09*sp+.0009*sp*sp);   /* ส่วนของแรงเสียดทานเครื่องที่ไวต่อน้ำมัน ≈ 45% ของ Chen-Flynn (ที่เหลือเป็นแรงเสียดทานเชิงกลที่น้ำมันไม่เปลี่ยน) → น้ำมันเบา 0W-20 ได้ ≈ +1.5% ที่รอบสูง / น้ำมันหนืด 20W-50 เสีย ≈ 1.3% ตรงกับผลไดโนที่รายงานทั่วไป (1–2%) */
+  let d=p.dF*(.4+.6*rpm/12000);
+  if(p.dFc)d+=p.dFc*clamp((60-ect)/40,0,1);
+  if(o!==OILS.semi){
+    const b=.45-.25*clamp(rpm/16000,0,1),c=.12,h=1-b-c,rv=oilEta(o,eot)/oilEta(OILS.semi,eot);
+    d+=fb*(b*(o.fm-1)+h*(Math.pow(rv,.5)-1)+c*(Math.pow(rv,.3)-1));
+  }
+  return d;
+}
+const bldFric=(su,rpm,eot,ect)=>{const d=bldFmep(su,rpm,eot,ect);return d===0?0:d*1e5*su.disp*1e-6/(4*Math.PI);};   /* แรงบิดเสียดทานที่เปลี่ยน (N·m) */
+
+/* ------------------------------------------------- ชุดเกียร์ + สเตอร์ ------------------------------------------------- */
+/* ratios = อัตราทดรวมของแต่ละเกียร์ที่สเตอร์ 16/45 (เกียร์ × ไพรมารี × ทดปลาย) · qs = ตัวคูณเวลาตัดไฟควิกชิฟต์ */
+const GEARSETS=[
+  {id:'stock',n:'ชุดเกียร์เดิม (6 สปีด)',en:'STOCK 6-SPEED',ratios:GR.slice(1),qs:1,
+   d:'อัตราทดเดิมของ R6 เกียร์ 1 ยาวพอจะออกตัวแรง เกียร์ 6 ทดเกือบ 1:1 ที่ความเร็วปลาย'},
+  {id:'close',n:'เกียร์ใกล้ (Close-ratio แข่ง)',en:'CLOSE-RATIO · DOG',ratios:[14.36,11.34,9.44,8.22,7.35,6.70],qs:.75,
+   d:'ระยะห่างระหว่างเกียร์แคบลง รอบตกน้อยหลังเปลี่ยนเกียร์ รักษารอบอยู่ในช่วงแรงบิดสูง ตัวฟันเป็นแบบ dog ตัดไฟสั้นลง เกียร์ 1 ยาวกว่าเดิมเล็กน้อย'},
+  {id:'tall',n:'เกียร์ 6 โอเวอร์ไดรฟ์ (ทางไกล)',en:'6TH OVERDRIVE',ratios:[15.06,11.66,9.72,8.42,7.50,6.12],qs:1,
+   d:'เกียร์ 6 ยาวขึ้น 8.6% รอบเครื่องตอนวิ่งทางไกลต่ำลง เครื่องเงียบ ประหยัดน้ำมัน แต่เร่งแซงในเกียร์ 6 อืดลง'}
+];
+const SPROCKET_KITS=[
+  {f:16,r:45,n:'มาตรฐาน',s:'16/45'},{f:15,r:45,n:'ออกตัวไว',s:'15/45'},{f:15,r:47,n:'ออกตัวไวมาก',s:'15/47'},
+  {f:17,r:45,n:'ทางไกล',s:'17/45'},{f:16,r:43,n:'เน้นความเร็วปลาย',s:'16/43'}
+];
+const CHAIN_P=.015875,CHAIN_C=.6557;        /* โซ่ 525 ระยะพิทช์ 15.875 มม. · ระยะศูนย์กลางสเตอร์หน้า-แกนล้อหลังตามโมเดล 3D (m) */
+const sprPitchR=N=>CHAIN_P/(2*Math.sin(Math.PI/N));
+const sprTipR=N=>.5*CHAIN_P*(.6+1/Math.tan(Math.PI/N));
+const chainLinksAt=(nf,nr,C)=>2*C/CHAIN_P+(nf+nr)/2+(CHAIN_P/C)*Math.pow((nr-nf)/(2*Math.PI),2);
+function chainInfo(nf,nr){
+  const L=chainLinksAt(nf,nr,CHAIN_C),n=2*Math.round(L/2);
+  let c=CHAIN_C;for(let i=0;i<30;i++){const f=chainLinksAt(nf,nr,c)-n,df=2/CHAIN_P-(CHAIN_P/(c*c))*Math.pow((nr-nf)/(2*Math.PI),2);c-=f/df;}
+  return{L,n,dC:(c-CHAIN_C)*1000};           /* n = จำนวนข้อโซ่ (คู่ เพราะมีข้อต่อ) · dC = ระยะที่ต้องปรับแกนล้อ (มม.) */
+}
+function bldGearSet(){
+  for(const g of GEARSETS)if(g.ratios.every((r,i)=>Math.abs(gearRatios[i]-r)<.005))return g.id;
+  return'custom';
+}
+const bldQsK=()=>{const id=bldGearSet(),g=GEARSETS.find(x=>x.id===id);return g?g.qs:1;};
+
+/* ------------------------------------------------- นำพารามิเตอร์เข้าแบบจำลอง ------------------------------------------------- */
+/* ยางเปลี่ยน → รัศมีกลิ้ง, โมเมนต์ความเฉื่อยล้อ, น้ำหนัก, จุดศูนย์ถ่วง, มาตรวัดความเร็ว, ความสูงตัวรถ, ช่วงเตือนอุณหภูมิ — ชุดสปอร์ต = ค่าเดิมเป๊ะ */
+function bldApply(){
+  const T=TYRES[SEL.tyre]||TYRES.sport,sp=TYRES.sport,O=OILS[SEL.oil]||OILS.semi;
+  TYRE=T;TYB=T.B;TYC=T.C;TYW=T.win;
+  const roRs=tyreRo(sp.sz.r),roFs=tyreRo(sp.sz.f),roR=tyreRo(T.sz.r),roF=tyreRo(T.sz.f);
+  RF=R*(roF/roFs);                                          /* รัศมีกลิ้งหน้า (ใช้หมุนล้อหน้าที่ตาเห็น): ของเดิมใช้ R ทั้งสองล้อ จึงคงสัดส่วนเทียบยางเดิม */
+  if(T===sp){RR=R;JWH=JWH0;MV_EXTRA=MV_EXTRA0;MASS_DRY=MASS_DRY0;CGH=CGH0;SPEEDO=SPEEDO0;bldLift=0;}
+  else{
+    const gyr=(m,ro)=>m*(.93*ro)*(.93*ro);                  /* โมเมนต์ความเฉื่อยของยางเอง: มวลกระจุกที่ ~0.93 ของรัศมีนอก (EST) */
+    RR=R*(roR/roRs);
+    JWH=JWH0+(gyr(T.mass.r,roR)-gyr(sp.mass.r,roRs));
+    MV_EXTRA=(MV_EXTRA0*roFs*roFs+(gyr(T.mass.f,roF)-gyr(sp.mass.f,roFs)))/(roF*roF);
+    MASS_DRY=MASS_DRY0+((T.mass.f+T.mass.r)-(sp.mass.f+sp.mass.r));
+    const dR=roR-roRs,dF=roF-roFs;
+    CGH=CGH0+(WB-CGB)/WB*dR+CGB/WB*dF;                       /* จุดศูนย์ถ่วงอยู่ระหว่างสองแกน: ถ่วงน้ำหนักตามระยะ */
+    SPEEDO=SPEEDO0*(roFs/roF);                               /* เซนเซอร์ความเร็วอยู่ที่ล้อหน้า (ABS): ยางหน้าใหญ่ขึ้น เข็มอ่านต่ำลง */
+    bldLift=dR*(WB-CGB)/WB+dF*CGB/WB;
+  }
+  if(typeof HI!=='undefined'){HI.tyre=T.warn.slice();HI.eot=[O.tmax-15,O.tmax];}   /* เกณฑ์เตือนอุณหภูมิ: ยางแต่ละชนิดและน้ำมันแต่ละเบอร์ทนได้ไม่เท่ากัน (ชุดโรงงาน = [105,120] และ [125,140] เท่าเดิม) */
+  if(bldRRprev!==RR){if(bldRRprev>0&&Number.isFinite(S.ww))S.ww*=bldRRprev/RR;bldRRprev=RR;}   /* เปลี่ยนรัศมีล้อขณะมีความเร็ว: คงความเร็วเชิงเส้นของล้อไว้ ไม่ให้เกิดการลื่นไถลกระโดดทันที */
+}
+/* ค่าที่ไม่ถูกต้อง (ไฟล์เซฟเสียหรือถูกแก้) ต้องไม่ทำให้เกมพัง: id ที่ไม่รู้จักถูกคืนเป็นของเดิม */
+function bldFixSel(){
+  const has=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
+  if(!has(TYRES,SEL.tyre))SEL.tyre='sport';
+  if(!has(PISTONS,SEL.piston))SEL.piston='oem';
+  if(!has(OILS,SEL.oil))SEL.oil='semi';
+}
 function setupBase(sel,grade,trim){
   const gr=GRADES.find(g=>g.id===grade)||GRADES[1], os=SYS.map(s=>optOf(s.id,sel[s.id]));
   const su={sel:{...sel},grade,trim,m:new Float32Array(MN),cap:{},ov:{},kmargin:gr.k,optShift:0,lf:null,stressK:0,
@@ -1969,11 +2153,16 @@ function setupBase(sel,grade,trim){
     lim:LIMIT0+os[3].rev,float:null,tbFlip:false,exhFlip:false,valveFlip:false,fuelFlip:false,ovr:false};
   su.lim=limOf(su);su.cut=su.lim;
   SYS.forEach((s,k)=>{su.cap[s.id]=os[k].cap;su.kmargin+=os[k].knock||0;su.optShift+=os[k].optShift||0;});
+  /* ลูกสูบ + น้ำมันที่เลือก: กำลังอัด → แรงบิด (Otto: 1−CR^−0.3, ใช้จริง 70%) / ขอบน็อก / ไทม์มิ่งที่เหมาะ · ความทนต่อกำลัง · แรงเสียดทานอยู่ใน calcTorque (bldFric) */
+  const pis=Object.prototype.hasOwnProperty.call(PISTONS,sel.piston)?PISTONS[sel.piston]:PISTONS.oem;
+  const ctq=pis.dCR?Math.pow((1-Math.pow(su.cr+pis.dCR,-.3))/(1-Math.pow(su.cr,-.3)),.7):1;
+  su.pis=pis;su.oil=Object.prototype.hasOwnProperty.call(OILS,sel.oil)?OILS[sel.oil]:OILS.semi;
+  su.cr+=pis.dCR;su.kmargin-=1.5*pis.dCR;su.optShift+=pis.dCR;su.cap.engine*=pis.cap;
   /* intake, exhaust and valve train share one airflow path, so their gains overlap: each extra upgraded system costs 12% of the combined gain */
   const FL=[0,2,3], nUp=FL.filter(k=>sel[SYS[k].id]!=='stock').length, ovl=1-.12*Math.max(0,nUp-1);
   for(let i=0;i<MN;i++){
     const r=i*500;let g=0;for(const k of FL)g+=interp(os[k].tq,r)-1;
-    su.m[i]=trim*(1+g*ovl)*interp(os[1].tq,r)*interp(os[4].tq,r);
+    su.m[i]=trim*(1+g*ovl)*interp(os[1].tq,r)*interp(os[4].tq,r)*ctq;
   }
   return su;
 }
@@ -2013,7 +2202,7 @@ function makeSetup(sel,grade,trim,m){
   su.kmargin-=su.ov.engine*8;
   su.stressK=su.ov.engine>0?su.ov.engine*40:0;
   /* piston speed: a higher rev limit (valve train) pushes mean piston speed past ~23.5 m/s, which stresses the bottom end unless the internals are upgraded */
-  su.stressK+=Math.max(0,2*.0425*(LIMIT0+su.rev)/60-23.5)*12*({stock:1,forged:.5,big:.8,head:.8}[su.sel.engine]||1);
+  su.stressK+=Math.max(0,2*.0425*(LIMIT0+su.rev)/60-23.5)*12*({stock:1,forged:.5,big:.8,head:.8}[su.sel.engine]||1)*su.pis.ovr;
   /* ---- v3 fuel delivery: the ECU asks for ṁ_air/AFR; the injectors deliver at most their capacity ----
      cap(rpm)  = n_cyl · Q₃·√(P_diff/3) · ρ_f        (สมการ orifice ที่ "ความดันต่าง" จริงของหัวฉีด)
                  P_diff = P_rail + P_atm − MAP ,  ที่คันเร่งเต็ม (MAP ≈ P_atm) → P_diff = P_rail
@@ -2068,7 +2257,8 @@ function internRaw(su,rpm,FF,mode,m,ect,iat){
   const c=calcTorque(rpm,1,m||maps,{F:FF||{},ect:Te,iat:T,vb:13.8,mode:mode||{pw:1},derate:1,su});
   const b=GEO.engine[su.sel.engine].bore,Vd=Math.PI/4*b*b*STROKE*NCYL/1e6;   /* L */
   const sp=2*STROKE/1000*rpm/60, bmep=4*Math.PI*c.T/(Vd/1000)/1e5;                   /* m/s, bar */
-  let fm=0,im=bmep;for(let n=0;n<3;n++){fm=.4+.004*5.5*im+.09*sp+.0009*sp*sp;im=bmep+fm;}   /* Chen-Flynn friction, 3 passes */
+  const dFm=bldFmep(su,rpm,EOT_REF,Te);   /* ผลต่างเสียดทานของลูกสูบ/น้ำมัน (บาร์): แรงบิดจากตารางลดลงเท่าไร FMEP เพิ่มเท่านั้น → IMEP (อากาศที่ใช้) ไม่เปลี่ยน */
+  let fm=0,im=bmep;for(let n=0;n<3;n++){fm=.4+.004*5.5*im+.09*sp+.0009*sp*sp+dFm;im=bmep+fm;}   /* Chen-Flynn friction, 3 passes */
   const ei=.7*(1-Math.pow(su.cr,-.3));
   /* ---- 1) VE ย้อนจากแรงบิดที่ "อุณหภูมิอากาศอ้างอิง" — VE ไม่ขึ้นกับอุณหภูมิ ----
      VE เป็นอัตราส่วนปริมาตร เป็นสมบัติของเครื่อง/ท่อ ณ รอบและโหลดนั้น
@@ -2079,7 +2269,7 @@ function internRaw(su,rpm,FF,mode,m,ect,iat){
   const g=geo(su,true),rhoI=rhoOf(101325,T);
   const cR=T===IAT_REF?c:calcTorque(rpm,1,m||maps,{F:FF||{},ect:Te,iat:IAT_REF,vb:13.8,mode:mode||{pw:1},derate:1,su});
   const bmepR=4*Math.PI*cR.T/(Vd/1000)/1e5;
-  let imR=bmepR;for(let n=0;n<3;n++){imR=bmepR+(.4+.004*5.5*imR+.09*sp+.0009*sp*sp);}   /* IMEP ที่สภาวะอ้างอิง (Chen-Flynn เหมือนด้านบน) */
+  let imR=bmepR;for(let n=0;n<3;n++){imR=bmepR+(.4+.004*5.5*imR+.09*sp+.0009*sp*sp+dFm);}   /* IMEP ที่สภาวะอ้างอิง (Chen-Flynn เหมือนด้านบน) */
   const veReq=imR*1e5*cR.afr/(ei*rhoOf(101325,IAT_REF)*LHV);
   const pRef=101325+.6*0;                          /* MAP อ้างอิง = ความดันบรรยากาศ (ทดสอบคันเร่งเต็ม) */
   const veMax=veCapacity(g,rpm,pRef);               /* VE สูงสุดที่ท่อไอดี + ลิ้นเร่ง + วาล์วส่งได้ */
@@ -2281,7 +2471,7 @@ function renderEquations(){
     `P = T·ω ·  ṁ_exh = ṁ_air + ṁ_f ·  ṁ_f = ṁ_air/AFR ·  Duty = ṁ_f/(n·Q) ·  VE ≤ VE_max ·  0 < η_mech < 1 ·  BSFC 200–450 g/kWh`,
     'ผลตรวจอยู่ด้านล่าง']
   ];
-  t.innerHTML=E.map(([h,eq,val])=>`<div class="eqBox"><h3>${h}</h3><code>${eq}</code><p>${val}</p></div>`).join('');
+  t.innerHTML=E.concat(bldEq(f)).map(([h,eq,val])=>`<div class="eqBox"><h3>${h}</h3><code>${eq}</code><p>${val}</p></div>`).join('');
 }
 function renderCheck(){
   const t=$('#chkTable');if(!t)return;
@@ -2338,6 +2528,7 @@ function renderCheck(){
   /* external anchors: factory bike against the published Yamaha figures (not recomputed from the same variables) */
   add('รถเดิม: กำลังสูงสุดเทียบสเปก Yamaha (118.4 PS @14,500)','118.4 PS @14,500',FSETUP.act.ps.toFixed(1)+' PS @'+FSETUP.act.pr.toLocaleString(),Math.abs(FSETUP.act.ps-118.4)<1.5&&FSETUP.act.pr===14500);
   add('รถเดิม: แรงบิดสูงสุดเทียบสเปก Yamaha (61.7 Nm)','61.7 Nm',FSETUP.act.nm.toFixed(1)+' Nm',Math.abs(FSETUP.act.nm-61.7)<1.5);
+  bldChecks(add);
   // one DTC row per code
   const codes={};FDEF.forEach(([k])=>{if(DTCDEF[k]){const c=DTCDEF[k][0];codes[c]=(codes[c]||0)+1;}});
   const dupe=Object.keys(DTCDEF).filter(k=>k!=='chg').map(k=>DTCDEF[k][0]);
@@ -2405,7 +2596,9 @@ function calcTorque(rpm,load,m,c){
      ส่วน ρ ที่ใช้รายงาน "อากาศที่ไหล" อยู่ใน internRaw (VE คงที่ไม่ขึ้นกับอุณหภูมิ แล้วคูณ ρ(iat) ครั้งเดียว) — ไม่มีที่ไหนคูณซ้ำ
      ram air: ความดันที่เพิ่มขึ้นตามความเร็วลม มีผลจริงแต่เล็ก */
   f*=(273.15+34)/(273.15+(c.iat===undefined?IAT_REF:c.iat))*(1+.6*(c.ram||0)/101325);
-  return{T:tw*mA*mI*f*c.mode.pw*(c.derate||1),afr,afrTarget,adv:advAct,sev,tw};
+  /* แรงเสียดทานที่ต่างจากชุดโรงงาน (ลูกสูบ/น้ำมัน): หักจากแรงบิดเบรกทุกโหลดเท่ากัน (c.fric จาก step ใช้อุณหภูมิน้ำมันจริง, อย่างอื่นใช้ค่าอ้างอิง) */
+  const fr=c.fric!==undefined?c.fric:bldFric(su,rpm,c.eot===undefined?EOT_REF:c.eot,c.ect===undefined?90:c.ect);
+  return{T:tw*mA*mI*f*c.mode.pw*(c.derate||1)-fr,afr,afrTarget,adv:advAct,sev,tw,fr};
 }
 
 /* ---------- state ---------- */
@@ -2465,7 +2658,7 @@ let EXH='akra';   /* exhaust sound class for the audio engine: 'stock' or 'akra'
 const START_BASE=.7, LOWFUEL_L=1.2, LOWFUEL_MIN=3, LOWFUEL_MAX=10;
 const lowFuel=()=>S.fuel<=LOWFUEL_L+1e-9;
 function startNeed(){
-  let t=START_BASE;
+  let t=START_BASE*bldCrank(SETUP.oil,S.eot);   /* น้ำมันหนืดตอนเย็น = หมุนสตาร์ทนานขึ้น */
   if(lowFuel())t=LOWFUEL_MIN+Math.random()*(LOWFUEL_MAX-LOWFUEL_MIN);
   if(S.dmg>0)t+=(1+6*S.dmg/100)*(.8+.5*Math.random());   /* +1 s at the first scratch, up to about +7-9 s when nearly blown */
   return t;
@@ -2473,7 +2666,8 @@ function startNeed(){
 
 /* ---------- physics step ---------- */
 function step(dt){
-  const mode=MODES[S.mode], mu=SURF[S.surf].mu, amb=S.amb;
+  const R=RR;   /* รัศมีกลิ้งของยางหลังที่ติดตั้งอยู่ (ยางสปอร์ต = 0.315 เท่าเดิม) — ทุกสมการด้านล่างใช้ค่านี้ */
+  const mode=MODES[S.mode], mu=tyreSurf(S.surf), amb=S.amb;
   const rpm=RPMW(S.w), kmh=S.v*3.6;
   S.time+=dt;
   /* ECU temperature view (sensor fault => fail-safe 95) */
@@ -2523,8 +2717,9 @@ function step(dt){
   if(S.run&&S.ect>122){S.run=false;S.stall=true;}
 
   /* engine torque */
-  const Tb=-(3+.0017*rpm);
-  const calc=calcTorque(rpm,sh,maps,{F,ect:S.ect,iat:S.iat,vb:S.vbAct,mode,derate:S.derate,su:SETUP,ram:.5*rho*S.v*S.v});
+  const dTf=bldFric(SETUP,rpm,S.eot,S.ect);   /* แรงบิดเสียดทานที่ต่างจากชุดโรงงาน (N·m) ที่อุณหภูมิน้ำมันจริง; ชุดโรงงาน = 0 */
+  const Tb=-(3+.0017*rpm)-dTf;
+  const calc=calcTorque(rpm,sh,maps,{F,ect:S.ect,iat:S.iat,vb:S.vbAct,mode,derate:S.derate,su:SETUP,ram:.5*rho*S.v*S.v,fric:dTf});
   S.afr=calc.afr;S.afrTarget=calc.afrTarget;S.adv=calc.adv;S.sev=calc.sev;
   let Te;
   if(!S.run){Te=S.starting&&S.key&&!S.interlock?(28-S.w)*3:Tb;}
@@ -2543,7 +2738,7 @@ function step(dt){
 
   /* resistive forces: air drag (density from the weather, bigger frontal area when the rider is sat up in a wheelie),
      rolling resistance that grows with speed (tyre heating / standing waves) */
-  const crr=.0125+.0012*(kmh/100)*(kmh/100);
+  const crr=(.0125+.0012*(kmh/100)*(kmh/100))*TYRE.rr;
   const cda=CDA*(1+.35*clamp(S.th/45,0,1));
   const Fres=S.v>.01?.5*rho*cda*S.v*S.v+crr*grav+(S.extF||0):0;
 
@@ -2568,7 +2763,7 @@ function step(dt){
        bike        Mv dv/dt   = Fx - Fres - Fbrake_front
      Fx comes from the tyre curve at slip k = (ww*R - v) / max(v, VMIN), so wheelspin and TC act on real slip */
   const G=S.gear>0?gearRatios[S.gear-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT):0, Mv=M+MV_EXTRA;
-  const e=clamp(1-U.clutch,0,1), cap=G>0?150*Math.pow(clamp((e-.12)/.7,0,1),1.5):0;
+  const e=clamp(1-U.clutch,0,1), cap=G>0?150*SETUP.oil.clutch*Math.pow(clamp((e-.12)/.7,0,1),1.5):0;   /* คลัตช์เปียก: ความจุแรงบิดขึ้นกับสารลดเสียดทานในน้ำมัน (JASO MA2 = 1) */
   const Kt=G>0?G*(S.Tcp>=0?ETA:1/ETA):0;
   const vs=Math.max(S.v,VMIN), k0=(S.ww*R-S.v)/vs, Fz=Math.max(muR*Nr,1);
   const F0=Fz*tyreF(k0), Cs=Math.max(Fz*tyreK(k0),Fz*.8), bF=F0-Cs*k0, qs=Cs/vs;
@@ -2601,8 +2796,8 @@ function step(dt){
   S.sTC+=(clamp((S.ww*R-S.v)/Math.max(S.v,TCV0),0,1)-S.sTC)*Math.min(1,dt/.02);   /* TC reads wheel-speed excess against a 10 m/s floor so a standing start is not seen as 100% slip */
   S.Fx=Fx;
   if(!opts.abs&&U.brake>.3&&S.v>3&&S.ww*R<.3*S.v)S.lockAct=1;      /* rear wheel locked */
-  S.tyT=clamp(S.tyT+dt*(.5*Math.abs(Fx*(S.ww*R-S.v))+.7*crr*grav*S.v-(5+.5*S.v)*(S.tyT-amb))/2500,amb-5,160);
-  S.rotF+=S.v/R*dt; S.rotR+=S.ww*dt;
+  S.tyT=clamp(S.tyT+dt*(.5*Math.abs(Fx*(S.ww*R-S.v))+.7*crr*grav*S.v+bldLatHeat(M,S.v,(S.time-(S.ayT||-9)<.25?S.ay:0),muT)-(5+.5*S.v)*(S.tyT-amb))/2500,amb-5,160);
+  S.rotF+=S.v/RF*dt; S.rotR+=S.ww*dt;
 
   /* pitch (front lift) */
   const thT=clamp((S.accS/(aLift*(1-.25*(S.whl||0)))-.97)*140,0,70);
@@ -2625,7 +2820,7 @@ function step(dt){
   if(!S.key)S.run=false;
 
   /* thermal model: coolant temperature (hot-weather idle can trip the fan or overheat) */
-  const Psh=Math.max(0,S.Te*S.w/1000), q=S.run?2.5+QK*Psh:0;
+  const Psh=Math.max(0,S.Te*S.w/1000), dPf=S.run?dTf*S.w/1000:0, q=S.run?2.5+QK*Psh+2*QK*dPf:0;   /* เสียดทานที่เพิ่ม = ความร้อนที่เพิ่ม (กำลังเพลาลดลง dPf จึงต้องบวกกลับ 2 เท่า) */
   const therm=clamp((S.ect-87)/14,.12,1);   /* thermostat: starts opening at 87 °C and is fully open by ~101 °C, so the coolant settles ~90 °C when cruising and ~100 °C under hard riding */
   const kcRun=.028+.0032*kmh+(S.fan?.055:0), kc=S.run?kcRun*therm:.0045+.0006*kmh;   /* engine off: no pump flow, thermostat shut -> slow cool-down (tens of minutes) */
   S.ect+=dt*(q-kc*(S.ect-amb))/7;      /* engine + coolant thermal mass: a cold engine needs minutes, not seconds, to warm up */
@@ -2634,17 +2829,17 @@ function step(dt){
   /* Phase 5: oil circuit, cooling capacity, thermal stress, engine protection. The ECU reacts to the SENSED coolant temperature (ecuEct), so a dead ECT sensor leaves it blind while the real engine still overheats. */
   const rp=RPMW(S.w),ldF=S.run?clamp((S.map-30)/70,0,1):0,rpF=clamp(rp/16000,0,1.1);
   S.load=ldF*100;
-  S.eot+=dt*((S.run?S.ect+4+26*ldF*(.4+.6*rpF):S.ect)-S.eot)/(S.run?28:60);   /* oil runs hotter than coolant under load, slow thermal mass */
+  S.eot+=dt*((S.run?S.ect+4+26*ldF*(.4+.6*rpF)+3.2*dPf:S.ect)-S.eot)/(S.run?28:60);   /* +3.2 °C ต่อ kW ของความร้อนเสียดทานที่เพิ่ม (EST) */   /* oil runs hotter than coolant under load, slow thermal mass */
   /* permanent damage: coolant past ~115 °C (or oil past ~140 °C) while running cooks the head gasket / pistons and the damage does not heal.
      Rate 0.35 %/s at 122 °C coolant (the shutdown point): a single overheat stall costs roughly 15-30 % of the power, ~5 min of that (or restarting again and again) ends in a blown engine. Uses the REAL temperatures: a dead ECT sensor leaves the ECU blind but not the engine */
-  {const cook=Math.max(0,S.ect-115)/7+Math.max(0,S.eot-140)/20;
+  {const cook=Math.max(0,S.ect-115)/7+Math.max(0,S.eot-SETUP.oil.tmax)/20;
    if(S.run&&cook>0)S.dmg=Math.min(100,S.dmg+dt*.35*Math.pow(cook,1.5));
    if(S.dmg>=100)S.blown=true;
    if(S.blown){S.run=false;S.stall=false;}}
   /* รอบเกินเพดานปลอดภัย (เมื่อปลดล็อกรอบตัด): ท่อนล่างและชุดวาล์วเสียหายถาวร กำลังตกตาม S.dmg เหมือนความร้อน และพังที่ 100% */
   if(S.run){const od=ovrevRate(SETUP,rp);if(od>0){S.dmg=Math.min(100,S.dmg+dt*od);S.orT=2;if(S.dmg>=100)S.blown=true;if(S.blown){S.run=false;S.stall=false;}}}
   if(S.orT>0)S.orT-=dt;
-  const vis=clamp(1.15-.0075*(S.eot-40),.55,1.5);                              /* thick cold oil, thin hot oil */
+  const vis=clamp(1.15-.0075*(S.eot-40),.55,1.5)*bldOilP(SETUP.oil,S.eot);                              /* thick cold oil, thin hot oil */
   S.opT=S.run?S.opT+dt:0;   /* the oil pump is driven by the crank: pressure follows rpm almost at once (the old slow follow made hot oil flag 'low pressure' during every hard pull) */
   S.eop=S.run?S.eop+(clamp((.9+.00032*rp)*vis,0,5.5)-S.eop)*Math.min(1,dt*8):Math.max(0,S.eop-dt*4);   /* bar, relief valve ~5.5 */
   S.cEff=clamp(kcRun*(110-amb)/(2.5+QK*SETUP.act.ps/KW2PS)*100,0,150);   /* radiator + fan capacity with the thermostat open; 100% = can hold 110°C at full power */
@@ -3025,7 +3220,7 @@ function clutchlessShift(g){
 function shiftUp(){
   if(S.gear>=6||S.pendT>0)return;const g=S.gear+1;
   if(clutchlessShift(g))return;
-  if(opts.qs&&S.run&&S.gear>=1&&U.clutch<.3&&U.tps>.25){S.qsT=.075;S.pendGear=g;S.pendT=.03;}else S.gear=g;
+  if(opts.qs&&S.run&&S.gear>=1&&U.clutch<.3&&U.tps>.25){S.qsT=.075*bldQsK();S.pendGear=g;S.pendT=.03;}else S.gear=g;
 }
 function shiftDn(){
   if(S.gear<=0||S.pendT>0)return;const g=S.gear-1;
@@ -3227,12 +3422,13 @@ function refreshParts(){
   if(!$('#tab-chk').hidden){renderEquations();renderCheck();renderTileProv();}
 }
 function applySetup(){
+  bldApply();
   const ct=capTrim(SEL,GRADE,TRIM);SETUP=ct.su;TRIM=ct.trim;veCapped=ct.capped;
   if(LIMIT!==SETUP.cut){LIMIT=SETUP.cut;buildTach();}
   syncRevUI();
   const ex=SEL.exhaust==='stock'?'stock':'akra';
   if(ex!==EXH){EXH=ex;if(AU)AU.api.setExhaust(EXH,AU.ctx.currentTime);}
-  if(AU)AU.api.setIntake(SETUP.snd);
+  if(AU)AU.api.setIntake(SETUP.snd);bldRefresh();
   syncExhaustUI();refreshParts();if(!$('#tab-log').hidden)drawDyno();
 }
 function setPart(sys,id){if(!optOf(sys,id))return;SEL[sys]=id;S.stress=0;applySetup();}
@@ -3273,6 +3469,7 @@ function showTab(b,focus){
   if(b.dataset.tab==='parts')refreshParts();
   if(b.dataset.tab==='chk'){renderEquations();renderCheck();renderTileProv();renderProvLegend();}
   if(b.dataset.tab==='log')drawDyno();
+  if(b.dataset.tab==='build')bldRefresh(true);
 }
 tabBtns.forEach((b,i)=>{
   b.addEventListener('click',()=>showTab(b));
@@ -3296,9 +3493,384 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.cont
 deck.addEventListener('pointerdown',()=>document.body.classList.add('padsUsed'),{once:true,capture:true});
 
 
+/* =====================================================================================================================
+   หน้าจอ "แต่งรถ" (แท็บใหม่) — เลือกยาง · ลูกสูบ · น้ำมันเครื่อง · ชุดเกียร์/สเตอร์ แล้วเห็นผลต่อฟิสิกส์ทันที
+   ตัวเลือกทั้งหมดเก็บใน SEL / gearRatios / sprocketFront / sprocketRear ชุดเดิม → ถูกบันทึกและโหลดไปพร้อมระบบจูนเดิม
+   ผลทางฟิสิกส์ทั้งหมดอยู่ใน bld_core (bldApply/bldFric/…) และในฟังก์ชัน step() — ไฟล์ส่วนนี้มีแต่การแสดงผลและปุ่ม
+   ===================================================================================================================== */
+const BLD_SHORT={tyre:{road:'ยางถนน',slick:'ยางสลิก'},piston:{hc:'ลูกสูบ HC',forged:'ลูกสูบฟอร์จ',race:'ลูกสูบแข่ง'},gear:{close:'เกียร์ใกล้',tall:'เกียร์ 6 ยาว'}};
+const BLD_COL={road:'#45d27c',sport:'#52c4ff',slick:'#ffb21f'};
+const BLD_OILCOL={mineral:'#b88a4a',semi:'#52c4ff',synth:'#45d27c',race:'#ff7a59',thin:'#c58bff'};
+let bldUI=null,bldDirty=true,bldLiveAt=0,bldTxt={};
+const bldTyMu=(w,T)=>1-w.cold*Math.pow(clamp((w.full-T)/(w.full-15),0,1),1.3)-w.hot*Math.max(0,T-w.hotT);   /* เหมือน tyreMu() แต่รับช่วงอุณหภูมิของยางใดก็ได้ (ไว้วาดกราฟเทียบ) */
+const bldSg=(v,d=0)=>(Math.abs(v)<.5*Math.pow(10,-d)?'±':v>0?'+':'−')+Math.abs(v).toFixed(d);
+const bldPct=(a,b)=>(a/b-1)*100;
+const bldChip=(t,c)=>'<span'+(c?' class="'+c+'"':'')+'>'+t+'</span>';
+const bldTag=k=>'<i class="abTag '+k.toLowerCase()+'">'+k+'</i>';
+const bldTile=(label,val,unit,tag,key)=>'<div class="tile"><span>'+label+' '+bldTag(tag)+'</span><strong>'+(key?'<em data-live="'+key+'">'+val+'</em>':val)+(unit?'<small>'+unit+'</small>':'')+'</strong></div>';
+const bldBetter=(v,eps,hiGood)=>Math.abs(v)<eps?'':((v>0)===hiGood?'up':'dn');
+
+/* คำอธิบายสั้นของชุดที่ติดตั้ง ใส่ท้ายข้อความรอบจับเวลา (runCfg) */
+function bldCfgTxt(p){
+  if(SEL.tyre!=='sport')p.push(BLD_SHORT.tyre[SEL.tyre]||'ยาง');
+  if(SEL.piston!=='oem')p.push(BLD_SHORT.piston[SEL.piston]||'ลูกสูบ');
+  if(SEL.oil!=='semi'&&OILS[SEL.oil])p.push('น้ำมัน '+OILS[SEL.oil].grade);
+  const g=bldGearSet();if(g!=='stock'&&g!=='custom')p.push(BLD_SHORT.gear[g]||g);
+}
+
+/* ---------- ข้อกำหนดการเปลี่ยนชิ้นส่วน (เหมือนในอู่จริง) ---------- */
+function bldBlock(kind){
+  if(kind==='engine')return S.run?'ต้องดับเครื่องก่อน (ปิดสวิตช์กุญแจ) จึงจะเปลี่ยนลูกสูบหรือน้ำมันเครื่องได้':'';
+  if(S.v>=.5)return'ต้องจอดให้นิ่งก่อน จึงจะเปลี่ยนยาง ชุดเกียร์ หรือสเตอร์ได้';
+  if(RUN.st==='running')return'กำลังจับเวลาอยู่ — จบรอบก่อนจึงจะเปลี่ยนชิ้นส่วนได้';
+  return'';
+}
+function bldMsg(t,warn){if(!bldUI)return;bldUI.msg.textContent=t;bldUI.msg.className='note'+(warn?' warn':'');}
+function bldSetOpt(kind,id){
+  const tbl=kind==='tyre'?TYRES:kind==='piston'?PISTONS:kind==='oil'?OILS:null;
+  if(!tbl||!Object.prototype.hasOwnProperty.call(tbl,id)||SEL[kind]===id)return;
+  const why=bldBlock(kind==='tyre'?'chassis':'engine');
+  if(why){bldMsg(why,true);return;}
+  SEL[kind]=id;
+  if(kind==='tyre')S.tyT=S.amb;          /* ยางชุดใหม่เย็นเท่าอากาศ */
+  if(kind==='piston')S.stress=0;         /* ลูกสูบใหม่: ความเครียดสะสมของเครื่องเริ่มใหม่ (เหมือนการเปลี่ยนชิ้นส่วนเครื่องเดิม) */
+  applySetup();scheduleAutoSave();buzz(10);
+  const o=tbl[id];
+  bldMsg('ติดตั้ง '+o.n+' แล้ว'+(kind==='tyre'?' · ยางชุดใหม่เย็น ('+S.amb+' °C) ต้องอุ่นก่อนถึงกริปเต็ม':'')+(kind==='piston'?' · ความเครียดสะสมของเครื่องเริ่มนับใหม่':''));
+}
+function bldSetGear(id){
+  const g=GEARSETS.find(x=>x.id===id);if(!g)return;
+  const why=bldBlock('chassis');if(why){bldMsg(why,true);return;}
+  gearRatios=g.ratios.slice();$('#gearPreset').value='custom';
+  updateGearUI();scheduleAutoSave();buzz(10);
+  bldMsg('ติดตั้ง '+g.n+' แล้ว — '+g.d);
+}
+function bldSetSprockets(f,r){
+  const why=bldBlock('chassis');if(why){bldMsg(why,true);return;}
+  const nf=clamp(Math.round(f),10,25),nr=clamp(Math.round(r),30,60);
+  if(nf===sprocketFront&&nr===sprocketRear)return;
+  sprocketFront=nf;sprocketRear=nr;$('#gearPreset').value='custom';
+  updateGearUI();scheduleAutoSave();buzz(10);
+  const ci=chainInfo(nf,nr);
+  bldMsg('สเตอร์ '+nf+'/'+nr+' ฟัน: โซ่ 525 ต้องใช้ '+ci.n+' ข้อ และเลื่อนแกนล้อหลัง '+bldSg(ci.dC,1)+' มม. จากตำแหน่งเดิม');
+}
+function bldResetAll(){
+  const why=bldBlock('engine')||bldBlock('chassis');
+  if(why){bldMsg(why,true);return;}
+  SEL.tyre='sport';SEL.piston='oem';SEL.oil='semi';S.tyT=S.amb;S.stress=0;
+  applySetup();resetGearTune();scheduleAutoSave();buzz(10);
+  bldMsg('คืนชุดโรงงานแล้ว: ยางสปอร์ต · ลูกสูบเดิม · น้ำมันกึ่งสังเคราะห์ 10W-40 · เกียร์เดิม · สเตอร์ 16/45');
+}
+
+/* ---------- รูปวาด SVG ---------- */
+const BG_GR={W:320,H:156,L:30,R:12,T:22,B:22,tmax:150,mmax:1.4};
+const bldGrX=t=>BG_GR.L+(BG_GR.W-BG_GR.L-BG_GR.R)*clamp(t,0,BG_GR.tmax)/BG_GR.tmax;
+const bldGrY=m=>BG_GR.T+(BG_GR.H-BG_GR.T-BG_GR.B)*(1-clamp(m,0,BG_GR.mmax)/BG_GR.mmax);
+const BG_OI={W:320,H:156,L:34,R:12,T:22,B:22,t0:20,t1:160,n0:3,n1:500};
+const bldOiX=t=>BG_OI.L+(BG_OI.W-BG_OI.L-BG_OI.R)*(clamp(t,BG_OI.t0,BG_OI.t1)-BG_OI.t0)/(BG_OI.t1-BG_OI.t0);
+const bldOiY=v=>{const a=Math.log10(BG_OI.n0),b=Math.log10(BG_OI.n1),x=(Math.log10(clamp(v,BG_OI.n0,BG_OI.n1))-a)/(b-a);return BG_OI.T+(BG_OI.H-BG_OI.T-BG_OI.B)*(1-x);};
+const bldF1=v=>v.toFixed(1);
+const bldSvg=(w,h,label,inner)=>'<svg class="bldSvg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+label+'"><title>'+label+'</title>'+inner+'</svg>';
+const bldLeg=(items)=>'<div class="bldLeg">'+items.map(([c,t,on])=>'<span'+(on?' class="on"':'')+'><i style="background:'+c+'"></i>'+t+'</span>').join('')+'</div>';
+
+/* รูปตัดขวางของยาง (หน่วยมิลลิเมตร → พิกเซล): ฐานที่ขอบล้อ ±b, แก้มนูนสุดที่ ±w/2 ราวครึ่งความสูง, ไหล่โค้งขึ้นสู่หน้ายาง */
+function bldTyrePath(w,h,b,s,x0,y0){
+  const X=v=>(x0+v*s).toFixed(1),Y=v=>(y0-v*s).toFixed(1),hw=w/2;
+  return'M'+X(-b)+' '+Y(0)
+    +'C'+X(-b-(hw-b)*.25)+' '+Y(h*.14)+' '+X(-hw)+' '+Y(h*.22)+' '+X(-hw)+' '+Y(h*.5)
+    +'C'+X(-hw)+' '+Y(h*.76)+' '+X(-hw*.8)+' '+Y(h)+' '+X(0)+' '+Y(h)
+    +'C'+X(hw*.8)+' '+Y(h)+' '+X(hw)+' '+Y(h*.76)+' '+X(hw)+' '+Y(h*.5)
+    +'C'+X(hw)+' '+Y(h*.22)+' '+X(b+(hw-b)*.25)+' '+Y(h*.14)+' '+X(b)+' '+Y(0)+'Z';
+}
+function bldSvgTyreProfile(){
+  const W=320,H=122,s=.6,y0=88,T0=TYRES[SEL.tyre];let g='';
+  [['f',82,50],['r',238,72]].forEach(([k,cx,b])=>{
+    const path=T=>bldTyrePath(T.sz[k][0],T.sz[k][0]*T.sz[k][1]/100,b,s,cx,y0);
+    TYRE_IDS.forEach(id=>{if(id!==SEL.tyre)g+='<path d="'+path(TYRES[id])+'" fill="none" stroke="'+BLD_COL[id]+'" stroke-opacity=".55" stroke-dasharray="3 3"/>';});
+    g+='<path d="'+path(T0)+'" fill="'+BLD_COL[SEL.tyre]+'" fill-opacity=".2" stroke="'+BLD_COL[SEL.tyre]+'" stroke-width="2"/>';
+    g+='<rect class="rim" x="'+bldF1(cx-(b+10)*s)+'" y="'+y0+'" width="'+bldF1((b+10)*2*s)+'" height="8" rx="2"/>';
+    g+='<text x="'+cx+'" y="'+(y0+22)+'" text-anchor="middle">'+(k==='f'?'ล้อหน้า ':'ล้อหลัง ')+T0.sz[k][0]+'/'+T0.sz[k][1]+' R17</text>';
+  });
+  return bldSvg(W,H,'รูปตัดขวางของยางหน้าและยางหลัง เทียบขนาดกับยางอีกสองแบบ',g)
+    +bldLeg(TYRE_IDS.map(id=>[BLD_COL[id],TYRES[id].en,id===SEL.tyre]));
+}
+function bldSvgGrip(){
+  const g=BG_GR;let s='';
+  [.4,.8,1.2].forEach(m=>{s+='<line class="gd" x1="'+g.L+'" x2="'+(g.W-g.R)+'" y1="'+bldF1(bldGrY(m))+'" y2="'+bldF1(bldGrY(m))+'"/><text x="'+(g.L-4)+'" y="'+bldF1(bldGrY(m)+3)+'" text-anchor="end">'+m.toFixed(1)+'</text>';});
+  [0,50,100,150].forEach(t=>{const e=t===150;s+='<line class="gd" x1="'+bldF1(bldGrX(t))+'" x2="'+bldF1(bldGrX(t))+'" y1="'+g.T+'" y2="'+(g.H-g.B)+'"/><text x="'+bldF1(bldGrX(t)+(e?8:0))+'" y="'+(g.H-9)+'" text-anchor="'+(e?'end':'middle')+'">'+t+'°C</text>';});
+  TYRE_IDS.forEach(id=>{
+    const T=TYRES[id],on=id===SEL.tyre;let d='';
+    for(let t=0;t<=150;t+=5)d+=(t?'L':'M')+bldF1(bldGrX(t))+' '+bldF1(bldGrY(T.mu[0]*bldTyMu(T.win,t)));
+    s+='<path d="'+d+'" fill="none" stroke="'+BLD_COL[id]+'" stroke-width="'+(on?2.4:1)+'" stroke-opacity="'+(on?1:.45)+'"/>';
+  });
+  s+='<line id="bldGrL" class="lv" x1="0" x2="0" y1="'+g.T+'" y2="'+(g.H-g.B)+'"/><circle id="bldGrD" class="dot" r="3.5" cx="0" cy="0"/>';
+  s+='<text x="'+g.L+'" y="13" text-anchor="start">กริปถนนแห้ง เทียบยางสปอร์ตที่ร้อนเต็ม = 1.00</text>';
+  return bldSvg(g.W,g.H,'กราฟกริปของยางเมื่ออุณหภูมิยางเปลี่ยน เส้นแนวตั้งคืออุณหภูมิยางหลังตอนนี้',s);
+}
+function bldSvgOil(){
+  const g=BG_OI;let s='';
+  [5,10,50,100,300].forEach(v=>{s+='<line class="gd" x1="'+g.L+'" x2="'+(g.W-g.R)+'" y1="'+bldF1(bldOiY(v))+'" y2="'+bldF1(bldOiY(v))+'"/><text x="'+(g.L-4)+'" y="'+bldF1(bldOiY(v)+3)+'" text-anchor="end">'+v+'</text>';});
+  [40,80,120,160].forEach(t=>{const e=t===160;s+='<line class="gd" x1="'+bldF1(bldOiX(t))+'" x2="'+bldF1(bldOiX(t))+'" y1="'+g.T+'" y2="'+(g.H-g.B)+'"/><text x="'+bldF1(bldOiX(t)+(e?8:0))+'" y="'+(g.H-9)+'" text-anchor="'+(e?'end':'middle')+'">'+t+'°C</text>';});
+  OIL_IDS.forEach(id=>{
+    const o=OILS[id],on=id===SEL.oil;let d='';
+    for(let t=g.t0;t<=g.t1;t+=4)d+=(t>g.t0?'L':'M')+bldF1(bldOiX(t))+' '+bldF1(bldOiY(oilNu(o,t)));
+    s+='<path d="'+d+'" fill="none" stroke="'+BLD_OILCOL[id]+'" stroke-width="'+(on?2.4:1)+'" stroke-opacity="'+(on?1:.45)+'"/>';
+  });
+  const o=OILS[SEL.oil];
+  s+='<line class="lv2" x1="'+bldF1(bldOiX(o.tmax))+'" x2="'+bldF1(bldOiX(o.tmax))+'" y1="'+g.T+'" y2="'+(g.H-g.B)+'"/>';
+  s+='<line id="bldOiL" class="lv" x1="0" x2="0" y1="'+g.T+'" y2="'+(g.H-g.B)+'"/><circle id="bldOiD" class="dot" r="3.5" cx="0" cy="0"/>';
+  s+='<text x="'+g.L+'" y="13" text-anchor="start">ความหนืดจลน์ cSt (สเกลลอก) · เส้นประ = เริ่มเสื่อมที่ '+o.tmax+'°C</text>';
+  return bldSvg(g.W,g.H,'กราฟความหนืดของน้ำมันเครื่องเมื่ออุณหภูมิเปลี่ยน เส้นแนวตั้งคืออุณหภูมิน้ำมันตอนนี้',s)
+    +bldLeg(OIL_IDS.map(id=>[BLD_OILCOL[id],OILS[id].grade,id===SEL.oil]));
+}
+/* ลูกสูบมองด้านข้าง: รูปหัว (เรียบ/นูน/นูนต่ำ), ร่องแหวน, รูสลัก, กระโปรง (หล่อเต็ม / ฟอร์จเจาะลดน้ำหนัก), การเคลือบ */
+function bldSvgPiston(P){
+  const fill={oem:'#7f8c99',hc:'#8794a1',forged:'#b9c5d0',race:'#8f9ba6'}[P.id]||'#7f8c99',dark='#11161b',x0=48,x1=152;
+  const crown=P.crown==='dome'?'M'+x0+' 38Q100 16 '+x1+' 38':P.crown==='dome2'?'M'+x0+' 36L68 27Q100 22 132 27L'+x1+' 36':'M'+x0+' 32L'+x1+' 32';
+  const light=P.id==='forged'||P.id==='race',yb=light?108:116;
+  const body=crown+'L'+x1+' '+(yb-8)+'Q'+x1+' '+yb+' 144 '+yb+'L56 '+yb+'Q'+x0+' '+yb+' '+x0+' '+(yb-8)+'Z';
+  let s='<defs><linearGradient id="bldPG" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient></defs>';
+  s+='<path d="'+body+'" fill="'+fill+'"/>';
+  if(P.coat==='dlc')s+='<path d="M'+x0+' 92L'+x1+' 92L'+x1+' '+(yb-8)+'Q'+x1+' '+yb+' 144 '+yb+'L56 '+yb+'Q'+x0+' '+yb+' '+x0+' '+(yb-8)+'Z" fill="#1b2026" fill-opacity=".85"/><path d="M60 98L140 98" stroke="#6b7783" stroke-width="1" stroke-opacity=".7"/>';
+  if(P.coat==='moly'){for(let yy=96;yy<yb-3;yy+=7)for(let xx=58;xx<=142;xx+=8)s+='<circle cx="'+(xx+((yy/7|0)%2?4:0))+'" cy="'+yy+'" r="1.3" fill="#1c1f23" fill-opacity=".55"/>';}
+  if(light)s+='<rect x="57" y="97" width="22" height="9" rx="4" fill="'+dark+'"/><rect x="121" y="97" width="22" height="9" rx="4" fill="'+dark+'"/>';
+  [0,1,2].forEach(i=>{s+='<line x1="'+x0+'" x2="'+x1+'" y1="'+(46+i*8)+'" y2="'+(46+i*8)+'" stroke="'+dark+'" stroke-width="3"/>';});
+  s+='<circle cx="100" cy="80" r="10" fill="'+dark+'" stroke="#2f3a45"/>';
+  s+='<path d="'+body+'" fill="url(#bldPG)"/>';
+  const cn=P.crown==='dome'?'หัวนูน':P.crown==='dome2'?'หัวนูนต่ำ + หลบวาล์ว':'หัวเรียบ';
+  const ct=P.coat==='dlc'?'เคลือบ DLC':P.coat==='moly'?'เคลือบโมลีที่กระโปรง':'ไม่เคลือบกระโปรง';
+  s+='<text x="100" y="12" text-anchor="middle">'+cn+'</text><text x="100" y="130" text-anchor="middle">'+ct+(light?' · กระโปรงเจาะลดน้ำหนัก':'')+'</text>';
+  s+='<text x="20" y="62" text-anchor="middle">CR</text><text x="20" y="74" text-anchor="middle" class="big">'+SETUP.cr.toFixed(1)+'</text><text x="180" y="62" text-anchor="middle">มวล</text><text x="180" y="74" text-anchor="middle" class="big">'+Math.round(PISTON_M0*P.mass)+' g</text>';
+  return bldSvg(200,136,'ลูกสูบมองด้านข้าง '+P.n+' '+cn,s);
+}
+/* สเตอร์หน้า-หลังและโซ่ตามจำนวนฟันจริง (สัดส่วนจริง) — โซ่เป็นเส้นสัมผัสนอกของวงพิทช์ ปัดจำนวนข้อเป็นเลขคู่แล้วเลื่อนแกนล้อ */
+function bldSvgChain(){
+  const nf=sprocketFront,nr=sprocketRear,ci=chainInfo(nf,nr),C=CHAIN_C+ci.dC/1000;
+  const W=340,H=124,pad=10,Tf=sprTipR(nf),Tr=sprTipR(nr),s=(W-2*pad)/(C+Tf+Tr),cy=H/2-6,cx1=pad+Tf*s,cx2=cx1+C*s,Rf=sprPitchR(nf)*s,Rr=sprPitchR(nr)*s;
+  const nx=(Rf-Rr)/(C*s),ny=Math.sqrt(Math.max(0,1-nx*nx)),pt=(cx,R,sg)=>[cx+R*nx,cy+sg*R*ny],f=bldF1;
+  const [ux1,uy1]=pt(cx1,Rf,-1),[ux2,uy2]=pt(cx2,Rr,-1),[lx2,ly2]=pt(cx2,Rr,1),[lx1,ly1]=pt(cx1,Rf,1),big=Rr>=Rf?1:0;
+  const star=(cx,N,rt,rb)=>{let d='';for(let i=0;i<N*2;i++){const a=-Math.PI/2+Math.PI*i/N,r=i%2?rb:rt;d+=(i?'L':'M')+f(cx+r*Math.cos(a))+' '+f(cy+r*Math.sin(a));}return d+'Z';};
+  let g='<path d="M'+f(ux1)+' '+f(uy1)+'L'+f(ux2)+' '+f(uy2)+'A'+f(Rr)+' '+f(Rr)+' 0 '+big+' 1 '+f(lx2)+' '+f(ly2)+'L'+f(lx1)+' '+f(ly1)+'A'+f(Rf)+' '+f(Rf)+' 0 '+(1-big)+' 1 '+f(ux1)+' '+f(uy1)+'Z" fill="none" stroke="#c9a227" stroke-width="3" stroke-dasharray="4 2"/>';
+  g+='<path d="'+star(cx1,nf,sprTipR(nf)*s,(2*sprPitchR(nf)-sprTipR(nf))*s)+'" fill="#8b8f96" fill-opacity=".75" stroke="#c4cad2"/>';
+  g+='<path d="'+star(cx2,nr,sprTipR(nr)*s,(2*sprPitchR(nr)-sprTipR(nr))*s)+'" fill="#8b8f96" fill-opacity=".75" stroke="#c4cad2"/>';
+  g+='<circle cx="'+f(cx1)+'" cy="'+f(cy)+'" r="3" fill="#11161b"/><circle cx="'+f(cx2)+'" cy="'+f(cy)+'" r="5" fill="#11161b"/>';
+  g+='<text x="'+f(cx1)+'" y="'+f(cy+Tf*s+11)+'" text-anchor="middle" class="big">'+nf+'T</text><text x="'+f(cx2)+'" y="'+f(cy+Tr*s+11)+'" text-anchor="middle" class="big">'+nr+'T</text>';
+  g+='<text x="'+(W/2)+'" y="'+(H-3)+'" text-anchor="middle">โซ่ 525 · '+ci.n+' ข้อ · เลื่อนแกนล้อ '+bldSg(ci.dC,1)+' มม.</text>';
+  return bldSvg(W,H,'สเตอร์หน้า '+nf+' ฟัน สเตอร์หลัง '+nr+' ฟัน และโซ่ '+ci.n+' ข้อ',g);
+}
+
+/* ---------- สร้างหน้าจอ (ครั้งเดียว) ---------- */
+function bldInit(){
+  if(bldUI)return;
+  const tab=$('#tab-build'),root=$('#bldCards');if(!tab||!root)return;
+  const body='<p class="hint desc"></p><div class="chips"></div><div class="bldViz"></div><div class="tiles bldTiles"></div>';
+  const card=(key,th,en,pre)=>{const d=document.createElement('div');d.className='sys';d.dataset.k=key;d.innerHTML='<h3>'+th+'<small>'+en+'</small></h3>'+pre+body;root.appendChild(d);
+    return{el:d,desc:d.querySelector('.desc'),chips:d.querySelector('.chips'),viz:d.querySelector('.bldViz'),tiles:d.querySelector('.bldTiles')};};
+  const fill=(seg,items,fn)=>items.map(o=>{const b=document.createElement('button');b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=o.t;b.querySelector('small').textContent=o.s;b.dataset.id=o.id;b.addEventListener('click',()=>fn(o.id));seg.appendChild(b);return b;});
+  const c={};
+  c.gear=card('gear','เกียร์และสเตอร์','GEARBOX · SPROCKETS',
+    '<div class="seg" data-g="set" role="group" aria-label="ชุดเกียร์"></div><span class="hint">ชุดสเตอร์ (หน้า/หลัง)</span><div class="seg" data-g="kit" role="group" aria-label="ชุดสเตอร์"></div>'
+    +'<div class="bldStep"><span>สเตอร์หน้า</span><button data-s="f-" aria-label="ลดสเตอร์หน้า">−</button><output data-o="f"></output><button data-s="f+" aria-label="เพิ่มสเตอร์หน้า">+</button>'
+    +'<span>สเตอร์หลัง</span><button data-s="r-" aria-label="ลดสเตอร์หลัง">−</button><output data-o="r"></output><button data-s="r+" aria-label="เพิ่มสเตอร์หลัง">+</button></div>');
+  c.piston=card('piston','ลูกสูบเครื่องยนต์','PISTONS','<div class="seg" role="group" aria-label="ชนิดลูกสูบ"></div>');
+  c.oil=card('oil','น้ำมันเครื่อง','ENGINE OIL','<div class="seg" role="group" aria-label="ชนิดน้ำมันเครื่อง"></div>');
+  c.tyre=card('tyre','ยาง','TYRES','<div class="seg" role="group" aria-label="ชนิดยาง"></div>');
+  const btn={
+    gearSet:fill(c.gear.el.querySelector('[data-g="set"]'),GEARSETS.map(g=>({id:g.id,t:g.n,s:g.en})),bldSetGear),
+    kit:SPROCKET_KITS.map(k=>{const b=document.createElement('button');b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=k.s;b.querySelector('small').textContent=k.n;b.dataset.f=k.f;b.dataset.r=k.r;b.addEventListener('click',()=>bldSetSprockets(k.f,k.r));c.gear.el.querySelector('[data-g="kit"]').appendChild(b);return b;}),
+    piston:fill(c.piston.el.querySelector('.seg'),PISTON_IDS.map(id=>({id,t:PISTONS[id].n,s:PISTONS[id].en})),id=>bldSetOpt('piston',id)),
+    oil:fill(c.oil.el.querySelector('.seg'),OIL_IDS.map(id=>({id,t:OILS[id].n,s:OILS[id].en})),id=>bldSetOpt('oil',id)),
+    tyre:fill(c.tyre.el.querySelector('.seg'),TYRE_IDS.map(id=>({id,t:TYRES[id].n,s:TYRES[id].en})),id=>bldSetOpt('tyre',id))
+  };
+  c.gear.el.querySelector('.bldStep').addEventListener('click',e=>{
+    const b=e.target.closest('button[data-s]');if(!b)return;
+    const k=b.dataset.s;
+    bldSetSprockets(sprocketFront+(k==='f+'?1:k==='f-'?-1:0),sprocketRear+(k==='r+'?1:k==='r-'?-1:0));
+  });
+  bldUI={tab,msg:$('#bldMsg'),rule:$('#bldRule'),c,btn,out:{f:c.gear.el.querySelector('[data-o="f"]'),r:c.gear.el.querySelector('[data-o="r"]')}};
+  $('#bldReset').addEventListener('click',bldResetAll);
+  bldRefresh(true);
+}
+
+/* ---------- วาดข้อมูลใหม่ทั้งหมด (เรียกเมื่อเลือกชิ้นส่วน/เปลี่ยนอัตราทด/เปิดแท็บ) ---------- */
+function bldRefresh(force){
+  const U=bldUI;if(!U)return;
+  if(!force&&U.tab.hidden){bldDirty=true;return;}
+  bldDirty=false;
+  const su=SETUP,T=TYRES[SEL.tyre]||TYRES.sport,P=PISTONS[SEL.piston]||PISTONS.oem,O=OILS[SEL.oil]||OILS.semi,sp=TYRES.sport,c=U.c;
+  /* ===== เกียร์ + สเตอร์ ===== */
+  const gs=bldGearSet(),GS=GEARSETS.find(x=>x.id===gs);
+  U.btn.gearSet.forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===gs));
+  U.btn.kit.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===sprocketFront&&+b.dataset.r===sprocketRear));
+  U.out.f.textContent=sprocketFront;U.out.r.textContent=sprocketRear;
+  const fd=(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT),ci=chainInfo(sprocketFront,sprocketRear);
+  c.gear.desc.textContent=(GS?GS.d:'อัตราทดถูกปรับเองในแท็บ "อัตราทดเกียร์" จึงไม่ตรงกับชุดสำเร็จรูปใด')+' · สเตอร์หน้าเล็กลง/หลังใหญ่ขึ้น = ออกตัวไว ความเร็วปลายต่ำลง และกลับกัน';
+  c.gear.chips.innerHTML=[
+    bldChip(GS?GS.n:'เกียร์กำหนดเอง',gs==='stock'?'src':''),
+    bldChip('อัตราทดปลาย ×'+fd.toFixed(3),bldBetter(fd-1,.0005,true)==='up'?'':bldBetter(fd-1,.0005,true)),
+    bldChip('ความเร็วที่รอบตัดเกียร์ 6 '+speedAt(LIMIT,6).toFixed(0)+' กม./ชม.'),
+    bldChip('โซ่ '+ci.n+' ข้อ')
+  ].join('');
+  c.gear.viz.innerHTML=bldSvgChain();
+  c.gear.tiles.innerHTML=[
+    bldTile('อัตราทดสเตอร์ (หลัง ÷ หน้า)',(sprocketRear/sprocketFront).toFixed(3),'','calc'),
+    bldTile('เทียบสเตอร์เดิม 16/45','×'+fd.toFixed(3),'','calc'),
+    bldTile('ความเร็วที่รอบตัด เกียร์ 6',speedAt(LIMIT,6).toFixed(0),'กม./ชม.','calc'),
+    bldTile('ความเร็วที่รอบตัด เกียร์ 1',speedAt(LIMIT,1).toFixed(0),'กม./ชม.','calc'),
+    bldTile('รอบที่ 100 กม./ชม. (เกียร์ 6)',(100*GearOverall(6)/(2*Math.PI*RR*.06)).toFixed(0),'rpm','calc'),
+    bldTile('จำนวนข้อโซ่ 525',ci.n,'ข้อ','calc'),
+    bldTile('เลื่อนแกนล้อหลัง',bldSg(ci.dC,1),'มม.','calc'),
+    bldTile('เวลาตัดไฟควิกชิฟต์',(bldQsK()*75).toFixed(0),'มิลลิวินาที','est')
+  ].join('');
+  /* ===== ลูกสูบ ===== */
+  U.btn.piston.forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===SEL.piston));
+  const ctq=P.dCR?Math.pow((1-Math.pow(su.cr,-.3))/(1-Math.pow(su.cr-P.dCR,-.3)),.7):1;
+  const pe={pis:P,oil:OILS.semi,disp:su.disp},fHot=bldFric(pe,10000,EOT_REF,90),fCold=bldFric(pe,10000,EOT_REF,30);
+  c.piston.desc.textContent=P.d;
+  c.piston.chips.innerHTML=P===PISTONS.oem?bldChip('ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
+    P.dCR?bldChip('กำลังอัด '+bldSg(P.dCR,1)+' → แรงบิด '+bldSg((ctq-1)*100,1)+'%','up'):'',
+    P.mass!==1?bldChip('มวลลูกสูบ '+bldSg(bldPct(P.mass,1))+'%',P.mass<1?'up':'dn'):'',
+    P.dF!==0?bldChip('แรงเสียดทานของแหวน-กระโปรง '+bldSg(fHot,2)+' N·m',P.dF<0?'up':'dn'):'',
+    P.dFc?bldChip('เครื่องเย็นเสียดทานเพิ่ม '+bldSg(fCold-fHot,2)+' N·m','dn'):'',
+    P.ovr!==1?bldChip('ความเสียหายเมื่อรอบเกิน ×'+P.ovr.toFixed(2),P.ovr<1?'up':'dn'):'',
+    P.cap!==1?bldChip('ความทนกำลัง '+bldSg(bldPct(P.cap,1))+'%',P.cap>1?'up':'dn'):'',
+    P.dCR?bldChip('ขอบน็อก −'+(1.5*P.dCR).toFixed(1)+'° (ต้องใช้น้ำมันออกเทนสูง)','dn'):''
+  ].join('');
+  c.piston.viz.innerHTML=bldSvgPiston(P);
+  c.piston.tiles.innerHTML=[
+    bldTile('กำลังอัด',su.cr.toFixed(1),': 1','ref'),
+    bldTile('แรงบิดจากกำลังอัด (Otto)',bldSg((ctq-1)*100,1),'%','calc'),
+    bldTile('มวลชุดลูกสูบ+แหวน+สลัก',Math.round(PISTON_M0*P.mass),'กรัม','est'),
+    bldTile('แรงเฉื่อยสูงสุดที่รอบตัด',(pistonPeakForce(P,LIMIT)/1000).toFixed(1),'kN','calc'),
+    bldTile('แรงบิดเสียดทานที่เปลี่ยน (อุ่นแล้ว 10,000 rpm)',bldSg(fHot,2),'N·m','est'),
+    bldTile('แรงบิดเสียดทานที่เปลี่ยน (เครื่องเย็น 30 °C)',bldSg(fCold,2),'N·m','est'),
+    bldTile('ความทนกำลังของเครื่อง',su.cap.engine.toFixed(0),'PS','calc'),
+    bldTile('ความเสียหายเมื่อรอบเกิน','×'+P.ovr.toFixed(2),'','est'),
+    bldTile('ขอบน็อกของไทม์มิ่ง',su.kmargin.toFixed(1),'°','calc'),
+    bldTile('กำลังสูงสุดของเครื่อง',su.act.ps.toFixed(1),'PS','calc')
+  ].join('');
+  /* ===== น้ำมันเครื่อง ===== */
+  U.btn.oil.forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===SEL.oil));
+  const oe={pis:PISTONS.oem,oil:O,disp:su.disp},fO=bldFric(oe,10000,EOT_REF,90),pO=bldOilP(O,100),vs=OILS.semi;
+  c.oil.desc.textContent=O.d;
+  c.oil.chips.innerHTML=O===OILS.semi?bldChip('ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
+    bldChip(O.grade+' · JASO '+O.jaso,''),
+    bldChip('ความหนืด 100 °C '+bldSg(bldPct(O.kv100,vs.kv100))+'%',''),
+    Math.abs(fO)>.005?bldChip('เสียดทาน '+bldSg(fO,2)+' N·m',fO<0?'up':'dn'):'',
+    Math.abs(pO-1)>.01?bldChip('แรงดันน้ำมัน '+bldSg((pO-1)*100)+'%',pO>1?'up':'dn'):'',
+    O.tmax!==vs.tmax?bldChip('ทนความร้อน '+O.tmax+' °C',O.tmax>vs.tmax?'up':'dn'):'',
+    O.clutch<1?bldChip('คลัตช์ลื่นง่าย ×'+O.clutch.toFixed(2),'dn'):''
+  ].join('');
+  c.oil.viz.innerHTML=bldSvgOil();
+  c.oil.tiles.innerHTML=[
+    bldTile('ความหนืดที่ 40 °C',O.kv40.toFixed(0),'cSt','ref'),
+    bldTile('ความหนืดที่ 100 °C',O.kv100.toFixed(1),'cSt','ref'),
+    bldTile('ความหนืดตอนนี้',oilNu(O,S.eot).toFixed(1),'cSt','calc','nu'),
+    bldTile('อุณหภูมิน้ำมันเครื่อง',S.eot.toFixed(0),'°C','calc','eot'),
+    bldTile('เริ่มเสื่อมสภาพที่',O.tmax,'°C','est'),
+    bldTile('แรงดันน้ำมัน เทียบของเดิม (100 °C)',(pO*100).toFixed(0),'%','est'),
+    bldTile('แรงบิดเสียดทานที่เปลี่ยน (10,000 rpm, 100 °C)',bldSg(fO,2),'N·m','est'),
+    bldTile('ความจุแรงบิดคลัตช์เปียก','×'+O.clutch.toFixed(2),'','est'),
+    bldTile('เวลาหมุนสตาร์ท (เครื่องเย็น 10 °C)','×'+bldCrank(O,10).toFixed(2),'','est')
+  ].join('');
+  /* ===== ยาง ===== */
+  U.btn.tyre.forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===SEL.tyre));
+  const dm=T.mu.map(v=>bldPct(v,1)),dmass=(T.mass.f+T.mass.r)-(sp.mass.f+sp.mass.r);
+  c.tyre.desc.textContent=T.sizeTxt+' — '+T.d;
+  c.tyre.chips.innerHTML=T===sp?bldChip('ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
+    bldChip('กริปแห้ง '+bldSg(dm[0])+'%',bldBetter(dm[0],.5,true)),
+    bldChip('เปียก '+bldSg(dm[1])+'%',bldBetter(dm[1],.5,true)),
+    bldChip('ลื่น '+bldSg(dm[2])+'%',bldBetter(dm[2],.5,true)),
+    T.win.full!==sp.win.full?bldChip('ต้องอุ่นถึง '+T.win.full+' °C จึงเต็มกริป',T.win.full>sp.win.full?'dn':'up'):'',
+    T.rr!==1?bldChip('แรงต้านการหมุน '+bldSg(bldPct(T.rr,1))+'%',T.rr>1?'dn':'up'):'',
+    Math.abs(bldLift)>5e-4?bldChip('ตัวรถสูง '+bldSg(bldLift*1000,0)+' มม.',''):'',
+    Math.abs(SPEEDO/SPEEDO0-1)>5e-4?bldChip('เข็มความเร็ว '+bldSg((SPEEDO/SPEEDO0-1)*100,1)+'%',''):'',
+    Math.abs(dmass)>.05?bldChip('ยางหนัก '+bldSg(dmass,1)+' กก.',dmass>0?'dn':'up'):''
+  ].join('');
+  c.tyre.viz.innerHTML=bldSvgTyreProfile()+bldSvgGrip();
+  c.tyre.tiles.innerHTML=[
+    bldTile('กริปถนนแห้ง (μ สูงสุด)',tyreSurf(0).toFixed(2),'','est'),
+    bldTile('กริปถนนเปียก',tyreSurf(1).toFixed(2),'','est'),
+    bldTile('กริปทราย/น้ำมัน',tyreSurf(2).toFixed(2),'','est'),
+    bldTile('อุณหภูมิยางที่เต็มกริป',T.win.full,'°C','est'),
+    bldTile('กริปตอนนี้ (ตามอุณหภูมิยาง)',Math.round(tyreMu(S.tyT)*100),'%','calc','grip'),
+    bldTile('อุณหภูมิยางหลังตอนนี้',S.tyT.toFixed(0),'°C','calc','tyT'),
+    bldTile('รัศมียางหลัง',(RR*1000).toFixed(0),'มม.','calc'),
+    bldTile('ตัวรถสูงขึ้น/ต่ำลง',bldSg(bldLift*1000,0),'มม.','calc'),
+    bldTile('น้ำหนักรถ (แห้ง)',MASS_DRY.toFixed(1),'กก.','calc'),
+    bldTile('ความเฉื่อยล้อหลัง',JWH.toFixed(3),'กก.·ม.²','calc'),
+    bldTile('จริง 100 กม./ชม. เข็มอ่านได้',(100*SPEEDO).toFixed(0),'กม./ชม.','calc'),
+    bldTile('แรงต้านการหมุน','×'+T.rr.toFixed(2),'','est')
+  ].join('');
+  bldTxt={};bldLiveAt=0;bldLive(performance.now(),true);
+}
+
+/* ---------- ค่าสดที่ขยับตลอด (จุดบนกราฟ, อุณหภูมิ, สถานะล็อก) — เรียกจาก readouts() ไม่เกิน 4 ครั้ง/วินาที ---------- */
+function bldLive(now,force){
+  const U=bldUI;if(!U||U.tab.hidden)return;
+  if(!force&&now-bldLiveAt<250)return;
+  bldLiveAt=now;
+  if(bldDirty){bldRefresh(true);return;}
+  const cl=bldBlock('chassis'),en=bldBlock('engine');
+  const rule='ตอนนี้: เปลี่ยนยาง/เกียร์/สเตอร์ '+(cl?'ไม่ได้ (ต้องจอดนิ่งและไม่อยู่ระหว่างจับเวลา)':'ได้')+' · เปลี่ยนลูกสูบ/น้ำมันเครื่อง '+(en?'ไม่ได้ (ต้องดับเครื่อง)':'ได้');
+  if(bldTxt.rule!==rule){bldTxt.rule=rule;U.rule.textContent=rule;}
+  const lc=!!cl,le=!!en;
+  if(bldTxt.lc!==lc){bldTxt.lc=lc;U.c.gear.el.classList.toggle('locked',lc);U.c.tyre.el.classList.toggle('locked',lc);}
+  if(bldTxt.le!==le){bldTxt.le=le;U.c.piston.el.classList.toggle('locked',le);U.c.oil.el.classList.toggle('locked',le);}
+  const T=TYRES[SEL.tyre]||TYRES.sport,O=OILS[SEL.oil]||OILS.semi;
+  const tt=clamp(S.tyT,0,BG_GR.tmax),L1=document.getElementById('bldGrL'),D1=document.getElementById('bldGrD');
+  if(L1&&D1){const x=bldF1(bldGrX(tt)),y=bldF1(bldGrY(T.mu[0]*bldTyMu(T.win,tt)));L1.setAttribute('x1',x);L1.setAttribute('x2',x);D1.setAttribute('cx',x);D1.setAttribute('cy',y);}
+  const eo=clamp(S.eot,BG_OI.t0,BG_OI.t1),L2=document.getElementById('bldOiL'),D2=document.getElementById('bldOiD');
+  if(L2&&D2){const x=bldF1(bldOiX(eo)),y=bldF1(bldOiY(oilNu(O,eo)));L2.setAttribute('x1',x);L2.setAttribute('x2',x);D2.setAttribute('cx',x);D2.setAttribute('cy',y);}
+  const live={grip:String(Math.round(tyreMu(S.tyT)*100)),tyT:S.tyT.toFixed(0),eot:S.eot.toFixed(0),nu:oilNu(O,S.eot).toFixed(1)};
+  U.tab.querySelectorAll('[data-live]').forEach(e=>{const v=live[e.dataset.live];if(v!==undefined&&e.textContent!==v)e.textContent=v;});
+}
+
+/* ---------- แถวตรวจระบบ (แท็บ "สมการและการตรวจสอบ") ---------- */
+function bldChecks(add){
+  const f0=bldFric({pis:PISTONS.oem,oil:OILS.semi,disp:SETUP.disp},12000,100,90);
+  add('แต่งรถ: ชุดโรงงาน (ลูกสูบเดิม + กึ่งสังเคราะห์ 10W-40) ไม่เพิ่ม/ลดแรงเสียดทาน','0.000 N·m',f0.toFixed(3)+' N·m',f0===0);
+  const worst=Math.max(...OIL_IDS.map(id=>{const o=OILS[id];return Math.max(Math.abs(oilNu(o,40)/o.kv40-1),Math.abs(oilNu(o,100)/o.kv100-1));}));
+  add('แต่งรถ: ความหนืดน้ำมัน (สูตร Walther) ตรงสเปก 40/100 °C ทุกเบอร์','คลาดเคลื่อน < 0.1 %',(worst*100).toFixed(4)+' %',worst<1e-3);
+  const mono=OIL_IDS.every(id=>{let p=1e9;for(let t=0;t<=150;t+=10){const v=oilNu(OILS[id],t);if(!(v<p))return false;p=v;}return true;});
+  add('แต่งรถ: น้ำมันทุกเบอร์ร้อนขึ้นแล้วบางลงเสมอ','ลดลงทุกช่วง 10 °C',mono?'ลดลงทุกช่วง':'ผิดปกติ',mono);
+  const dm=Math.max(...[0,10,30,50,70,90,110,130,150].map(t=>Math.abs(tyreMu(t)-bldTyMu(TYW,t))));
+  add('แต่งรถ: กริปตามอุณหภูมิของยางที่ติดตั้ง ใช้สูตรเดียวกับกราฟในแท็บแต่งรถ','ต่างกัน 0',dm.toExponential(1),dm<1e-12);
+  const rs=tyreRo(TYRES.sport.sz.r);
+  add('แต่งรถ: ยางสปอร์ตเดิม 180/55 R17 คำนวณรัศมีจากขนาดได้ตรงรัศมีกลิ้งเดิมของเกม',(R*1000).toFixed(1)+' มม.',(rs*1000).toFixed(1)+' มม.',Math.abs(rs-R)<.002);
+  const want=R*(tyreRo(TYRE.sz.r)/rs);
+  add('แต่งรถ: รัศมีกลิ้งที่ฟิสิกส์ใช้ = รัศมียางหลังที่ติดตั้ง',(want*1000).toFixed(2)+' มม.',(RR*1000).toFixed(2)+' มม.',Math.abs(RR-want)<1e-12);
+  const ci=chainInfo(16,45);
+  add('แต่งรถ: โซ่ 525 ที่สเตอร์เดิม 16/45 ต้องได้ 114 ข้อ','114 ข้อ',ci.n+' ข้อ',ci.n===114);
+  const badK=SPROCKET_KITS.filter(k=>{const c=chainInfo(k.f,k.r);return c.n%2!==0||Math.abs(c.dC)>25;}).length;
+  add('แต่งรถ: ทุกชุดสเตอร์ในรายการ ได้จำนวนข้อโซ่เป็นเลขคู่ และเลื่อนแกนล้อไม่เกิน ±25 มม.','0 ชุดที่ผิด',badK+' ชุดที่ผิด',badK===0);
+  const badG=GEARSETS.filter(g=>g.ratios.length!==6||g.ratios.some((r,i)=>i>0&&r>=g.ratios[i-1])).length;
+  add('แต่งรถ: ชุดเกียร์ทุกชุดมี 6 สปีดและอัตราทดลดลงทุกเกียร์','0 ชุดที่ผิด',badG+' ชุดที่ผิด',badG===0);
+  const ok=Object.prototype.hasOwnProperty.call(TYRES,SEL.tyre)&&Object.prototype.hasOwnProperty.call(PISTONS,SEL.piston)&&Object.prototype.hasOwnProperty.call(OILS,SEL.oil);
+  add('แต่งรถ: ค่าที่เลือกไว้ (ยาง/ลูกสูบ/น้ำมัน) เป็นชนิดที่มีอยู่จริง','ถูกต้อง',ok?'ถูกต้อง':'ไม่รู้จัก',ok);
+}
+/* ---------- สมการ (แท็บ "สมการและการตรวจสอบ") ---------- */
+function bldEq(f){
+  const T=TYRES[SEL.tyre]||TYRES.sport,P=PISTONS[SEL.piston]||PISTONS.oem,O=OILS[SEL.oil]||OILS.semi,ci=chainInfo(sprocketFront,sprocketRear);
+  return[
+   ['★ ยาง: กริป อุณหภูมิ และขนาด (เพิ่มใหม่)',
+    'μ_ใช้ = μ_พื้น × k_ยาง(พื้น) × f(T_ยาง)\nf(T) = 1 − c·clamp((T_เต็ม − T)/(T_เต็ม − 15), 0, 1)^1.3 − h·max(0, T − T_ร้อน)\nFx = μ·Fz·sin(C·atan(B·|slip|))      (B, C ของยางแต่ละชนิด: สลิก 33/1.32 · สปอร์ต 29/1.26 · ถนน 24/1.20)\nr_นอก = 0.2159 + กว้าง × อัตราส่วน ÷ 100,000 ;  R_กลิ้ง = 0.315 × r_นอก ÷ r_นอก,เดิม\nความร้อนยางจากการเลี้ยว = ½·0.56·M·a_y·v·(0.012 + 0.035·u²) ,  u = a_y ÷ (μ·g)',
+    `ยาง ${T.en}: B=${T.B} C=${T.C} · μ แห้ง/เปียก/ลื่น = ${tyreSurf(0).toFixed(2)}/${tyreSurf(1).toFixed(2)}/${tyreSurf(2).toFixed(2)} · เต็มกริปที่ ${T.win.full} °C · R_กลิ้ง = ${f(RR*1000,1)} มม. · เข็มความเร็วคูณ ${f(SPEEDO,4)}`],
+   ['★ ลูกสูบ: กำลังอัด แรงเสียดทาน แรงเฉื่อย (เพิ่มใหม่)',
+    'แรงบิด × [(1 − (CR+ΔCR)^−0.3) ÷ (1 − CR^−0.3)]^0.7      (วัฏจักร Otto, ใช้จริง 70%)\nขอบน็อก −1.5°/CR ,  ไทม์มิ่งที่เหมาะ +1°/CR\nΔFMEP_ลูกสูบ = dF·(0.4 + 0.6·rpm/12000) + dFc·clamp((60 − ECT)/40, 0, 1)      (บาร์)\nΔT_เสียดทาน = ΔFMEP·10⁵·V_d·10⁻⁶ ÷ 4π      (หักจากแรงบิดทุกโหลด; ความร้อนเพิ่มเข้าน้ำมัน)\nF_เฉื่อย,สูงสุด = m·r·ω²·(1 + r/L)      (m = ลูกสูบ+แหวน+สลัก + ปลายก้านสูบที่แกว่ง)',
+    `ลูกสูบ ${P.en}: CR = ${f(SETUP.cr,2)} · แรงเฉื่อยที่ ${LIMIT.toLocaleString()} rpm = ${f(pistonPeakForce(P,LIMIT)/1000,2)} kN · ΔT เสียดทานที่ 10,000 rpm = ${f(bldFric({pis:P,oil:OILS.semi,disp:SETUP.disp},10000,EOT_REF,90),3)} N·m`],
+   ['★ น้ำมันเครื่อง: ความหนืด แรงดัน คลัตช์ ความร้อน (เพิ่มใหม่)',
+    'log₁₀ log₁₀(ν + 0.7) = A − B·log₁₀(T_K)      (Walther, ASTM D341; A และ B หาจาก ν₄₀ และ ν₁₀₀)\nΔFMEP_น้ำมัน = f_b·[ b·(fm − 1) + h·(η_r^0.5 − 1) + c·(η_r^0.3 − 1) ] ,  η_r = η(T)/η_เดิม(T)\nแรงดันน้ำมัน ×= η_r^0.5 ;  ความจุคลัตช์ ×= k_JASO ;  เสื่อมสภาพเมื่อ T_น้ำมัน > T_max\nT_น้ำมัน,เป้าหมาย += 3.2 °C ต่อ kW ของแรงเสียดทานที่เพิ่ม ;  เวลาสตาร์ทเย็นยาวขึ้นตามความหนืดที่ต่ำกว่า 40 °C',
+    `น้ำมัน ${O.grade} ${O.jaso}: ν(40)=${f(oilNu(O,40),1)} · ν(100)=${f(oilNu(O,100),1)} · ν(ตอนนี้ ${f(S.eot,0)} °C)=${f(oilNu(O,S.eot),1)} cSt · เสื่อมที่ ${O.tmax} °C · คลัตช์ ×${f(O.clutch,2)}`],
+   ['★ เกียร์ สเตอร์ และโซ่ (เพิ่มใหม่)',
+    'G_รวม(เกียร์) = G_เกียร์ × (N_หลัง ÷ N_หน้า) ÷ (45 ÷ 16)\nV = rpm ÷ G_รวม × 2π·R_กลิ้ง ÷ 60\nL_ข้อ = 2C/p + (N₁+N₂)/2 + (p/C)·((N₂−N₁)/2π)²  → ปัดเป็นเลขคู่ ,  p = 15.875 มม. (โซ่ 525)\nรัศมีพิทช์ = p ÷ (2·sin(π/N))',
+    `สเตอร์ ${sprocketFront}/${sprocketRear} → ทดปลาย ${f(sprocketRear/sprocketFront,3)} · โซ่ ${ci.n} ข้อ · เลื่อนแกนล้อ ${f(ci.dC,1)} มม. · ความเร็วที่ ${LIMIT.toLocaleString()} rpm เกียร์ 6 = ${f(speedAt(LIMIT,6),0)} กม./ชม.`]
+  ];
+}
+
 /* ---------- gear ratio tuning + local persistence ---------- */
 const GEAR_SAVE_KEY='ecuLab.r6.gearTune.v1';
-const speedAt=(rpm,g)=>rpm/GearOverall(g)*2*Math.PI*R*.06;
+const speedAt=(rpm,g)=>rpm/GearOverall(g)*2*Math.PI*RR*.06;
 function GearOverall(g){return gearRatios[g-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT);}
 function gearSnapshot(){return {ratios:gearRatios.slice(),front:sprocketFront,rear:sprocketRear};}
 function validGearData(d){
@@ -3319,6 +3891,7 @@ function updateGearUI(){
   renderGearResults();
 }
 function renderGearResults(){
+  bldRefresh();
   const tiles=$('#gearSpeedTiles'); if(!tiles)return;
   tiles.innerHTML='';
   const liveRpm=Math.max(1000,Math.round(RPMW(S.w)/500)*500);
@@ -3329,7 +3902,7 @@ function renderGearResults(){
   }
   const cmp=$('#gearCompare');cmp.innerHTML='';
   const before=gearBaseline.ratios[5]*(gearBaseline.rear/gearBaseline.front)/(STOCK_REAR/STOCK_FRONT);
-  const after=GearOverall(6),v0=16000/before*2*Math.PI*R*.06,v1=16000/after*2*Math.PI*R*.06;
+  const after=GearOverall(6),v0=16000/before*2*Math.PI*RR*.06,v1=16000/after*2*Math.PI*RR*.06;
   [['เดิม (ที่ 16,000 RPM)',v0],['หลังปรับ (ที่ 16,000 RPM)',v1],['เปลี่ยนแปลง',v1-v0]].forEach(([label,val])=>{
     const d=document.createElement('div');d.className='tile';d.innerHTML=`<span>${label}</span><strong>${val.toFixed(1)}<small>km/h</small></strong>`;cmp.appendChild(d);
   });
@@ -3399,7 +3972,7 @@ function loadGearTune(){
     if(vm)maps=vm;else if(d.maps)note='โหลดอัตราทดแล้ว แต่แผนที่ ECU ในเซฟไม่ถูกต้อง จึงใช้แผนที่เดิมต่อ';
     resetPhysicalOverrides();
     if(ov){for(const k of Object.keys(OV))Object.assign(OV[k],ov[k]);}else if(d.ov!==undefined)note='โหลดข้อมูลหลักแล้ว แต่ค่า Manual override ในเซฟไม่ถูกต้อง จึงคืนค่าชิ้นส่วน';
-    if(validParts(d.parts)){Object.assign(SEL,d.parts.sel);GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
+    if(validParts(d.parts)){Object.assign(SEL,{piston:'oem',oil:'semi',tyre:'sport'},d.parts.sel);bldFixSel();   /* เซฟเก่าไม่มีชิ้นส่วนแต่งรถ = ชุดโรงงาน */GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
     $('#gearPreset').value=GEAR_PRESET_KEYS.includes(d.preset)?d.preset:'custom';
     gearDeleted=false;gearTouched=true;updateGearUI();applySetup();
     lastGearJson=JSON.stringify(gearPayload());$('#saveStatus').textContent=note;return true;
@@ -3445,6 +4018,7 @@ $('#gearLoad').addEventListener('click',()=>{if(!loadGearTune())$('#saveStatus')
 $('#gearClearSave').addEventListener('click',deleteGearSave);
 updateGearUI();
 loadGearTune();
+bldInit();
 function scheduleAutoSave(){gearDeleted=false;gearTouched=true;clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveGearTune(false),450);}
 function flushGearSave(){if(gearTouched)saveGearTune(false);}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushGearSave();});
@@ -3690,7 +4264,7 @@ function message(){
   if(S.th>3)return['ล้อหน้ายก '+S.th.toFixed(0)+'°','warn'];
   if(S.s>.15)return['ล้อหลังลื่นไถล '+(S.s*100).toFixed(0)+'%','warn'];
   if(S.lcOn)return['Launch Control พร้อม','' ];
-  if(S.tyT<45&&S.v>2)return['ยางยังเย็น ยึดเกาะน้อยกว่าปกติ ออกตัวและเบรกเบาๆ จนยางอุ่น ('+S.tyT.toFixed(0)+'°C)','warn'];
+  if(S.tyT<TYRE.coldMsg&&S.v>2)return['ยางยังเย็น ยึดเกาะน้อยกว่าปกติ ออกตัวและเบรกเบาๆ จนยางอุ่น ('+S.tyT.toFixed(0)+'°C)','warn'];
   if(Object.keys(F).some(k=>F[k]))return['ECU ตรวจพบความผิดปกติ ดูรหัสในแท็บรหัสข้อผิดพลาด','warn'];
   /* timer status (low priority, so warnings always win); the TFT TIME field carries the live clock */
   if(RUN.st==='ready')return[!S.run?'จับเวลา: สตาร์ทเครื่องก่อน':S.v>=RUN_V0?'จับเวลา: จอดรถให้นิ่งก่อน แล้วค่อยออกตัว':'จับเวลา: พร้อมแล้ว ออกตัวได้เลย','' ];
@@ -3709,6 +4283,7 @@ const setT=(o,s)=>{if(o.txt!==s){o.txt=s;o.v.textContent=s;}};
 let msgTxt='';
 function readouts(){
   derive();
+  bldLive(performance.now());
   const rpm=RPMW(S.w),kmh=S.v*3.6;
   const V={tps:S.tpsRead,map:S.map,iat:S.iat,ect:S.ecuEct,ectr:S.ect,afr:S.afrShow,lam:S.afrShow/14.7,vb:vbShow(),pw:S.pw,duty:S.duty,
     pdiff:S.pDiff||0,fmass:S.fmass||0,adv:S.run?S.adv:0,
@@ -3787,6 +4362,7 @@ function runCfg(){
   if(!opts.qs)p.push('QS ปิด');
   if(ECUT.revOn)p.push('ปลดรอบตัด '+LIMIT.toLocaleString());
   if(sprocketFront!==STOCK_FRONT||sprocketRear!==STOCK_REAR||gearRatios.some((r,i)=>Math.abs(r-GR[i+1])>1e-9))p.push('เกียร์ '+sprocketFront+'/'+sprocketRear);
+  bldCfgTxt(p);
   return p.join(' · ');
 }
 function runArm(){
@@ -6350,7 +6926,7 @@ function createRide(W) {
     const k = W.kappa(RD.s); RD.kappa = k;
     const lim = W.limits(RD.s);
     const surfIdx = Math.min(2, Math.max(S.surf | 0, W.surf(RD.s, RD.d)));
-    const mu = Math.max(.15, SURF[surfIdx].mu * tyreMu(S.tyT));
+    const mu = Math.max(.15, tyreSurf(surfIdx) * tyreMu(S.tyT));
     const al = clampr((S.accS || 0) / (mu * G), -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
     const den = Math.max(.25, 1 - k * RD.d), ds0 = v * Math.cos(RD.e) / den;
     let cmd = 0, need = 0;
@@ -6400,6 +6976,7 @@ function createRide(W) {
       if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) { RD.reset({ s: RD.s, d: LANE }); S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0; RD.evt = 'respawn'; extra = 0; }
     }
     S.extF = extra;
+    S.ay = RD.crash ? 0 : G * Math.abs(Math.tan(RD.phi)); S.ayT = S.time;   /* lateral acceleration of the steady turn: heats the rear tyre (v0 step) */
     const phiGrip = .8; S.steer = clampr(RD.phi / phiGrip, -1, 1);
     /* visual handlebar angle: front-wheel angle needed for the current path curvature (+ a little countersteer feel while the lean changes) */
     const v = Math.max(S.v || 0, .1), kAct = RD.om / v, tgt = clampr(Math.atan(L_WB * kAct) * 1.25 - RD.phiD * .03, -.35, .35);
@@ -6414,7 +6991,7 @@ function createRide(W) {
   /* model matrix for drawBike: T(pos) Ry(-h) Rx(grade) Rz(-lean), wheelie pivots about the rear contact, stoppie about the front contact */
   RD.bikeMatrix = function (M, P) {
     const zr = (typeof K !== 'undefined' && K.axleR) ? K.axleR[2] : .6875, zf = (typeof K !== 'undefined' && K.axleF) ? K.axleF[2] : -.6875, DG = Math.PI / 180;
-    M4.id(M); M4.trans(M, P.pos[0], P.pos[1], P.pos[2]); M4.rotY(M, -P.h); M4.rotX(M, P.grade); M4.rotZ(M, -P.lean);
+    M4.id(M); M4.trans(M, P.pos[0], P.pos[1] + (typeof bldLift === 'number' ? bldLift : 0), P.pos[2]); M4.rotY(M, -P.h);   /* bigger tyres lift the bike */ M4.rotX(M, P.grade); M4.rotZ(M, -P.lean);
     const fl = ((S.th || 0) + (S.sus || 0)) * DG, st = (S.stp || 0) * DG;
     if (Math.abs(fl) > 1e-4) { M4.trans(M, 0, 0, zr); M4.rotX(M, fl); M4.trans(M, 0, 0, -zr); }
     if (Math.abs(st) > 1e-4) { M4.trans(M, 0, 0, zf); M4.rotX(M, -st); M4.trans(M, 0, 0, -zf); }
