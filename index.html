@@ -7310,6 +7310,8 @@ const cluster = byId('cluster'), scene = cluster && cluster.querySelector('.povS
 if (!cluster || !scene || typeof drawPOV !== 'function' || typeof createRenderer !== 'function') { G3.state = 'off'; G3.reason = 'host-missing'; return; }
 
 let R = null, W = null, RD = null, B = null, G = null, CM = null, I = null, dash = null, cv = null;
+let Bangkok = null, bangkokLoading = null, cityOn = false;
+const BangkokMatrix = new Float64Array(16); M4.id(BangkokMatrix); M4.trans(BangkokMatrix, 0, -8.6, 0);
 let needResize = false, upWait = 5, sinceUp = 99, scale = 1, todI = Math.max(0, Math.min(3, cfg.tod | 0)), tod = TODS[todI], frameMs = 16.7, slowT = 0, fastT = 0, visible = true, lastOp = -1, lastAssist = true, toastT = 0, tPrev = 0, io = null, ro = null;
 const P = { pos: [0, 0, 0], h: 0, lean: 0, grade: 0, bank: 0 }, Mb = new Float64Array(16), Msh = new Float64Array(16);
 let ui = null;
@@ -7325,6 +7327,7 @@ function buildUI() {
     '<div id="r3Menu" hidden>' +
     '<button type="button" id="r3Tod" aria-label="เปลี่ยนเวลาในฉาก (ปุ่ม T)">เวลา: กลางวัน</button>' +
     '<button type="button" id="r3Home" aria-label="กลับไปจุดออกตัวบนถนนตรง">กลับจุดออกตัว</button>' +
+    '<button type="button" id="r3City" aria-pressed="false" aria-label="โหลดหรือซ่อนฉากกรุงเทพฯ ฝั่งพระนคร">โหลดฉากพระนคร (~23 MB)</button>' +
     '<button type="button" id="r3Info" aria-label="เครดิตและข้อมูลโมเดล">เครดิตโมเดล</button>' +
     '</div></div>' +
     '<button type="button" id="r3On" hidden aria-label="โหลดฉาก 3D ใหม่">โหลดฉาก 3D ใหม่</button>' +
@@ -7335,6 +7338,8 @@ function buildUI() {
     '<div class="r3ov" id="r3Ov" hidden role="dialog" aria-modal="true" aria-label="เครดิตโมเดล"><div class="r3ovIn">' +
     '<button type="button" class="r3x" id="r3OvX">ปิด ✕</button><h2>เครดิต / ข้อมูลโมเดล</h2><div class="r3body" id="r3OvBody">' +
     '<p><b>โมเดลรถ:</b> “Yamaha YZF-R6 RACE” โดย <a href="https://sketchfab.com/dragos12_" target="_blank" rel="nofollow noopener">dragos12_</a> บน <a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930" target="_blank" rel="nofollow noopener">Sketchfab</a> — ใบอนุญาต <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="nofollow noopener">CC BY 4.0</a> (ตามที่ผู้อัปโหลดระบุ)</p>' +
+    '<p><b>ฉากกรุงเทพฯ ฝั่งพระนคร (ต้นแบบ):</b> “Bangkok” โดย <a href="https://sketchfab.com/TerraMesh" target="_blank" rel="nofollow noopener">TerraMesh</a> บน <a href="https://sketchfab.com/3d-models/bangkok-52642605182e40709802bc030ce05174" target="_blank" rel="nofollow noopener">Sketchfab</a> — <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="nofollow noopener">CC BY 4.0</a>. ดัดแปลงโดยตัดพื้นที่ฝั่งตะวันออกของแนวแม่น้ำจากภาพ Texture โดยประมาณ; ไฟล์ต้นฉบับไม่มีพิกัด GPS จึงยังไม่ยืนยันขอบเขตเขตพระนครตามแผนที่จริง</p>' +
+    '<p><b>ข้อจำกัดฉากเมือง:</b> โมเดลนี้เป็นฐานภาพถ่าย/อาคาร 3D เท่านั้น ถนนในระบบขับและฟิสิกส์ยังเป็นถนนจำลองเดิม ไม่ใช่โครงข่ายถนนกรุงเทพฯ ที่ขับตามแผนที่จริง; ฉากเมืองโหลดเมื่อผู้เล่นกดปุ่มเพื่อลดภาระเครื่อง</p>' +
     '<p><b>สิ่งที่ดัดแปลง:</b> แยกชิ้นส่วน (ตัวถัง/โช้ค-แฮนด์/ล้อ), ลดจำนวนสามเหลี่ยมเหลือ 2 ระดับ, บีบอัดเท็กซ์เจอร์ยาง/ท่อ, กำหนดสีตัวถัง/วัสดุใหม่ในเกม, ใส่หน้าจอ TFT ของเกม</p>' +
     '<p><b>โมเดลคนขับ:</b> “《初音ミク》ＹＹＢタイプ” (Hatsune Miku, YYB type) โดย <a href="https://sketchfab.com/MMSkecthfab" target="_blank" rel="nofollow noopener">MMSkecthfab</a> บน <a href="https://sketchfab.com/3d-models/yyb-42e65e775d6646db8ab45c7fc28588a0" target="_blank" rel="nofollow noopener">Sketchfab</a> — ใบอนุญาต <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="nofollow noopener">CC BY 4.0</a> (ตามที่ผู้อัปโหลดระบุ)</p>' +
     '<p><b>สิ่งที่ดัดแปลง (คนขับ):</b> ตัดเมช/ชิ้นส่วนที่ไม่ใช้ออก, ลดโครงกระดูกเหลือ 40 ท่อน, ย่อเท็กซ์เจอร์, ปรับสัดส่วน, ให้ท่านั่งขับ/แขนขาเอื้อมแฮนด์และสเต็ปด้วย IK, ผมทวินเทลและเนกไทพลิ้วตามความเร็ว</p>' +
@@ -7343,12 +7348,13 @@ function buildUI() {
     '<p><b>เอนจิน/ถนน/ฟิสิกส์ด้านข้าง:</b> เขียนใหม่สำหรับเกมนี้ (WebGL ล้วน ไม่ใช้ไลบรารีภายนอก) — ถนนภูเขาญี่ปุ่นสร้างแบบโปรซีเดอรัล; ระบบ ECU / ไดโน / ฟิสิกส์ตามยาว / เสียงเครื่อง เป็นของเกมเดิมทั้งหมด</p>' +
     '<p><button type="button" id="r3Show">เปิดโชว์รูม (ดูโมเดลต้นฉบับบน Sketchfab — ต้องต่ออินเทอร์เน็ต)</button></p>' +
     '<div id="r3ShowBox"></div></div></div></div>');
-  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov') };
+  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), city: byId('r3City'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov') };
   ui.cam.onclick = () => nextCam();
   ui.assist.onclick = () => setAssist(!I.assist);
   ui.more.onclick = () => { const o = ui.menu.hidden; ui.menu.hidden = !o; ui.more.setAttribute('aria-expanded', String(o)); };
   ui.tod.onclick = () => cycleTod();
   ui.home.onclick = () => goStart();
+  ui.city.onclick = () => toggleBangkok();
   ui.on.onclick = () => boot3D();
   ui.info.onclick = () => { ui.ov.hidden = false; };
   byId('r3OvX').onclick = () => { ui.ov.hidden = true; byId('r3ShowBox').innerHTML = ''; };
@@ -7369,6 +7375,7 @@ function syncUI() {
   if (!ui) return; const on = G3.state === 'on';
   ui.cam.hidden = ui.assist.hidden = ui.more.hidden = !on; if (!on) { ui.menu.hidden = true; ui.more.setAttribute('aria-expanded', 'false'); }
   ui.on.hidden = G3.state !== 'lost';
+  if (ui.city) { ui.city.disabled = !!bangkokLoading; ui.city.textContent = bangkokLoading ? 'กำลังโหลดพระนคร…' : (cityOn ? 'พระนคร: เปิด' : (Bangkok ? 'พระนคร: ปิด' : 'โหลดฉากพระนคร (~23 MB)')); ui.city.setAttribute('aria-pressed', String(cityOn)); }
   ui.tod.textContent = 'เวลา: ' + TODN[todI]; ui.assist.setAttribute('aria-pressed', String(I ? I.assist : cfg.assist));
 }
 function setAssist(a) { I.assist = !!a; }
@@ -7405,6 +7412,7 @@ const errMsg = e => String(e && e.message || e).replace(/\s+/g, ' ').slice(0, 11
 /* ---------------- start / stop ---------------- */
 function showScene(on) { cluster.classList.toggle('g3d', !!on); }
 function dispose3D() {
+  try { if (Bangkok) freeBangkokModel(Bangkok, R); } catch (_) { } Bangkok = null; cityOn = false; bangkokLoading = null; G3.cityTriangles = 0;
   try { if (I && I.dispose) I.dispose(); } catch (_) { }
   try { if (io) io.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', onWinResize); } catch (_) { } io = ro = null;
   try { if (W && W.dispose) W.dispose(); } catch (_) { }
@@ -7465,6 +7473,159 @@ async function boot3D() {
   }
 }
 
+/* ---------------- Bangkok / Phra Nakhon GLB layer ----------------
+   The city asset is optional and is fetched only after the player taps the city button.
+   It is converted into the game's own 12-float vertex layout; no new rendering engine is added.
+   The current city road remains the original procedural road: this is a visual city-layer prototype. */
+const BANGKOK_GLB_URL = 'assets/bangkok_phranakhon.glb';
+function glbChunkView(arrayBuffer) {
+  const dv = new DataView(arrayBuffer);
+  if (dv.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(4, true) !== 2) throw new Error('ไฟล์ GLB ไม่ถูกต้อง');
+  let off = 12, json = null, bin = null;
+  while (off + 8 <= dv.byteLength) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true); off += 8;
+    if (len < 0 || off + len > dv.byteLength) throw new Error('GLB chunk เสียหาย');
+    const chunk = arrayBuffer.slice(off, off + len);
+    if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(chunk).replace(/[\0\s]+$/g, ''));
+    else if (type === 0x004e4942) bin = chunk;
+    off += len;
+  }
+  if (!json || !bin) throw new Error('GLB ไม่มี JSON/BIN chunk');
+  return { json, bin };
+}
+function gltfAccessorReader(json, bin) {
+  const cache = new Map(), sizes = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+  const dims = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+  function read(index) {
+    if (cache.has(index)) return cache.get(index);
+    const a = json.accessors[index], bv = json.bufferViews[a.bufferView];
+    if (!a || !bv || a.sparse) throw new Error('accessor GLB ไม่รองรับ/ไม่ครบ');
+    const comp = sizes[a.componentType], dim = dims[a.type], stride = bv.byteStride || comp * dim;
+    if (!comp || !dim) throw new Error('ชนิดข้อมูล GLB ไม่รองรับ');
+    const base = (bv.byteOffset || 0) + (a.byteOffset || 0), count = a.count, dv = new DataView(bin);
+    const out = new Float64Array(count * dim);
+    const signed = a.componentType === 5120 || a.componentType === 5122;
+    const unsigned = a.componentType === 5121 || a.componentType === 5123 || a.componentType === 5125;
+    for (let i = 0; i < count; i++) for (let k = 0; k < dim; k++) {
+      const o = base + i * stride + k * comp; let v;
+      if (a.componentType === 5126) v = dv.getFloat32(o, true);
+      else if (a.componentType === 5125) v = dv.getUint32(o, true);
+      else if (a.componentType === 5123) v = dv.getUint16(o, true);
+      else if (a.componentType === 5122) v = dv.getInt16(o, true);
+      else if (a.componentType === 5121) v = dv.getUint8(o);
+      else v = dv.getInt8(o);
+      if (a.normalized) {
+        if (signed) v = Math.max(-1, v / (a.componentType === 5120 ? 127 : 32767));
+        else if (unsigned) v /= a.componentType === 5121 ? 255 : a.componentType === 5123 ? 65535 : 4294967295;
+      }
+      out[i * dim + k] = v;
+    }
+    const result = { data: out, count, dim }; cache.set(index, result); return result;
+  }
+  return read;
+}
+function loadImageTexture(R, bin, json, imageIndex) {
+  return new Promise((resolve, reject) => {
+    const im = json.images[imageIndex];
+    if (!im || im.bufferView === undefined) { reject(new Error('รูป Texture ใน GLB ไม่ครบ')); return; }
+    const bv = json.bufferViews[im.bufferView], bytes = bin.slice(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
+    const objectUrl = URL.createObjectURL(new Blob([bytes], { type: im.mimeType || 'image/png' }));
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+        const g = c.getContext('2d', { alpha: true }); g.drawImage(img, 0, 0);
+        const tex = R.tex(c.width, c.height, c, { mip: false }); URL.revokeObjectURL(objectUrl); resolve(tex);
+      } catch (e) { URL.revokeObjectURL(objectUrl); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('โหลด Texture กรุงเทพฯ ไม่สำเร็จ')); };
+    img.src = objectUrl;
+  });
+}
+function makeRendererMesh(R, positions, normals, uvs, indices, colorFactor) {
+  const gl = R.gl, STR = 12, MAXV = 60000, parts = [];
+  let map = new Map(), vv = [], ii = [];
+  const factor = colorFactor || [1, 1, 1, 1];
+  const flush = () => {
+    if (!ii.length) return;
+    parts.push({ v: new Float32Array(vv), i: new Uint16Array(ii) }); map.clear(); vv = []; ii = [];
+  };
+  const put = (oldIndex) => {
+    let id = map.get(oldIndex);
+    if (id !== undefined) return id;
+    id = map.size; map.set(oldIndex, id);
+    const p = oldIndex * 3, t = oldIndex * 2, o = vv.length;
+    vv[o] = positions[p]; vv[o + 1] = positions[p + 1]; vv[o + 2] = positions[p + 2];
+    vv[o + 3] = normals ? normals[p] : 0; vv[o + 4] = normals ? normals[p + 1] : 1; vv[o + 5] = normals ? normals[p + 2] : 0;
+    vv[o + 6] = factor[0] === undefined ? 1 : factor[0]; vv[o + 7] = factor[1] === undefined ? 1 : factor[1]; vv[o + 8] = factor[2] === undefined ? 1 : factor[2];
+    vv[o + 9] = uvs ? uvs[t] : 0; vv[o + 10] = uvs ? uvs[t + 1] : 0; vv[o + 11] = 0;
+    return id;
+  };
+  for (let k = 0; k + 2 < indices.length; k += 3) {
+    const a = indices[k], b = indices[k + 1], c = indices[k + 2];
+    let need = (map.has(a) ? 0 : 1) + (map.has(b) ? 0 : 1) + (map.has(c) ? 0 : 1);
+    if (map.size + need > MAXV) flush();
+    ii.push(put(a), put(b), put(c));
+  }
+  flush();
+  const mesh = uploadMesh(gl, parts, false); mesh.lite = true;
+  return mesh;
+}
+async function loadBangkokModel(R, url) {
+  const response = await fetch(url, { cache: 'force-cache' });
+  if (!response.ok) throw new Error('หาไฟล์ฉากไม่เจอ (' + response.status + '): ' + url);
+  const chunks = glbChunkView(await response.arrayBuffer()), json = chunks.json, bin = chunks.bin, read = gltfAccessorReader(json, bin);
+  if (!json.meshes || !json.materials || !json.images) throw new Error('GLB ขาดข้อมูล Mesh/Material/Texture');
+  const usedImages = new Set();
+  for (const m of json.materials) {
+    const ti = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture && m.pbrMetallicRoughness.baseColorTexture.index;
+    if (ti !== undefined && json.textures[ti] && json.textures[ti].source !== undefined) usedImages.add(json.textures[ti].source);
+  }
+  const imageTextures = new Map();
+  for (const idx of usedImages) imageTextures.set(idx, await loadImageTexture(R, bin, json, idx));
+  const textureForMaterial = (mi) => {
+    const m = json.materials[mi], ti = m && m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture && m.pbrMetallicRoughness.baseColorTexture.index;
+    if (ti === undefined || !json.textures[ti]) return R.white;
+    const image = json.textures[ti].source; return imageTextures.get(image) || R.white;
+  };
+  const items = []; let triangles = 0;
+  for (const meshDef of json.meshes) for (const prim of (meshDef.primitives || [])) {
+    if (prim.mode !== undefined && prim.mode !== 4) continue;
+    const attrs = prim.attributes || {}; if (attrs.POSITION === undefined) continue;
+    const pos = read(attrs.POSITION).data;
+    const nor = attrs.NORMAL === undefined ? null : read(attrs.NORMAL).data;
+    const uv = attrs.TEXCOORD_0 === undefined ? null : read(attrs.TEXCOORD_0).data;
+    const idx = prim.indices === undefined ? Array.from({ length: pos.length / 3 }, (_, i) => i) : read(prim.indices).data;
+    if (idx.length < 3) continue;
+    const mat = json.materials[prim.material] || {}, fac = mat.pbrMetallicRoughness && mat.pbrMetallicRoughness.baseColorFactor || [1, 1, 1, 1];
+    const gpuMesh = makeRendererMesh(R, pos, nor, uv, idx, fac);
+    items.push({ mesh: gpuMesh, tex: textureForMaterial(prim.material), name: meshDef.name || 'Bangkok' });
+    triangles += idx.length / 3;
+  }
+  if (!items.length) throw new Error('ไม่พบ Mesh ที่ใช้วาดในไฟล์กรุงเทพฯ');
+  return { items, triangles, textures: Array.from(new Set(imageTextures.values())), loadedAt: Date.now() };
+}
+function freeBangkokModel(model, R) {
+  if (!model) return;
+  try { for (const it of model.items || []) if (it.mesh && it.mesh.free) it.mesh.free(); } catch (_) { }
+  try { if (R && R.gl) for (const tx of model.textures || []) R.gl.deleteTexture(tx); } catch (_) { }
+}
+async function toggleBangkok() {
+  if (!R || G3.state !== 'on') return;
+  if (Bangkok) { cityOn = !cityOn; syncUI(); toast(cityOn ? 'เปิดฉากกรุงเทพฯ ฝั่งพระนครแล้ว' : 'ซ่อนฉากกรุงเทพฯ แล้ว'); return; }
+  if (bangkokLoading) return;
+  bangkokLoading = true; syncUI(); toast('กำลังโหลดฉากพระนคร (~23 MB)…');
+  try {
+    Bangkok = await loadBangkokModel(R, new URL(BANGKOK_GLB_URL, document.baseURI).href);
+    if (G3.state !== 'on' || !R) { freeBangkokModel(Bangkok, R); Bangkok = null; return; }
+    cityOn = true; G3.cityTriangles = Bangkok.triangles; syncUI(); toast('โหลดฉากพระนครสำเร็จ');
+  } catch (e) {
+    freeBangkokModel(Bangkok, R); Bangkok = null; cityOn = false;
+    if (ui) { syncUI(); toast('โหลดฉากพระนครไม่สำเร็จ: ' + errMsg(e)); }
+    try { console.error('[Bangkok GLB]', e); } catch (_) { }
+  } finally { bangkokLoading = null; syncUI(); }
+}
+
 /* ---------------- per-frame ---------------- */
 function frame3D(now, dt) {
   dt = Math.min(dt, 1 / 15); if (!(dt > 0)) return;
@@ -7491,7 +7652,12 @@ function frame3D(now, dt) {
   R.begin({ x: 0, y: 0, w: R.W, h: R.H }, cam, env);
   if (R.q > 0) { R.shadowBegin([P.pos[0], P.pos[1] + .6, P.pos[2]], 3.2, env.sunW); drawBikeGLB(R, B, G, { ...st, lod: 1 }, Mb, null); R.shadowEnd(); } mark('shadow');
   R.sky(); W.draw(R, cam, env); mark('worldDraw');
-  R.useMain(cam.near, cam.far); R.pass('opaque'); M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
+  R.useMain(cam.near, cam.far); R.pass('opaque');
+  if (cityOn && Bangkok && R === G3.R) {
+    const gl = R.gl; gl.disable(gl.CULL_FACE);
+    try { for (const it of Bangkok.items) R.draw(it.mesh, BangkokMatrix, null, it.tex, 1); } finally { gl.enable(gl.CULL_FACE); }
+  } mark('bangkok');
+  M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
   drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh); mark('bike');
   G3.frames++; G3.draws = R.draws; G3.tris = Math.round(R.tris);
   /* key off: the scene is dimmed like the original cluster; key on: it fades in over 0.85 s */
