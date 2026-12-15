@@ -522,6 +522,8 @@ html.standalone #vmFs{display:none}
 .sys.locked .seg button,.sys.locked .bldStep button{opacity:.55}
 .bldPress output{min-width:5.2em}
 .bldGrp{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.seg button[aria-disabled=true]{opacity:.45}
+.bldWarm{margin-top:2px}
 .tile strong.pair{font-size:15px}
 .bldPress .bldPdef{margin-left:auto}
 .bldTiles{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
@@ -2018,14 +2020,14 @@ const EOT_REF=100;                                              /* อุณห�
    เต็มประสิทธิภาพที่ ≥ full °C, เย็นกว่านั้นเสีย cold × ((full−T)/(full−15))^1.3, ร้อนเกิน hotT เสีย hot/°C · rr = ตัวคูณแรงต้านการหมุน · mass = น้ำหนักยาง (kg) */
 const TYRES={
   road:{id:'road',n:'ยางปกติ (ยางถนน)',en:'ROAD',sizeTxt:'หน้า 120/70 R17 · หลัง 180/55 R17',sz:{f:[120,70],r:[180,55]},mass:{f:4.6,r:7.0},mu:[.87,1.08,1.03],B:24,C:1.20,
-    win:{full:50,cold:.12,hotT:100,hot:.0045},rr:.90,warn:[95,110],coldMsg:30,p0:{f:250,r:290},pc:.7,
+    win:{full:50,cold:.12,hotT:100,hot:.0045},rr:.90,warn:[95,110],coldMsg:30,p0:{f:250,r:290},pc:.7,life:18000,wg:{dry:.04,wet:.40},lean:{a:35,b:50,k:.20},
     d:'ยางถนนทั่วไป เนื้อยางแข็ง ร่องดอกลึกถี่ อุ่นเร็วและใช้ได้แม้อากาศเย็น ระบายน้ำดี ลื่นช้าและไม่กระชาก แต่ยึดเกาะถนนแห้งสูงสุดน้อยกว่ายางสปอร์ตราว 13%'},
   sport:{id:'sport',n:'ยางสปอร์ต (ของเดิม)',en:'SPORT',sizeTxt:'หน้า 120/70 R17 · หลัง 180/55 R17',sz:{f:[120,70],r:[180,55]},mass:{f:4.8,r:7.3},mu:[1,1,1],B:29,C:1.26,
-    win:{full:70,cold:.30,hotT:105,hot:.004},rr:1,warn:[105,120],coldMsg:45,p0:{f:250,r:290},pc:.9,
+    win:{full:70,cold:.30,hotT:105,hot:.004},rr:1,warn:[105,120],coldMsg:45,p0:{f:250,r:290},pc:.9,life:12000,wg:{dry:.06,wet:.45},lean:{a:40,b:55,k:.18},
     d:'ยางสปอร์ต-ทัวริ่งแบบเดียวกับที่ติดมากับรถ สมดุลระหว่างยึดเกาะ ความทน และช่วงอุณหภูมิ ใช้ค่ากริปเดิมของเกมทุกประการ'},
   slick:{id:'slick',n:'ยางแข่ง MotoGP (สลิก)',en:'MotoGP SLICK',sizeTxt:'หน้า 120/70 R17 · หลัง 200/60 R17',sz:{f:[120,70],r:[200,60]},mass:{f:5.4,r:8.9},mu:[1.28,.55,.72],B:33,C:1.32,
-    win:{full:80,cold:.50,hotT:120,hot:.006},rr:1.15,warn:[120,135],coldMsg:60,p0:{f:210,r:130},pc:1.6,
-    d:'ยางสลิกสเปกรถแข่ง หน้าเรียบไม่มีดอก กริปแห้งสูงสุดแต่ต้องอุ่นให้ถึง ~80 °C จึงเต็มที่ (ช่วงทำงานราว 80–120 °C) ตอนเย็นและบนถนนเปียกลื่นมาก ล้อหลังหน้ากว้างกว่าและหนักกว่าเดิม ทำให้ตัวรถสูงขึ้นเล็กน้อยและอัตราทดปลายยาวขึ้น (รอบเครื่องที่ความเร็วเท่าเดิมต่ำลง)'}
+    win:{full:80,cold:.50,hotT:120,hot:.006},rr:1.15,warn:[120,135],coldMsg:60,p0:{f:210,r:130},pc:1.6,life:3450,wg:{dry:.10,wet:.10},lean:{a:50,b:65,k:.15},warm:{min:70,max:90},
+    d:'ยางสลิกสเปกรถแข่ง หน้าเรียบไม่มีดอก กริปแห้งสูงสุดแต่ต้องอุ่นให้ถึง ~80 °C จึงเต็มที่ (ช่วงทำงานราว 80–120 °C) ตอนเย็นและบนถนนเปียกลื่นมาก Michelin ระบุให้ใช้ผ้าอุ่นยาง 70–90 °C อย่างน้อย 1 ชั่วโมงก่อนขับ (ติดผ้าอุ่นได้ในการ์ดนี้) ล้อหลังหน้ากว้างกว่าและหนักกว่าเดิม ทำให้ตัวรถสูงขึ้นเล็กน้อยและอัตราทดปลายยาวขึ้น (รอบเครื่องที่ความเร็วเท่าเดิมต่ำลง)'}
 };
 const TYRE_IDS=['road','sport','slick'];
 let TYRE=TYRES.sport, bldLift=0, bldRRprev=RR;
@@ -2048,7 +2050,7 @@ for(const id of TYRE_IDS){const T=TYRES[id],tn=(T.win.full+T.win.hotT)/2;T.pn={f
 const bldPG=(T,h,h0,pn)=>{const d=h/pn-1,d0=h0/pn-1;return clamp((1-T.pc*d*d)/(1-T.pc*d0*d0),.5,1.2);};     /* ตัวคูณกริป (ไม่สร้างอ็อบเจ็กต์ใหม่ เพราะถูกเรียกทุกสเต็ป 240 Hz) */
 function bldPressFx(T,sf,sr,tyT,amb,o){
   o=o||{};const hf=bldHotP(sf,tyT,amb,BP_KF),hr=bldHotP(sr,tyT,amb,BP_KR),hf0=bldHotP(T.p0.f,tyT,amb,BP_KF),hr0=bldHotP(T.p0.r,tyT,amb,BP_KR);
-  o.hf=hf;o.hr=hr;o.gf=bldPG(T,hf,hf0,T.pn.f);o.gr=bldPG(T,hr,hr0,T.pn.r);o.rr=Math.pow(clamp(.45*hf/hf0+.55*hr/hr0,.3,3),BP_RRX);return o;
+  o.hf=hf;o.hr=hr;o.hf0=hf0;o.hr0=hr0;o.gf=bldPG(T,hf,hf0,T.pn.f);o.gr=bldPG(T,hr,hr0,T.pn.r);o.rr=Math.pow(clamp(.45*hf/hf0+.55*hr/hr0,.3,3),BP_RRX);return o;
 }
 let TP={f:250,r:290},BP_on=false,BP_gf=1,BP_gr=1,BP_rr=1;const BP_o={};     /* TP = แรงดันเย็นที่ตั้ง (kPa) · BP_* = ตัวคูณกริปหน้า/หลัง และแรงต้านการหมุน (ค่าแนะนำ → 1 พอดี) */
 function bldPressStep(tyT,amb){
@@ -2063,6 +2065,76 @@ function bldLoadTp(v){
   const q=(x,d)=>typeof x==='number'&&Number.isFinite(x)?clamp(Math.round(x/BP_STEP)*BP_STEP,BP_MIN,BP_MAX):d;
   TP.f=q(o.f,T.p0.f);TP.r=q(o.r,T.p0.r);
 }
+
+/* ------------------------------------------------- การสึกของยาง ------------------------------------------------- */
+/* W = สัดส่วนการสึก (1.00 = ถึง "ขีดบอกการสึก" ที่ร่องดอก 0.8 มม. — Michelin) · f/r = ยางหน้า/หลัง · sf/sr = ค่าที่บันทึกลงไฟล์เซฟล่าสุด
+   อัตราสึกต่อระยะที่ผิวยางเคลื่อนที่ = (1 + A2·u² + A6·u⁶ + A_s·ลื่น) ÷ L × ตัวคูณความร้อน × ตัวคูณลมยาง × (μ พื้นผิว ÷ μ ถนนแห้ง — งานเสียดทานจริงน้อยลงบนพื้นเปียก/ลื่น)
+   u = การใช้กริปรวมตามยาว+ตามขวาง (วงกลมแรงเสียดทาน, 1 = ขีดจำกัด) · L = T.life = อายุยางหลังเมื่อวิ่งทางตรงเรียบ ๆ (กม.) · ยางหน้าสึกช้ากว่า 2 เท่า (J.D. Power: ส่วนใหญ่เปลี่ยนยางหลัง 2 เส้นต่อยางหน้า 1 เส้น)
+   หลักยึดกับตัวเลขจริง: ยางสปอร์ตใช้งานทั่วไปเฉลี่ย ≈ 2,500 ไมล์ (SlashGear 2024) · ยางสลิกออกแบบให้ใช้ระยะแข่ง ≈ 110–120 กม. (MotoGP.com) — ที่เหลือ (A2, A6, A_s, ตัวคูณความร้อน/ลมยาง, ช่วงที่กริปยังไม่เปลี่ยน) = EST
+   กริปที่หายไปตามการสึก: เริ่มลดหลังสึก 10% (ก่อนหน้านั้น = ×1 พอดี) · ถนนแห้ง ∝ x^1.5 · ถนนเปียกเป็นเส้นตรงตามร่องดอกที่หมดไป (Michelin: กริปเปียกเริ่มลดก่อนถึงขีดสึก) · สลิกไม่มีดอก */
+const WEAR={f:0,r:0,sf:0,sr:0},WR_A2=30,WR_A6=100,WR_AS=5000,WR_FRONT=.5,WR_DEAD=.1,WR_MAX=1.3;
+let WEAR_T=0;
+const bldWearLife=(T,u)=>T.life/(1+WR_A2*u*u+WR_A6*Math.pow(u,6));                                 /* อายุยางหลัง (กม.) เมื่อใช้กริปคงที่ u */
+const bldWearLap=[[.3,.25],[.3,.6],[.4,.85]];                                                       /* รอบสนามเร็ว (EST): ทางตรง 30% u .25 · เบรก/เร่ง 30% u .6 · โค้ง 40% u .85 */
+const bldWearRace=T=>T.life/bldWearLap.reduce((a,[w,u])=>a+w*(1+WR_A2*u*u+WR_A6*Math.pow(u,6)),0);  /* อายุยางหลัง (กม.) ที่ความเร็วสนาม */
+function bldWearK(w,T,surf){
+  if(!(w>WR_DEAD))return 1;
+  const x=(Math.min(w,WR_MAX)-WR_DEAD)/(1-WR_DEAD);
+  return 1-(surf===1?T.wg.wet*x:T.wg.dry*Math.pow(x,1.5));
+}
+function bldWearReset(){WEAR.f=0;WEAR.r=0;WEAR.sf=0;WEAR.sr=0;}
+function bldWearSave(){clearTimeout(WEAR_T);WEAR_T=setTimeout(()=>{try{saveGearTune(false);}catch(e){}},800);}
+/* ขั้นการสึก — เรียกทุกสเต็ปฟิสิกส์ (240 Hz) จึงไม่สร้างอ็อบเจ็กต์ใหม่ */
+function bldWearStep(dt,v,vr,Fx,Fbf,kN,capR,capF,tyT){
+  const ds=Math.max(v,vr)*dt;
+  if(!(ds>1e-9))return;
+  const T=TYRE,c=GK_c,ul2=GK_u*GK_u;
+  const aR=Math.abs(Fx)*c/Math.max(capR,1),aF=Math.abs(Fbf)*c/Math.max(capF,1);
+  const qR=Math.min(1.69,aR*aR+ul2),qF=Math.min(1.69,aF*aF+ul2);                                   /* u² (ตัดที่ u = 1.3) */
+  const slR=clamp(Math.abs(kN)-.12,0,1),slF=(S.lockAct&&!opts.abs)?.5:0;                           /* ส่วนที่ไถลจริง: ล้อหมุนฟรี/ล้อล็อก */
+  const hm=1+.6*clamp((tyT-T.warn[0])/15,0,3);                                                      /* ยางร้อนเกินช่วงเตือน: เนื้อยางหลุดเร็วขึ้น (EST) */
+  let pR=1,pF=1;
+  if(BP_on){const dR=BP_o.hr/BP_o.hr0-1,dF=BP_o.hf/BP_o.hf0-1;pR=1+3*dR*dR;pF=1+3*dF*dF;}          /* ลมผิดจากค่าแนะนำ: สึกไม่เท่ากัน/เร็วขึ้น (EST) */
+  const k=GK_ms/(T.life*1000);
+  WEAR.r=Math.min(WR_MAX,WEAR.r+ds*k*(1+WR_A2*qR+WR_A6*qR*qR*qR+WR_AS*slR)*hm*pR);
+  WEAR.f=Math.min(WR_MAX,WEAR.f+v*dt*k*WR_FRONT*(1+WR_A2*qF+WR_A6*qF*qF*qF+WR_AS*slF)*hm*pF);
+  if(Math.abs(WEAR.r-WEAR.sr)>=.01||Math.abs(WEAR.f-WEAR.sf)>=.01){WEAR.sr=WEAR.r;WEAR.sf=WEAR.f;bldWearSave();}
+}
+/* ค่าจากไฟล์เซฟ: ใช้เมื่อชนิดยางตรงกับที่ติดตั้ง และเป็นตัวเลขจริงเท่านั้น (ไม่งั้นเริ่มยางใหม่) */
+function bldLoadWear(w){
+  const o=(w&&typeof w==='object'&&!Array.isArray(w))?w:{},ok=o.t===SEL.tyre;
+  const q=x=>typeof x==='number'&&Number.isFinite(x)?clamp(x,0,WR_MAX):0;
+  WEAR.f=ok?q(o.f):0;WEAR.r=ok?q(o.r):0;WEAR.sf=WEAR.f;WEAR.sr=WEAR.r;
+}
+
+/* ------------------------------------------------- กริปตามมุมเอน + วงกลมแรงเสียดทาน ------------------------------------------------- */
+/* (1) มุมเอนมาก → จุดสัมผัสย้ายไปที่ไหล่ยาง กริปด้านข้างลดลง: K(φ) = 1 − k·clamp((φ − a)/(b − a), 0, 1)² · a = มุมที่ไหล่เริ่มรับ, b = ขอบหน้ายาง (ยางสลิกหลัง 200 มม. มุมเอนสูงสุดของ MotoGP จริง 64–65° = MotoGP.com), k = กริปที่เสียที่ขอบ — ทุกตัวเลขของ K = EST (ไม่พบข้อมูลวัดจริงที่มุม > 45°)
+   (2) วงกลมแรงเสียดทาน: แรงตามยาว²+แรงตามขวาง² ≤ (μN)² → ความจุตามยาว (เร่ง/เบรก) ที่เหลือ = μN·√(1 − u_ข้าง²) เมื่อ u_ข้าง = a_y ÷ (0.92·μ·g) (0.92 = ค่าเดียวกับขีดเอนของโหมดขับ 3D) — ไม่มีแรงข้าง (ขับตรง/โหมดตัวเลข) = ×1 พอดี */
+let GK_kR=1,GK_kF=1,GK_c=1,GK_u=0,GK_ms=1;
+const bldLeanK=(T,phi)=>{const d=Math.abs(phi)*57.29578,L=T.lean;if(!(d>L.a))return 1;const x=Math.min(1,(d-L.a)/(L.b-L.a));return 1-L.k*x*x;};
+const bldGripLat=(surf,phi)=>(bldWearK(WEAR.f,TYRE,surf)+bldWearK(WEAR.r,TYRE,surf))/2*bldLeanK(TYRE,phi);   /* ตัวคูณกริปด้านข้างของโหมด 3D: ยางสึก × มุมเอน */
+function bldLeanMax(T,mu,wk){   /* มุมเอนสูงสุด (องศา) ที่กริปรับได้ ตอนไม่เร่ง/เบรก: tan φ = 0.92·μ·K(φ) — หาด้วยการวนซ้ำ */
+  let p=Math.atan(.92*mu*wk);for(let i=0;i<14;i++)p=Math.atan(.92*mu*wk*bldLeanK(T,p));return p*57.29578;
+}
+function bldGripStep(){        /* เรียกทุกสเต็ป ก่อนคำนวณกริปยาง: ตัวคูณกริปตามยาวของล้อหน้า/หลัง = การสึก × มุมเอน × วงกลมแรงเสียดทาน */
+  let c=1,u=0,lk=1;
+  if(S.time-(S.ayT||-9)<.25&&S.ay>.05){u=clamp(S.ay/(.92*Math.max(.1,S.ayMu||1)*G0),0,.95);c=Math.sqrt(1-u*u);lk=S.leanK||1;}
+  GK_c=c;GK_u=u;
+  const sf=S.surf|0;
+  GK_ms=(SURF[sf]||SURF[0]).mu/SURF[0].mu;   /* งานเสียดทานที่ยางจริง ∝ μ ของพื้นผิว → เปียก/ลื่นสึกช้าลง (แห้ง = 1 พอดี) */
+  GK_kR=bldWearK(WEAR.r,TYRE,sf)*c*lk;GK_kF=bldWearK(WEAR.f,TYRE,sf)*c*lk;
+}
+
+/* ------------------------------------------------- ผ้าอุ่นยาง (ยางสลิก) ------------------------------------------------- */
+/* Michelin (Power Slick Evo / Cup Evo / RS): อุณหภูมิผ้าอุ่น 70 °C (ผิวเย็น) – 90 °C (ผิวร้อน) · ใช้อย่างน้อย 1 ชั่วโมงก่อนขับครั้งแรก · ตั้งลมที่อุณหภูมิอากาศเหมือนไม่ใช้ผ้าอุ่น
+   คู่มือผ้าอุ่นแข่ง: 79 °C (175 °F) ใช้ 45–60 นาที → เข้าใกล้อุณหภูมิตั้งแบบเอกซ์โปเนนเชียล ค่าคงที่เวลา τ = 17 นาที (95% ที่ 51 นาที — EST ให้ตรงกรอบ 45–60 นาที) · ถอดผ้าอุ่นเมื่อรถเคลื่อนที่ */
+const WM={on:false,t:80},WM_TAU=1020,WM_MIN=40,WM_MAX=90,WM_STEP=5;
+function bldWarmStep(dt){
+  if(!WM.on)return;
+  if(S.v>=.5||!TYRE.warm){WM.on=false;return;}
+  S.tyT+=(WM.t-S.tyT)*(1-Math.exp(-dt/WM_TAU));
+}
+function bldLoadWt(v){WM.t=typeof v==='number'&&Number.isFinite(v)?clamp(Math.round(v/WM_STEP)*WM_STEP,WM_MIN,WM_MAX):80;WM.on=false;}
 
 /* ------------------------------------------------- ลูกสูบเครื่องยนต์ ------------------------------------------------- */
 /* mass = มวลชุดลูกสูบเทียบของเดิม · dCR = กำลังอัดที่เปลี่ยน · dF = แรงเสียดทานของชุดลูกสูบ-แหวน (บาร์ FMEP ที่ 12,000 รอบ; ลบ = เสียดทานน้อยลง)
@@ -2777,6 +2849,7 @@ function step(dt){
   /* resistive forces: air drag (density from the weather, bigger frontal area when the rider is sat up in a wheelie),
      rolling resistance that grows with speed (tyre heating / standing waves) */
   bldPressStep(S.tyT,amb);   /* แรงดันลมยาง → ตัวคูณกริป/แรงต้านการหมุน (ค่าแนะนำ = 1 พอดี) */
+  bldGripStep();   /* การสึก × มุมเอน × วงกลมแรงเสียดทาน → ตัวคูณกริปตามยางหน้า/หลัง (ยางใหม่ ขับตรง = 1 พอดี) */
   const crr=(.0125+.0012*(kmh/100)*(kmh/100))*TYRE.rr*BP_rr;
   const cda=CDA*(1+.35*clamp(S.th/45,0,1));
   const Fres=S.v>.01?.5*rho*cda*S.v*S.v+crr*grav+(S.extF||0):0;
@@ -2786,7 +2859,7 @@ function step(dt){
   const Nf=clamp(M*(G0*CGB-S.accS*CGH)/WB,0,grav);
   const Nr=Math.max(.02*grav,grav-Nf);
   const muT=mu*tyreMu(S.tyT);
-  const muR=Math.max(.1,muT*BP_gr*(1-.045*(Nr/(grav*.55)-1))), muF=Math.max(.1,muT*BP_gf*(1-.045*(Nf/(grav*.45)-1)));
+  const muR=Math.max(.1,muT*BP_gr*GK_kR*(1-.045*(Nr/(grav*.55)-1))), muF=Math.max(.1,muT*BP_gf*GK_kF*(1-.045*(Nf/(grav*.45)-1)));
 
   /* brakes: the lever sends 80% to the front caliper and 20% to the rear. Each end can only use the grip its own tyre has
      (the front gains load under braking, the rear loses it), ABS keeps each just under its limit, without ABS the front locks */
@@ -2835,8 +2908,9 @@ function step(dt){
   S.sTC+=(clamp((S.ww*R-S.v)/Math.max(S.v,TCV0),0,1)-S.sTC)*Math.min(1,dt/.02);   /* TC reads wheel-speed excess against a 10 m/s floor so a standing start is not seen as 100% slip */
   S.Fx=Fx;
   if(!opts.abs&&U.brake>.3&&S.v>3&&S.ww*R<.3*S.v)S.lockAct=1;      /* rear wheel locked */
-  S.tyT=clamp(S.tyT+dt*(.5*Math.abs(Fx*(S.ww*R-S.v))+.7*crr*grav*S.v+bldLatHeat(M,S.v,(S.time-(S.ayT||-9)<.25?S.ay:0),muT)-(5+.5*S.v)*(S.tyT-amb))/2500,amb-5,160);
+  S.tyT=clamp(S.tyT+dt*(.5*Math.abs(Fx*(S.ww*R-S.v))+.7*crr*grav*S.v+bldLatHeat(M,S.v,(S.time-(S.ayT||-9)<.25?S.ay:0),muT)-(WM.on?0:5+.5*S.v)*(S.tyT-amb))/2500,amb-5,160);   /* ผ้าอุ่นยางคุมอุณหภูมิเอง จึงไม่คิดการระบายความร้อนซ้ำ */
   S.rotF+=S.v/RF*dt; S.rotR+=S.ww*dt;
+  bldWearStep(dt,S.v,S.ww*R,Fx,Fbf,kN,muR*Nr,muF*Nf,S.tyT);bldWarmStep(dt);   /* ยางสึก (หน้า/หลัง) และผ้าอุ่นยางสลิก */
 
   /* pitch (front lift) */
   const thT=clamp((S.accS/(aLift*(1-.25*(S.whl||0)))-.97)*140,0,70);
@@ -3549,6 +3623,46 @@ const bldTag=k=>'<i class="abTag '+k.toLowerCase()+'">'+k+'</i>';
 const bldTile=(label,val,unit,tag,key,cls)=>'<div class="tile"><span>'+label+' '+bldTag(tag)+'</span><strong'+(cls?' class="'+cls+'"':'')+'>'+(key?'<em data-live="'+key+'">'+val+'</em>':val)+(unit?'<small>'+unit+'</small>':'')+'</strong></div>';
 const bldBetter=(v,eps,hiGood)=>Math.abs(v)<eps?'':((v>0)===hiGood?'up':'dn');
 const bldBar=k=>(k/100).toFixed(2),bldPsi=k=>(k/6.894757).toFixed(1),BP_ui={};
+/* ชิปทั้งหมดของการ์ดยาง (ชนิดยาง + ลมยาง + สภาพยาง) และสถานะปุ่มสภาพยาง/ผ้าอุ่น — ใช้ซ้ำใน bldLive เพื่อให้ตัวเลขสึกขยับตามการขับ */
+function bldTyreChips(T){
+  const sp=TYRES.sport,dm=T.mu.map(v=>bldPct(v,1)),dmass=(T.mass.f+T.mass.r)-(sp.mass.f+sp.mass.r);
+  return (T===sp?bldChip(BP_on?'ยางเดิมของเกม (ปรับเฉพาะลมยาง)':'ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
+    bldChip('กริปแห้ง '+bldSg(dm[0])+'%',bldBetter(dm[0],.5,true)),
+    bldChip('เปียก '+bldSg(dm[1])+'%',bldBetter(dm[1],.5,true)),
+    bldChip('ลื่น '+bldSg(dm[2])+'%',bldBetter(dm[2],.5,true)),
+    T.win.full!==sp.win.full?bldChip('ต้องอุ่นถึง '+T.win.full+' °C จึงเต็มกริป',T.win.full>sp.win.full?'dn':'up'):'',
+    T.rr!==1?bldChip('แรงต้านการหมุน '+bldSg(bldPct(T.rr,1))+'%',T.rr>1?'dn':'up'):'',
+    Math.abs(bldLift)>5e-4?bldChip('ตัวรถสูง '+bldSg(bldLift*1000,0)+' มม.',''):'',
+    Math.abs(SPEEDO/SPEEDO0-1)>5e-4?bldChip('เข็มความเร็ว '+bldSg((SPEEDO/SPEEDO0-1)*100,1)+'%',''):'',
+    Math.abs(dmass)>.05?bldChip('ยางหนัก '+bldSg(dmass,1)+' กก.',dmass>0?'dn':'up'):''
+  ].join(''))+bldPressChips(T)+bldWearChips(T);
+}
+function bldTyreState(T){
+  const U=bldUI,on=!!T.warm;
+  U.btn.wear.forEach(b=>b.setAttribute('aria-pressed',Math.abs(WEAR.r*100-(+b.dataset.id))<3));
+  U.out.wt.textContent=WM.t+' °C';
+  U.btn.warm.forEach(b=>b.setAttribute('aria-disabled',on?'false':'true'));
+  U.btn.warm[0].setAttribute('aria-pressed',on&&WM.on?'true':'false');
+  U.btn.warm[0].querySelector('small').textContent=!on?'ใช้กับสลิกเท่านั้น':WM.on?'เปิด · '+WM.t+' °C':'ปิด';
+  U.btn.warm[1].querySelector('small').textContent=on?'ให้ถึง '+WM.t+' °C':'ใช้กับสลิกเท่านั้น';
+}
+const bldWmTxt=T=>!T.warm?'ใช้กับสลิกเท่านั้น':WM.on?'เปิด '+WM.t+' °C · ยาง '+S.tyT.toFixed(0)+' °C':'ปิด';
+
+/* ชิปสรุปสภาพยาง: การสึก · กริปที่เสียไป · มุมเอนสูงสุดที่กริปรับได้ (ไหล่ยางเสียกริป) · ผ้าอุ่นยาง */
+function bldWearChips(T){
+  const out=[],wd=(1-bldWearK(WEAR.r,T,0))*100,ww=(1-bldWearK(WEAR.r,T,1))*100;
+  out.push(bldChip('สึก หลัง '+(WEAR.r*100).toFixed(0)+'% · หน้า '+(WEAR.f*100).toFixed(0)+'%',WEAR.r>=.8||WEAR.f>=.8?'dn':'src'));
+  if(wd>.05||ww>.05)out.push(bldChip('กริปที่เสียจากการสึก แห้ง −'+wd.toFixed(1)+'% · เปียก −'+ww.toFixed(1)+'% (ยางหลัง)','dn'));
+  if(WEAR.r>=1||WEAR.f>=1)out.push(bldChip('ถึงขีดบอกการสึกแล้ว — ควรเปลี่ยนยาง','dn'));
+  else if(WEAR.r>=.8||WEAR.f>=.8)out.push(bldChip('ใกล้ขีดบอกการสึก','dn'));
+  const wk=(bldWearK(WEAR.f,T,0)+bldWearK(WEAR.r,T,0))/2,m0=Math.atan(.92*tyreSurf(0)*wk)*57.29578,m1=bldLeanMax(T,tyreSurf(0),wk);
+  out.push(bldChip('มุมเอนสูงสุดที่กริปรับได้ (แห้ง) '+m1.toFixed(1)+'° (ไหล่ยางเสียกริป '+bldSg(m1-m0,1)+'°)',''));
+  if(T.warm){
+    if(WM.on)out.push(bldChip('ผ้าอุ่นยางเปิด '+WM.t+' °C · ยางหลัง '+S.tyT.toFixed(0)+' °C','up'));
+    else if(S.tyT<T.win.full-5)out.push(bldChip('สลิกเย็น: Michelin ระบุให้ใช้ผ้าอุ่นยาง 70–90 °C นานอย่างน้อย 1 ชั่วโมงก่อนขับ','dn'));
+  }
+  return out.join('');
+}
 /* ชิปสรุปแรงดันลมของยางที่ติดตั้ง: ลมเย็นที่ตั้ง · ผลต่อกริปและแรงต้านการหมุนเมื่อยางอุ่นถึงกลางช่วงทำงาน · คำเตือนเมื่อห่างจากค่าแนะนำมาก (>20%) */
 function bldPressChips(T){
   const out=[bldChip('ลมเย็น หน้า '+bldBar(TP.f)+' / หลัง '+bldBar(TP.r)+' bar'+(BP_on?'':' (ตามผู้ผลิต)'),BP_on?'':'src')];
@@ -3584,11 +3698,11 @@ function bldSetOpt(kind,id){
   const why=bldBlock(kind==='tyre'?'chassis':'engine');
   if(why){bldMsg(why,true);return;}
   SEL[kind]=id;
-  if(kind==='tyre'){S.tyT=S.amb;bldTpDefault();}          /* ยางชุดใหม่เย็นเท่าอากาศ */
+  if(kind==='tyre'){S.tyT=S.amb;bldTpDefault();bldWearReset();WM.on=false;}          /* ยางชุดใหม่เย็นเท่าอากาศ ไม่สึก ไม่มีผ้าอุ่น */
   if(kind==='piston')S.stress=0;         /* ลูกสูบใหม่: ความเครียดสะสมของเครื่องเริ่มใหม่ (เหมือนการเปลี่ยนชิ้นส่วนเครื่องเดิม) */
   applySetup();scheduleAutoSave();buzz(10);
   const o=tbl[id];
-  bldMsg('ติดตั้ง '+o.n+' แล้ว'+(kind==='tyre'?' · ยางชุดใหม่เย็น ('+S.amb+' °C) ต้องอุ่นก่อนถึงกริปเต็ม · ลมยางตั้งตามค่าแนะนำ หน้า '+bldBar(TP.f)+' / หลัง '+bldBar(TP.r)+' bar':'')+(kind==='piston'?' · ความเครียดสะสมของเครื่องเริ่มนับใหม่':''));
+  bldMsg('ติดตั้ง '+o.n+' แล้ว'+(kind==='tyre'?' · ยางชุดใหม่ไม่สึก เย็น ('+S.amb+' °C) ต้องอุ่นก่อนถึงกริปเต็ม · ลมยางตั้งตามค่าแนะนำ หน้า '+bldBar(TP.f)+' / หลัง '+bldBar(TP.r)+' bar':'')+(kind==='piston'?' · ความเครียดสะสมของเครื่องเริ่มนับใหม่':''));
 }
 function bldSetGear(id){
   const g=GEARSETS.find(x=>x.id===id);if(!g)return;
@@ -3624,10 +3738,38 @@ function bldSetPress(k){
     +(lo?' · ลมอ่อนกว่าแนะนำมาก: ยางงอตัว ร้อนเร็ว แรงต้านการหมุนสูง จับถนนหนืดหน่วง':'')
     +(hi?' · ลมแข็งกว่าแนะนำมาก: รอยสัมผัสเล็กลง กริปลดลง':''),lo||hi);
 }
+/* ตั้งสภาพยางที่ติดตั้ง (ยางหลังสึก p% ของขีดบอกการสึก ยางหน้าสึกครึ่งหนึ่ง) — เหมือนเปลี่ยนเป็นยางชุดนั้น: จอดนิ่งเท่านั้น และยางเย็น */
+function bldSetWear(p){
+  const why=bldBlock('chassis');if(why){bldMsg(why,true);return;}
+  const x=clamp(+p/100,0,WR_MAX);if(!Number.isFinite(x))return;
+  WEAR.r=x;WEAR.f=x*WR_FRONT;WEAR.sr=WEAR.r;WEAR.sf=WEAR.f;WM.on=false;S.tyT=S.amb;
+  applySetup();scheduleAutoSave();buzz(10);
+  const T=TYRES[SEL.tyre]||TYRES.sport;
+  bldMsg(x===0?'ติดตั้งยางชุดใหม่แล้ว (ยางเย็น '+S.amb+' °C)':'ติดตั้งยางที่สึกแล้ว หลัง '+(WEAR.r*100).toFixed(0)+'% / หน้า '+(WEAR.f*100).toFixed(0)+'% — กริปแห้ง −'+((1-bldWearK(WEAR.r,T,0))*100).toFixed(1)+'% · เปียก −'+((1-bldWearK(WEAR.r,T,1))*100).toFixed(1)+'% (ยางหลัง)',WEAR.r>=1);
+}
+/* ผ้าอุ่นยาง (สลิกเท่านั้น): tog = เปิด/ปิด · t- / t+ = อุณหภูมิตั้ง ครั้งละ 5 °C · skip = อุ่นข้ามเวลา 60 นาที (Michelin: อย่างน้อย 1 ชั่วโมงก่อนขับ) */
+function bldWarmCmd(k){
+  const T=TYRES[SEL.tyre]||TYRES.sport;
+  if(!T.warm){bldMsg('ผ้าอุ่นยางใช้กับยางสลิกเท่านั้น (Michelin ระบุสำหรับ Power Slick) — ยางถนน/สปอร์ตไม่ต้องใช้',true);return;}
+  const why=bldBlock('chassis');if(why){bldMsg(why.replace('เปลี่ยนยาง ชุดเกียร์ หรือสเตอร์','ใส่หรือปรับผ้าอุ่นยาง').replace('เปลี่ยนชิ้นส่วน','ใส่ผ้าอุ่นยาง'),true);return;}
+  if(k==='tog'){
+    WM.on=!WM.on;
+    bldMsg(WM.on?'ใส่ผ้าอุ่นยาง '+WM.t+' °C แล้ว — ยางอุ่นขึ้นช้า ๆ (ราว 50 นาทีถึงเกือบเต็ม) กด "อุ่นข้ามเวลา 60 นาที" เพื่อข้าม · ผ้าอุ่นถูกถอดเองเมื่อรถเริ่มเคลื่อนที่':'ถอดผ้าอุ่นยางแล้ว — ยางจะเย็นลงตามอุณหภูมิอากาศ');
+  }else if(k==='t-'||k==='t+'){
+    const n=clamp(WM.t+(k==='t+'?WM_STEP:-WM_STEP),WM_MIN,WM_MAX);
+    if(n===WM.t){bldMsg('ผ้าอุ่นยางตั้งได้ '+WM_MIN+'–'+WM_MAX+' °C (Michelin: 70–90 °C สำหรับสลิก)',true);return;}
+    WM.t=n;scheduleAutoSave();
+    bldMsg('ผ้าอุ่นยางตั้ง '+WM.t+' °C'+(WM.t<70?' — ต่ำกว่าช่วง Michelin 70–90 °C ยางจะไม่ถึงกริปเต็ม':''),WM.t<70);
+  }else if(k==='skip'){
+    WM.on=true;S.tyT=WM.t-(WM.t-S.tyT)*Math.exp(-3600/WM_TAU);
+    bldMsg('อุ่นยางครบ 60 นาทีแล้ว: ยางหลัง '+S.tyT.toFixed(0)+' °C (ตั้ง '+WM.t+' °C)'+(S.tyT<T.win.full?' · ยังต่ำกว่า '+T.win.full+' °C ที่เต็มกริป':' · ถึงช่วงเต็มกริป')+' · ลมร้อนขึ้นตามกฎก๊าซ — ถอดผ้าอุ่นเองเมื่อรถเคลื่อนที่',S.tyT<T.win.full);
+  }else return;
+  buzz(8);bldRefresh(true);
+}
 function bldResetAll(){
   const why=bldBlock('engine')||bldBlock('chassis');
   if(why){bldMsg(why,true);return;}
-  SEL.tyre='sport';SEL.piston='oem';SEL.oil='semi';bldTpDefault();S.tyT=S.amb;S.stress=0;
+  SEL.tyre='sport';SEL.piston='oem';SEL.oil='semi';bldTpDefault();bldWearReset();WM.on=false;WM.t=80;S.tyT=S.amb;S.stress=0;
   applySetup();resetGearTune();scheduleAutoSave();buzz(10);
   bldMsg('คืนชุดโรงงานแล้ว: ยางสปอร์ต (ลม '+bldBar(TP.f)+' / '+bldBar(TP.r)+' bar) · ลูกสูบเดิม · น้ำมันกึ่งสังเคราะห์ 10W-40 · เกียร์เดิม · สเตอร์ 16/45');
 }
@@ -3734,7 +3876,7 @@ const BLD_SRC={
   gear:'ที่มา: อัตราทดเกียร์ 1–6 ของ R6 (2.583 · 2.000 · 1.667 · 1.444 · 1.286 · 1.150) และโซ่ 525 = Wikipedia: Yamaha YZF-R6 · อัตราทดรวมเดิมของเกม (15.06 … 6.70) = เกียร์ × ไพรมารี 2.073 × 45/16 ตรงกับค่าเหล่านี้ (ไพรมารีและสเตอร์ 16/45 ยังไม่ได้ตรวจกับเอกสาร Yamaha) · ชุดเกียร์ close/tall และเวลาตัดไฟควิกชิฟต์ = ค่าประมาณ ไม่ยืนยัน (ผู้ผลิตชุดแต่งไม่เปิดเผยอัตราทดรายเกียร์)',
   piston:'ที่มา: ลูกสูบเดิมเป็นฟอร์จน้ำหนักเบา (Wikipedia: Yamaha YZF-R6) · กำลังอัด 13.1:1 · กระบอก 67×42.5 มม. (Yamaha EU Technical Specs 2017) · ชุดแต่ง 67 มม.: EDR/CP ≈ 13.2:1 และ Wiseco 13.4:1 (รายการสินค้าผู้ผลิต/ผู้จำหน่าย) · แรงบิดจากกำลังอัด = สูตร Otto · มวล แรงเสียดทาน ความทนรอบ ช่องว่างตอนเย็น และชุดแข่ง DLC 13.5:1 = ค่าประมาณ ไม่ยืนยัน',
   oil:'ที่มา: ความหนืด 40/100 °C ใช้เอกสารข้อมูลผลิตภัณฑ์ Motul เป็นตัวแทนของแต่ละชั้น — 3000 20W-50 (178.0/19.5) · 5100 10W-40 (92.3/13.9) · 7100 5W-40 (82.2/13.6) · 7100 10W-50 (117.8/17.9) · 8100 Eco-lite 0W-20 (45.2/8.4 น้ำมันรถยนต์ API SQ/ILSAC GF-7A ไม่มีตรา JASO) · JASO: MA2 1.8–2.5, MB 0.5–1.45 (ช่วงสัมประสิทธิ์เสียดทานคลัตช์) · ผลของความหนืดต่อแรงเสียดทานเครื่องยนต์ปรับเทียบกับ National Academies 2015 · อุณหภูมิเริ่มเสื่อม แรงดันน้ำมัน และตัวคูณสารลดเสียดทาน = ค่าประมาณ ไม่ยืนยัน',
-  tyre:'ที่มา: ขนาดยางเดิม 120/70 ZR17 · 180/55 ZR17 = Yamaha EU Technical Specs 2017 · กริปแห้งสูงสุดของยางสปอร์ตจริง ≈ 1.2 = SAE 2010-01-0054 (สอดคล้องกับฐานค่า μ ของเกม) · ช่วงอุณหภูมิทำงานยางสลิก ≈ 80–120 °C = MotoGP.com · ขนาดสลิก หน้า 120/70 R17 · หลัง 200/60 R17 = โบรชัวร์ยางแข่ง Michelin 2024 (Power Performance Slick; ขนาดยาง MotoGP จริงยังไม่พบแหล่งยืนยัน) · ตัวคูณกริปของยางถนน/สลิก กริปเปียก-ลื่น ความร้อนยาง และน้ำหนักยาง = ค่าประมาณ ไม่ยืนยัน · ลมเย็นแนะนำของยางถนน/สปอร์ต หน้า 250 / หลัง 290 kPa (36 / 42 psi) = คู่มือเจ้าของรถ Yamaha YZF-R6 · ยางสลิก: ลมเย็นต่ำสุดบนสนาม หน้า 30.5 / หลัง 18.9 psi และเป้าหมายลมร้อนหลัง 6 รอบ หน้า 33.4–36.3 / หลัง 21.8–24.7 psi = โบรชัวร์ยางแข่ง Michelin 2024 (Power Performance Slick ต้องใช้ผ้าอุ่นยาง — เกมยังไม่จำลองผ้าอุ่นยาง) · ขับแล้วลมเพิ่ม 4–6 psi ขึ้นไป และผลของลมอ่อน/แข็งต่อกริปและแรงต้านการหมุน (เชิงทิศทาง) = Michelin Canada: Motorcycle tips — check your tire pressure · ลมร้อนตามกฎก๊าซ · เลขชี้กำลังแรงต้านการหมุน −0.4 = Michelin (ยางรถยนต์นั่ง) อ้างใน Chalmers 2021 · สัมประสิทธิ์ k ของอุณหภูมิก๊าซ ความไวของกริปต่อแรงดัน และการใช้เลขชี้กำลังกับมอเตอร์ไซค์ = ค่าประมาณ ไม่ยืนยัน (ไม่พบข้อมูลทดสอบมอเตอร์ไซค์ที่เชื่อถือได้)'
+  tyre:'ที่มา: ขนาดยางเดิม 120/70 ZR17 · 180/55 ZR17 = Yamaha EU Technical Specs 2017 · กริปแห้งสูงสุดของยางสปอร์ตจริง ≈ 1.2 = SAE 2010-01-0054 (สอดคล้องกับฐานค่า μ ของเกม) · ช่วงอุณหภูมิทำงานยางสลิก ≈ 80–120 °C = MotoGP.com · ขนาดสลิก หน้า 120/70 R17 · หลัง 200/60 R17 = โบรชัวร์ยางแข่ง Michelin 2024 (Power Performance Slick; ขนาดยาง MotoGP จริงยังไม่พบแหล่งยืนยัน) · ตัวคูณกริปของยางถนน/สลิก กริปเปียก-ลื่น ความร้อนยาง และน้ำหนักยาง = ค่าประมาณ ไม่ยืนยัน · ลมเย็นแนะนำของยางถนน/สปอร์ต หน้า 250 / หลัง 290 kPa (36 / 42 psi) = คู่มือเจ้าของรถ Yamaha YZF-R6 · ยางสลิก: ลมเย็นต่ำสุดบนสนาม หน้า 30.5 / หลัง 18.9 psi และเป้าหมายลมร้อนหลัง 6 รอบ หน้า 33.4–36.3 / หลัง 21.8–24.7 psi = โบรชัวร์ยางแข่ง Michelin 2024 (Power Performance Slick ต้องใช้ผ้าอุ่นยาง) · ขับแล้วลมเพิ่ม 4–6 psi ขึ้นไป และผลของลมอ่อน/แข็งต่อกริปและแรงต้านการหมุน (เชิงทิศทาง) = Michelin Canada: Motorcycle tips — check your tire pressure · ลมร้อนตามกฎก๊าซ · เลขชี้กำลังแรงต้านการหมุน −0.4 = Michelin (ยางรถยนต์นั่ง) อ้างใน Chalmers 2021 · สัมประสิทธิ์ k ของอุณหภูมิก๊าซ ความไวของกริปต่อแรงดัน และการใช้เลขชี้กำลังกับมอเตอร์ไซค์ = ค่าประมาณ ไม่ยืนยัน (ไม่พบข้อมูลทดสอบมอเตอร์ไซค์ที่เชื่อถือได้) · ผ้าอุ่นยางสลิก: 70 °C (ผิวเย็น) – 90 °C (ผิวร้อน) อย่างน้อย 1 ชั่วโมงก่อนขับ และตั้งลมที่อุณหภูมิอากาศเหมือนไม่ใช้ผ้าอุ่น = Michelin: On-track tyre pressure (Use of tyre warmers) · เอกสารคำแนะนำผ้าอุ่นยางแข่ง (Pirelli Tire Warmer Recommendations เผยแพร่โดยผู้จำหน่าย): ตั้ง 79 °C (175 °F) ใช้ 45–60 นาที · ค่าคงที่เวลาของการอุ่น 17 นาที = ค่าประมาณให้ตรงกรอบ 45–60 นาที · การสึก: ขีดบอกการสึกที่ร่องดอก 0.8 มม. และกริปเปียกที่เริ่มลดก่อนถึงขีด = Michelin · อายุยางสปอร์ตเฉลี่ย ≈ 2,500 ไมล์ = SlashGear 2024 (ช่วงจริง 1,500 – มากกว่า 10,000 ไมล์ = J.D. Power 2021) · ยางหลังสึกเร็วกว่ายางหน้าราว 2 เท่า = J.D. Power · ยางสลิก MotoGP ออกแบบสำหรับระยะแข่ง 110–120 กม. = MotoGP.com · สัมประสิทธิ์การสึกตามการใช้กริป การลดของกริปเมื่อสึก ตัวคูณจากความร้อน/ลมยาง/พื้นผิว = ค่าประมาณ ไม่ยืนยัน · กริปตามมุมเอน: แรงเอน (camber) ต่อแรงข้างที่ยางวัดจริงจากการขี่ — ความฝืดโค้ง/ความฝืดเอน 0.084 หน้า · 0.129 หลัง ใช้เป็นเส้นตรงได้ถึง ≈20° = Bartolozzi et al. 2024 (Proc. IMechE Part D) · มุมเอนสูงสุด MotoGP 64–65° = MotoGP.com · ไม่พบข้อมูลวัดจริงของกริปที่ไหล่ยางเมื่อเอนเกิน 45° จึงใช้ K(φ) = ค่าประมาณ ไม่ยืนยัน · วงกลมแรงเสียดทาน (แรงตามยาว² + แรงตามขวาง² ≤ (μN)²) = สูตรมาตรฐานของยาง'
 };
 
 /* ---------- สร้างหน้าจอ (ครั้งเดียว) ---------- */
@@ -3755,7 +3897,10 @@ function bldInit(){
   c.tyre=card('tyre','ยาง','TYRES','<div class="seg" role="group" aria-label="ชนิดยาง"></div><span class="hint">แรงดันลมยาง (เย็น — วัดก่อนขับ ที่อุณหภูมิอากาศ)</span>'
     +'<div class="bldStep bldPress"><div class="bldGrp"><span>ลมหน้า</span><button data-p="f-" aria-label="ลดลมหน้า">−</button><output data-o="pf"></output><button data-p="f+" aria-label="เพิ่มลมหน้า">+</button></div>'
     +'<div class="bldGrp"><span>ลมหลัง</span><button data-p="r-" aria-label="ลดลมหลัง">−</button><output data-o="pr"></output><button data-p="r+" aria-label="เพิ่มลมหลัง">+</button></div>'
-    +'<button data-p="def" class="bldPdef">ตามผู้ผลิต</button></div>');
+    +'<button data-p="def" class="bldPdef">ตามผู้ผลิต</button></div>'
+    +'<span class="hint">สภาพยางที่ติดตั้ง (หลังสึกกี่ % ของขีดบอกการสึก · ยางหน้าสึกครึ่งหนึ่งของยางหลัง) — ขับแล้วยางสึกเองตามแรงที่ใช้</span><div class="seg" data-g="wear" role="group" aria-label="สภาพยาง"></div>'
+    +'<span class="hint">ผ้าอุ่นยาง (ยางสลิกเท่านั้น · จอดนิ่ง · ถอดเองเมื่อรถเคลื่อนที่)</span><div class="seg" data-g="warm" role="group" aria-label="ผ้าอุ่นยาง"></div>'
+    +'<div class="bldStep bldWarm"><div class="bldGrp"><span>ตั้งอุณหภูมิผ้าอุ่น</span><button data-w="t-" aria-label="ลดอุณหภูมิผ้าอุ่น">−</button><output data-o="wt"></output><button data-w="t+" aria-label="เพิ่มอุณหภูมิผ้าอุ่น">+</button></div></div>');
   for(const k in BLD_SRC)c[k].src.textContent=BLD_SRC[k];
   const btn={
     gearSet:fill(c.gear.el.querySelector('[data-g="set"]'),GEARSETS.map(g=>({id:g.id,t:g.n,s:g.en})),bldSetGear),
@@ -3764,13 +3909,17 @@ function bldInit(){
     oil:fill(c.oil.el.querySelector('.seg'),OIL_IDS.map(id=>({id,t:OILS[id].n,s:OILS[id].en})),id=>bldSetOpt('oil',id)),
     tyre:fill(c.tyre.el.querySelector('.seg'),TYRE_IDS.map(id=>({id,t:TYRES[id].n,s:TYRES[id].en})),id=>bldSetOpt('tyre',id))
   };
+  btn.wear=fill(c.tyre.el.querySelector('[data-g="wear"]'),[{id:0,t:'ยางใหม่',s:'0%'},{id:50,t:'ใช้แล้ว',s:'50%'},{id:90,t:'ใกล้หมด',s:'90%'},{id:110,t:'เกินขีด',s:'110%'}],id=>bldSetWear(id));
+  const wseg=c.tyre.el.querySelector('[data-g="warm"]');
+  btn.warm=[['tog','ผ้าอุ่นยาง'],['skip','อุ่นข้ามเวลา 60 นาที']].map(([id,t])=>{const b=document.createElement('button');b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=t;b.dataset.w=id;b.setAttribute('aria-pressed','false');wseg.appendChild(b);return b;});
+  c.tyre.el.addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b)bldWarmCmd(b.dataset.w);});
   c.gear.el.querySelector('.bldStep').addEventListener('click',e=>{
     const b=e.target.closest('button[data-s]');if(!b)return;
     const k=b.dataset.s;
     bldSetSprockets(sprocketFront+(k==='f+'?1:k==='f-'?-1:0),sprocketRear+(k==='r+'?1:k==='r-'?-1:0));
   });
   c.tyre.el.querySelector('.bldPress').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b)bldSetPress(b.dataset.p);});
-  bldUI={tab,msg:$('#bldMsg'),rule:$('#bldRule'),c,btn,out:{f:c.gear.el.querySelector('[data-o="f"]'),r:c.gear.el.querySelector('[data-o="r"]'),pf:c.tyre.el.querySelector('[data-o="pf"]'),pr:c.tyre.el.querySelector('[data-o="pr"]')}};
+  bldUI={tab,msg:$('#bldMsg'),rule:$('#bldRule'),c,btn,out:{f:c.gear.el.querySelector('[data-o="f"]'),r:c.gear.el.querySelector('[data-o="r"]'),pf:c.tyre.el.querySelector('[data-o="pf"]'),pr:c.tyre.el.querySelector('[data-o="pr"]'),wt:c.tyre.el.querySelector('[data-o="wt"]')}};
   $('#bldReset').addEventListener('click',bldResetAll);
   bldRefresh(true);
 }
@@ -3861,17 +4010,7 @@ function bldRefresh(force){
   U.out.pf.textContent=bldBar(TP.f)+' bar';U.out.pr.textContent=bldBar(TP.r)+' bar';bldPressStep(S.tyT,S.amb);
   const dm=T.mu.map(v=>bldPct(v,1)),dmass=(T.mass.f+T.mass.r)-(sp.mass.f+sp.mass.r);
   c.tyre.desc.textContent=T.sizeTxt+' — '+T.d;
-  c.tyre.chips.innerHTML=T===sp?bldChip(BP_on?'ยางเดิมของเกม (ปรับเฉพาะลมยาง)':'ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
-    bldChip('กริปแห้ง '+bldSg(dm[0])+'%',bldBetter(dm[0],.5,true)),
-    bldChip('เปียก '+bldSg(dm[1])+'%',bldBetter(dm[1],.5,true)),
-    bldChip('ลื่น '+bldSg(dm[2])+'%',bldBetter(dm[2],.5,true)),
-    T.win.full!==sp.win.full?bldChip('ต้องอุ่นถึง '+T.win.full+' °C จึงเต็มกริป',T.win.full>sp.win.full?'dn':'up'):'',
-    T.rr!==1?bldChip('แรงต้านการหมุน '+bldSg(bldPct(T.rr,1))+'%',T.rr>1?'dn':'up'):'',
-    Math.abs(bldLift)>5e-4?bldChip('ตัวรถสูง '+bldSg(bldLift*1000,0)+' มม.',''):'',
-    Math.abs(SPEEDO/SPEEDO0-1)>5e-4?bldChip('เข็มความเร็ว '+bldSg((SPEEDO/SPEEDO0-1)*100,1)+'%',''):'',
-    Math.abs(dmass)>.05?bldChip('ยางหนัก '+bldSg(dmass,1)+' กก.',dmass>0?'dn':'up'):''
-  ].join('');
-  c.tyre.chips.innerHTML+=bldPressChips(T);
+  c.tyre.chips.innerHTML=bldTyreChips(T);bldTyreState(T);
   c.tyre.viz.innerHTML=bldSvgTyreProfile()+bldSvgGrip();
   const px0=bldPressFx(T,TP.f,TP.r,S.tyT,S.amb,{});
   c.tyre.tiles.innerHTML=[
@@ -3886,6 +4025,12 @@ function bldRefresh(force){
     bldTile('ลมร้อนตอนนี้ หน้า / หลัง',bldBar(px0.hf)+' / '+bldBar(px0.hr),'bar','est','hp','pair'),
     bldTile('กริปจากแรงดันลม หน้า / หลัง',bldSg((px0.gf-1)*100,1)+' / '+bldSg((px0.gr-1)*100,1),'%','est','pg','pair'),
     bldTile('แรงต้านการหมุนจากแรงดันลม','×'+px0.rr.toFixed(3),'','est','prr'),
+    bldTile('ความสึกยาง หลัง / หน้า',(WEAR.r*100).toFixed(1)+' / '+(WEAR.f*100).toFixed(1),'%','calc','wear','pair'),
+    bldTile('กริปที่เสียจากการสึก แห้ง / เปียก (ยางหลัง)','−'+((1-bldWearK(WEAR.r,T,0))*100).toFixed(1)+' / −'+((1-bldWearK(WEAR.r,T,1))*100).toFixed(1),'%','est','wearg','pair'),
+    bldTile('อายุยางหลัง ทางตรงเรียบ ๆ / ถนนปกติ / สนามเร็ว',Math.round(bldWearLife(T,.07)).toLocaleString()+' / '+Math.round(bldWearLife(T,.25)).toLocaleString()+' / '+Math.round(bldWearRace(T)).toLocaleString(),'กม.','est',null,'pair'),
+    bldTile('ยางหลังเหลือใช้ได้อีก (ขับแบบถนนปกติ)',Math.round(Math.max(0,1-WEAR.r)*bldWearLife(T,.25)).toLocaleString(),'กม.','est','wrem'),
+    bldTile('มุมเอนสูงสุดที่กริปรับได้ (ถนนแห้ง)',bldLeanMax(T,tyreSurf(0),(bldWearK(WEAR.f,T,0)+bldWearK(WEAR.r,T,0))/2).toFixed(1),'°','est','leanmax'),
+    bldTile('ผ้าอุ่นยาง',bldWmTxt(T),'','ref','wm'),
     bldTile('รัศมียางหลัง',(RR*1000).toFixed(0),'มม.','calc'),
     bldTile('ตัวรถสูงขึ้น/ต่ำลง',bldSg(bldLift*1000,0),'มม.','calc'),
     bldTile('น้ำหนักรถ (แห้ง)',MASS_DRY.toFixed(1),'กก.','calc'),
@@ -3916,6 +4061,12 @@ function bldLive(now,force){
   const px=bldPressFx(T,TP.f,TP.r,S.tyT,S.amb,BP_ui);
   const live={grip:String(Math.round(tyreMu(S.tyT)*100)),tyT:S.tyT.toFixed(0),eot:S.eot.toFixed(0),nu:oilNu(O,S.eot).toFixed(1),
     hp:bldBar(px.hf)+' / '+bldBar(px.hr),pg:bldSg((px.gf-1)*100,1)+' / '+bldSg((px.gr-1)*100,1),prr:'×'+px.rr.toFixed(3)};
+  live.wear=(WEAR.r*100).toFixed(1)+' / '+(WEAR.f*100).toFixed(1);
+  live.wearg='−'+((1-bldWearK(WEAR.r,T,0))*100).toFixed(1)+' / −'+((1-bldWearK(WEAR.r,T,1))*100).toFixed(1);
+  live.wrem=Math.round(Math.max(0,1-WEAR.r)*bldWearLife(T,.25)).toLocaleString();
+  live.leanmax=bldLeanMax(T,tyreSurf(0),(bldWearK(WEAR.f,T,0)+bldWearK(WEAR.r,T,0))/2).toFixed(1);
+  live.wm=bldWmTxt(T);
+  const tc=bldTyreChips(T);if(bldTxt.tc!==tc){bldTxt.tc=tc;U.c.tyre.chips.innerHTML=tc;bldTyreState(T);}
   U.tab.querySelectorAll('[data-live]').forEach(e=>{const v=live[e.dataset.live];if(v!==undefined&&e.textContent!==v)e.textContent=v;});
 }
 
@@ -3954,6 +4105,35 @@ function bldChecks(add){
   add('แต่งรถ: ลมเย็นแนะนำของยางสปอร์ตตรงคู่มือ Yamaha R6 (หน้า 250 / หลัง 290 kPa)','250 / 290 kPa',sp.p0.f+' / '+sp.p0.r+' kPa',sp.p0.f===250&&sp.p0.r===290);
   /* จุดเทียบกับของจริง: กำลังที่ล้อที่ฟิสิกส์ขับขี่ใช้ (เพลาข้อเหวี่ยง × ETA) เทียบค่าวัดบน dyno ล้อหลัง (Cycle World, Dynojet 250i) — เทียบค่าสูงสุด (รอบสูงสุดต่างกัน: เกม 14,500 · dyno 13,890) */
   const hpW=FSETUP.act.ps/KW2PS*KW2HP*ETA,hpD=108.6;
+  /* ===== การสึก · กริปตามมุมเอน · ผ้าอุ่นยาง ===== */
+  const newOK=TYRE_IDS.every(id=>[0,1,2].every(sf=>bldWearK(0,TYRES[id],sf)===1&&bldWearK(WR_DEAD,TYRES[id],sf)===1));
+  add('แต่งรถ: ยางใหม่ (สึกไม่เกิน 10%) ไม่เปลี่ยนกริปเลย ทุกยาง ทุกพื้นผิว','ตัวคูณ = 1 พอดี',newOK?'= 1 พอดี':'ผิดปกติ',newOK);
+  const wetOK=['road','sport'].every(id=>(1-bldWearK(1,TYRES[id],1))>(1-bldWearK(1,TYRES[id],0)));
+  add('แต่งรถ: ยางมีดอกที่สึกถึงขีด เสียกริปเปียกมากกว่ากริปแห้ง (ร่องดอกหมด)','เปียก > แห้ง','สปอร์ต เปียก −'+((1-bldWearK(1,TYRES.sport,1))*100).toFixed(0)+'% · แห้ง −'+((1-bldWearK(1,TYRES.sport,0))*100).toFixed(0)+'%',wetOK);
+  const lifeS=bldWearLife(TYRES.sport,.25),tgtS=2500*1.609344;
+  add('แต่งรถ: ยางสปอร์ตหลังใช้งานถนนปกติ (u = 0.25) อายุใกล้ค่าเฉลี่ยจริง ≈ 2,500 ไมล์ (SlashGear 2024)',Math.round(tgtS).toLocaleString()+' กม. ± 15%',Math.round(lifeS).toLocaleString()+' กม. ('+bldSg((lifeS/tgtS-1)*100,1)+' %)',Math.abs(lifeS/tgtS-1)<.15);
+  const lifeR=bldWearRace(TYRES.slick);
+  add('แต่งรถ: ยางสลิกที่ความเร็วสนามอายุ ≈ ระยะแข่งที่ออกแบบไว้ 110–120 กม. (MotoGP.com)','100–130 กม.',lifeR.toFixed(0)+' กม.',lifeR>=100&&lifeR<=130);
+  add('แต่งรถ: ยางหน้าสึกช้ากว่ายางหลัง 2 เท่า (J.D. Power: เปลี่ยนยางหลัง 2 เส้นต่อยางหน้า 1 เส้น)','2.0 เท่า',(1/WR_FRONT).toFixed(1)+' เท่า',Math.abs(1/WR_FRONT-2)<1e-9);
+  const keepW={f:WEAR.f,r:WEAR.r,sf:WEAR.sf,sr:WEAR.sr};
+  bldLoadWear({t:SEL.tyre,f:'x',r:NaN});const w1=WEAR.f===0&&WEAR.r===0;
+  bldLoadWear({t:SEL.tyre,f:9,r:-3});const w2=WEAR.f===WR_MAX&&WEAR.r===0;
+  bldLoadWear({t:'ไม่มีชนิดนี้',f:.5,r:.5});const w3=WEAR.f===0&&WEAR.r===0;
+  bldLoadWear(null);const w4=WEAR.f===0&&WEAR.r===0;
+  WEAR.f=keepW.f;WEAR.r=keepW.r;WEAR.sf=keepW.sf;WEAR.sr=keepW.sr;
+  add('แต่งรถ: ค่าการสึกจากไฟล์เซฟที่เสียหรือถูกแก้ ถูกคัดกรอง (ตัวอักษร/NaN → 0, เกินช่วง → ตัดที่ 1.3, ยางคนละชนิด → ยางใหม่)','คัดกรองครบ 4 กรณี',(w1&&w2&&w3&&w4)?'คัดกรองครบ':'ผิดปกติ',w1&&w2&&w3&&w4);
+  const leanOK=TYRE_IDS.every(id=>{const T=TYRES[id];if(bldLeanK(T,(T.lean.a-.5)/57.29578)!==1)return false;let p=2;for(let d=0;d<=85;d+=1){const k=bldLeanK(T,d/57.29578);if(k>p+1e-12)return false;p=k;}return Math.abs(bldLeanK(T,85/57.29578)-(1-T.lean.k))<1e-9;});
+  add('แต่งรถ: กริปตามมุมเอน = ×1 ต่ำกว่ามุมที่ไหล่ยางเริ่มรับ แล้วลดลงเรื่อย ๆ ไม่เพิ่มกลับ ถึง 1 − k ที่ขอบ (ทุกยาง)','ถูกต้องทุกยาง',leanOK?'ถูกต้อง':'ผิดปกติ',leanOK);
+  const lm=id=>{const T=TYRES[id];return bldLeanMax(T,SURF[0].mu*T.mu[0],1);},lS=lm('sport'),lK=lm('slick'),lRd=lm('road');
+  add('แต่งรถ: มุมเอนสูงสุดบนถนนแห้ง (รวมไหล่ยางเสียกริป) สปอร์ต 40–55° · สลิก ไม่เกิน 65° ของ MotoGP จริง (MotoGP.com) · สลิก > สปอร์ต > ถนน','สปอร์ต 40–55° · สลิก ≤ 65°','ถนน '+lRd.toFixed(1)+' · สปอร์ต '+lS.toFixed(1)+' · สลิก '+lK.toFixed(1)+'°',lS>=40&&lS<=55&&lK<=65&&lK>lS&&lS>lRd);
+  const sv={ay:S.ay,ayT:S.ayT,ayMu:S.ayMu,leanK:S.leanK};
+  S.ay=.6*.92*1.25*G0;S.ayT=S.time;S.ayMu=1.25;S.leanK=1;bldGripStep();const c6=GK_c;
+  S.ay=0;bldGripStep();const c0=GK_c;
+  S.ay=sv.ay;S.ayT=sv.ayT;S.ayMu=sv.ayMu;S.leanK=sv.leanK;bldGripStep();
+  add('แต่งรถ: วงกลมแรงเสียดทาน — ไม่มีแรงข้าง = ×1 พอดี · แรงข้าง 60% ของขีด → แรงตามยางเหลือ √(1 − 0.6²) = 80%','1.000 · 0.800',c0.toFixed(3)+' · '+c6.toFixed(3),c0===1&&Math.abs(c6-.8)<1e-9);
+  const tt=3*WM_TAU/60;
+  add('แต่งรถ: ผ้าอุ่นยางอุ่นแบบเอกซ์โปเนนเชียล ถึง 95% ของอุณหภูมิตั้งภายใน 45–60 นาที (Michelin ≥ 1 ชม. · คู่มือผ้าอุ่นแข่ง 45–60 นาที)','45–60 นาที',tt.toFixed(0)+' นาที',tt>=45&&tt<=60);
+  add('แต่งรถ: ช่วงอุณหภูมิผ้าอุ่นที่ตั้งได้ ครอบช่วง Michelin Power Slick 70–90 °C และยางสลิกเท่านั้นที่ใช้ผ้าอุ่นได้','ช่วง ≤ 70 ถึง ≥ 90 °C · สลิกเท่านั้น',WM_MIN+'–'+WM_MAX+' °C · '+(TYRE_IDS.filter(id=>TYRES[id].warm).join(',')),WM_MIN<=70&&WM_MAX>=90&&TYRE_IDS.filter(id=>TYRES[id].warm).join()==='slick');
   add('รถเดิม: กำลังที่ล้อในฟิสิกส์ขับขี่ (เพลาข้อเหวี่ยง × ETA '+ETA+') เทียบ dyno ล้อหลังจริง Cycle World R6 2018 (108.6 hp @13,890 rpm)','108.6 hp ± 5 %',hpW.toFixed(1)+' hp ('+bldSg((hpW/hpD-1)*100,1)+' %)',Math.abs(hpW/hpD-1)<.05);
 }
 /* ---------- สมการ (แท็บ "สมการและการตรวจสอบ") ---------- */
@@ -3966,6 +4146,15 @@ function bldEq(f){
    ['★ แรงดันลมยาง: กฎก๊าซ กริป แรงต้านการหมุน (เพิ่มใหม่)',
     'P_ร้อน(เกจ) = (P_เย็น + 101.3) × [1 + k·(T_ยาง − T_อากาศ) ÷ (T_อากาศ + 273.15)] − 101.3      (กฎก๊าซอุดมคติ ปริมาตรคงที่ · kPa · k หลัง 0.48 / หน้า 0.36 ปรับให้ตรงเป้าหมายลมร้อนของ Michelin = EST)\nd = P_ร้อน ÷ P_ร้อนที่เหมาะ − 1 ;  กริป ×= (1 − c_p·d²) ÷ (1 − c_p·d₀²)      (d₀ = ค่าเดียวกันของลมตามผู้ผลิต → ตามผู้ผลิต = ×1 พอดี · c_p: ถนน 0.7 · สปอร์ต 0.9 · สลิก 1.6 = EST)\nแรงต้านการหมุน ×= (0.45·P_หน้า ÷ P₀,หน้า + 0.55·P_หลัง ÷ P₀,หลัง)^−0.4      (เลขชี้กำลัง −0.4 = Michelin ยางรถยนต์นั่ง อ้างใน Chalmers 2021 · ใช้กับมอเตอร์ไซค์ = EST)\nลมอ่อน → แรงต้านการหมุนสูงขึ้น → ความร้อนที่ยางสะสมเร็วขึ้นตามไปด้วย (ใช้ค่า crr ตัวเดียวกับสมการความร้อนของยาง)',
     `ลมเย็น หน้า/หลัง ${TP.f}/${TP.r} kPa (${bldPsi(TP.f)}/${bldPsi(TP.r)} psi) · แนะนำ ${T.p0.f}/${T.p0.r} kPa · ตอนนี้ตัวคูณกริป หน้า ${f(BP_gf,3)} หลัง ${f(BP_gr,3)} · แรงต้านการหมุน ×${f(BP_rr,3)} · ${BP_on?'ลมถูกปรับ':'ลมตามผู้ผลิต (ไม่เปลี่ยนฟิสิกส์)'}`],
+   ['★ ยางสึก (เพิ่มใหม่)',
+    'dW = ds ÷ (1000·L) × (1 + 30·u² + 100·u⁶ + 5000·ไถล) × ตัวคูณความร้อน × ตัวคูณลมยาง × (μ_พื้นผิว ÷ μ_แห้ง)      (ds = ระยะที่ผิวยางเคลื่อนที่ ม. · L = อายุยางหลังเมื่อวิ่งตรงเรียบ ๆ กม. · ยางหน้า ×0.5)\nu² = (F_ยาว ÷ (μN·c))² + u_ข้าง²  — วงกลมแรงเสียดทาน (1 = ขีดจำกัด) ;  ไถล = clamp(|slip| − 0.12, 0, 1)\nกริป ×= 1 − k_แห้ง·x^1.5 (ถนนแห้ง/ลื่น) หรือ 1 − k_เปียก·x (ถนนเปียก) ,  x = (W − 0.1) ÷ 0.9 ;  W ≤ 0.1 → ×1 พอดี\nหลักยึด: สปอร์ต u = 0.25 → ≈ 4,000 กม. (SlashGear 2,500 ไมล์) · สลิกที่ความเร็วสนาม → ≈ 115 กม. (MotoGP.com 110–120 กม.)',
+    `ยาง ${T.en}: L = ${T.life.toLocaleString()} กม. · สึกหลัง ${f(WEAR.r*100,1)}% หน้า ${f(WEAR.f*100,1)}% · กริปที่เสีย แห้ง −${f((1-bldWearK(WEAR.r,T,0))*100,1)}% เปียก −${f((1-bldWearK(WEAR.r,T,1))*100,1)}% · อายุที่ u=0.25 ≈ ${f(bldWearLife(T,.25),0)} กม. · สนามเร็ว ≈ ${f(bldWearRace(T),0)} กม.`],
+   ['★ กริปตามมุมเอน + วงกลมแรงเสียดทาน (เพิ่มใหม่)',
+    'K(φ) = 1 − k·clamp((φ − a) ÷ (b − a), 0, 1)²      (ไหล่ยางเริ่มรับที่ a ขอบหน้ายางที่ b เสียกริป k ที่ขอบ — EST)\nขีดเอน: tan φ = 0.92·μ·K(φ)·√(1 − a_x²/(μg)²)      (แก้ด้วยการวนซ้ำ ; a_x = ความเร่ง/หน่วงตามยาว)\nความจุตามยาวที่เหลือ (เร่ง/เบรกขณะเอน) = μ·N·√(1 − u²) ,  u = a_y ÷ (0.92·μ_ข้าง·g)      (ขับตรงหรือโหมดตัวเลข → ×1 พอดี)\nความร้อนยางจากการเลี้ยว = ½·0.56·M·a_y·v·(0.012 + 0.035·u²)',
+    `ยาง ${T.en}: ไหล่ยางเริ่มรับที่ ${T.lean.a}° ขอบ ${T.lean.b}° เสียกริป ${f(T.lean.k*100,0)}% · มุมเอนสูงสุดบนถนนแห้ง = ${f(bldLeanMax(T,tyreSurf(0),(bldWearK(WEAR.f,T,0)+bldWearK(WEAR.r,T,0))/2),1)}° · ตอนนี้ตัวคูณตามยาว หลัง ${f(GK_kR,3)} หน้า ${f(GK_kF,3)} (วงกลม ×${f(GK_c,3)})`],
+   ['★ ผ้าอุ่นยางสลิก (เพิ่มใหม่)',
+    'T_ยาง(t) = T_ตั้ง − (T_ตั้ง − T₀)·e^(−t/τ) ,  τ = 17 นาที → ถึง 95% ที่ 51 นาที (Michelin: ≥ 1 ชม. · คู่มือผ้าอุ่นแข่ง: 45–60 นาที)\nช่วงตั้ง 70–90 °C (Michelin Power Slick) ; ลมเย็นตั้งที่อุณหภูมิอากาศ → ลมร้อนตามกฎก๊าซเมื่อยางอุ่น\nขณะติดผ้าอุ่น: ไม่คิดการระบายความร้อนของยาง ; ถอดเองเมื่อ v ≥ 0.5 ม./วิ',
+    `ผ้าอุ่น ${T.warm?(WM.on?'เปิด '+WM.t+' °C':'ปิด (ตั้ง '+WM.t+' °C)'):'ใช้กับสลิกเท่านั้น'} · ยางหลังตอนนี้ ${f(S.tyT,0)} °C · เต็มกริปที่ ${T.win.full} °C`],
    ['★ ลูกสูบ: กำลังอัด แรงเสียดทาน แรงเฉื่อย (เพิ่มใหม่)',
     'แรงบิด × [(1 − (CR+ΔCR)^−0.3) ÷ (1 − CR^−0.3)]^0.7      (วัฏจักร Otto, ใช้จริง 70%)\nขอบน็อก −1.5°/CR ,  ไทม์มิ่งที่เหมาะ +1°/CR\nΔFMEP_ลูกสูบ = dF·(0.4 + 0.6·rpm/12000) + dFc·clamp((60 − ECT)/40, 0, 1)      (บาร์)\nΔT_เสียดทาน = ΔFMEP·10⁵·V_d·10⁻⁶ ÷ 4π      (หักจากแรงบิดทุกโหลด; ความร้อนเพิ่มเข้าน้ำมัน)\nF_เฉื่อย,สูงสุด = m·r·ω²·(1 + r/L)      (m = ลูกสูบ+แหวน+สลัก + ปลายก้านสูบที่แกว่ง)',
     `ลูกสูบ ${P.en}: CR = ${f(SETUP.cr,2)} · แรงเฉื่อยที่ ${LIMIT.toLocaleString()} rpm = ${f(pistonPeakForce(P,LIMIT)/1000,2)} kN · ΔT เสียดทานที่ 10,000 rpm = ${f(bldFric({pis:P,oil:OILS.semi,disp:SETUP.disp},10000,EOT_REF,90),3)} N·m`],
@@ -4040,7 +4229,7 @@ function parseMapImport(text){
 function gearPayload(){
   const p=$('#gearPreset').value;
   const ov={intake:{...OV.intake},fuel:{...OV.fuel},exhaust:{...OV.exhaust},valve:{...OV.valve}};
-  return{version:4,...gearSnapshot(),preset:GEAR_PRESET_KEYS.includes(p)?p:'custom',maps,parts:{sel:{...SEL},grade:GRADE,trim:TRIM,view:VIEW,tp:{f:TP.f,r:TP.r}},ov,ecu:{ign:ECUT.ign,fc:ECUT.fc,revOn:ECUT.revOn,rev:ECUT.rev}};
+  return{version:4,...gearSnapshot(),preset:GEAR_PRESET_KEYS.includes(p)?p:'custom',maps,parts:{sel:{...SEL},grade:GRADE,trim:TRIM,view:VIEW,tp:{f:TP.f,r:TP.r},wear:{t:SEL.tyre,f:+WEAR.f.toFixed(5),r:+WEAR.r.toFixed(5)},wt:WM.t},ov,ecu:{ign:ECUT.ign,fc:ECUT.fc,revOn:ECUT.revOn,rev:ECUT.rev}};
 }
 function validatePhysicalOverrides(data){
   if(!data||typeof data!=='object'||Array.isArray(data))return null;
@@ -4082,7 +4271,7 @@ function loadGearTune(){
     if(vm)maps=vm;else if(d.maps)note='โหลดอัตราทดแล้ว แต่แผนที่ ECU ในเซฟไม่ถูกต้อง จึงใช้แผนที่เดิมต่อ';
     resetPhysicalOverrides();
     if(ov){for(const k of Object.keys(OV))Object.assign(OV[k],ov[k]);}else if(d.ov!==undefined)note='โหลดข้อมูลหลักแล้ว แต่ค่า Manual override ในเซฟไม่ถูกต้อง จึงคืนค่าชิ้นส่วน';
-    if(validParts(d.parts)){Object.assign(SEL,{piston:'oem',oil:'semi',tyre:'sport'},d.parts.sel);bldFixSel();bldLoadTp(d.parts.tp);   /* เซฟเก่าไม่มีชิ้นส่วนแต่งรถ/แรงดันลม = ชุดโรงงาน */GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
+    if(validParts(d.parts)){Object.assign(SEL,{piston:'oem',oil:'semi',tyre:'sport'},d.parts.sel);bldFixSel();bldLoadTp(d.parts.tp);bldLoadWear(d.parts.wear);bldLoadWt(d.parts.wt);   /* เซฟเก่าไม่มีชิ้นส่วนแต่งรถ/แรงดันลม/การสึก = ชุดโรงงาน ยางใหม่ */GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
     $('#gearPreset').value=GEAR_PRESET_KEYS.includes(d.preset)?d.preset:'custom';
     gearDeleted=false;gearTouched=true;updateGearUI();applySetup();
     lastGearJson=JSON.stringify(gearPayload());$('#saveStatus').textContent=note;return true;
@@ -4100,7 +4289,7 @@ function resetGearTune(){
 /* Delete Save wipes the whole tune (maps, parts, trims, overrides), otherwise the next edit would autosave the old tune again */
 function resetAllTune(){
   maps={afr:clone(FAFR),ign:clone(FIGN)};ECUT.ign=0;ECUT.fc=0;ECUT.revOn=false;ECUT.rev=16000;
-  Object.assign(SEL,SEL_FACTORY);bldTpDefault();GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();S.stress=0;
+  Object.assign(SEL,SEL_FACTORY);bldTpDefault();bldWearReset();WM.on=false;WM.t=80;GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();S.stress=0;
   syncEcuUI();applySetup();renderMap();if(typeof syncPhysInputs==='function')syncPhysInputs();
 }
 function deleteGearSave(){
@@ -7036,7 +7225,8 @@ function createRide(W) {
     const k = W.kappa(RD.s); RD.kappa = k;
     const lim = W.limits(RD.s);
     const surfIdx = Math.min(2, Math.max(S.surf | 0, W.surf(RD.s, RD.d)));
-    const mu = Math.max(.15, tyreSurf(surfIdx) * tyreMu(S.tyT) * (typeof bldPressMu === 'function' ? bldPressMu() : 1));
+    const mu = Math.max(.15, tyreSurf(surfIdx) * tyreMu(S.tyT) * (typeof bldPressMu === 'function' ? bldPressMu() : 1) * (typeof bldGripLat === 'function' ? bldGripLat(surfIdx, RD.phi) : 1));
+    S.ayMu = mu; S.leanK = typeof bldLeanK === 'function' ? bldLeanK(TYRE, RD.phi) : 1;   /* lateral grip incl. wear + shoulder loss, read by the friction circle in step() */
     const al = clampr((S.accS || 0) / (mu * G), -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
     const den = Math.max(.25, 1 - k * RD.d), ds0 = v * Math.cos(RD.e) / den;
     let cmd = 0, need = 0;
