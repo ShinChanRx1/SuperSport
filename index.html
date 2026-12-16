@@ -2007,7 +2007,7 @@ function mulAt(su,rpm){const x=clamp(rpm/500,0,MN-1.001),i=x|0;return su.m[i]+(s
    และ "ผลต่าง" ทุกตัวถูกวัดเทียบกับชุดนั้น → เมื่อใช้ชุดโรงงาน ค่าทุกตัวเท่ากับ 0 / ×1 พอดี แบบจำลองเดิมจึงให้ผลเหมือนเดิมทุกบิต
    ป้ายที่มา: CALC = คำนวณจากสูตร · EST = ค่าประมาณตามหลักวิศวกรรม/ค่าทั่วไปของชั้นผลิตภัณฑ์ (ไม่ใช่สเปกแบรนด์ใด) · REF = สเปกอ้างอิง
    ที่มาของ REF (ตรวจเมื่อ 2026-12): R6 เดิม: กำลังอัด 13.1:1 · 67×42.5 มม. · ยาง 120/70 และ 180/55 ZR17 (Yamaha EU Technical Specs 2017) · ลูกสูบฟอร์จน้ำหนักเบา + เกียร์ 2.583/2.000/1.667/1.444/1.286/1.150 (Wikipedia: Yamaha YZF-R6) ·
-   น้ำมัน = เอกสารข้อมูลผลิตภัณฑ์ Motul (ความหนืด 40/100 °C) · เกณฑ์ JASO (ช่วง DFI) · ผลความหนืดต่อแรงเสียดทาน = National Academies 2015 (ลดความหนืด 25% ≈ เสียดทานเครื่อง −2.5%) ·
+   น้ำมัน = เอกสารข้อมูลผลิตภัณฑ์ Motul (ความหนืด 40/100 °C) · เกณฑ์ JASO (ช่วง DFI) · ผลความหนืดต่อแรงเสียดทาน = ตรวจลำดับขนาดกับ National Academies 2015 (0W-20 ลดเชื้อเพลิง 0.5–1.0% บนวงจร EPA · แรงเสียดทาน −10% ≈ เชื้อเพลิง −2.2%) ·
    ยางแข่ง = MotoGP.com (ยางทำงาน ≈80–120 °C) · ขนาดสลิก 120/70 R17 หน้า, 200/60 R17 หลัง = โบรชัวร์ยางแข่ง Michelin 2024 (Power Performance Slick) · กริปยางสปอร์ต μ สูงสุด ≈1.2 = SAE 2010-01-0054 · ลูกสูบชุดแต่ง 67 มม. = EDR/CP 13.2:1, Wiseco 13.4:1
    แรงดันลมยาง: เย็นแนะนำ 250/290 kPa = คู่มือ Yamaha R6 · สลิก 30.5/18.9 psi (เป้าร้อน 6 รอบ 33.4–36.3/21.8–24.7 psi) = โบรชัวร์ยางแข่ง Michelin 2024 · แรงดันร้อน = กฎก๊าซ (ฟิสิกส์)
    ===================================================================================================================== */
@@ -2158,38 +2158,79 @@ function pistonPeakForce(p,rpm){
 }
 
 /* ------------------------------------------------- น้ำมันเครื่อง ------------------------------------------------- */
-/* kv40, kv100 = ความหนืดจลน์ (cSt) ที่ 40/100 °C → กราฟความหนืด-อุณหภูมิตามสูตร Walther (ASTM D341) · s = ตัวคูณ "ความหนืดที่ใช้คิดแรงเสียดทาน" (ยิ่งหนืดยืดได้ยิ่งถูกเฉือนบางตอนรอบสูง)
+/* kv40, kv100 = ความหนืดจลน์ (cSt) ที่ 40/100 °C จากใบข้อมูลผลิตภัณฑ์ Motul → กราฟความหนืด-อุณหภูมิตามสูตร Walther (ASTM D341)
+   hths = ความหนืดที่อัตราเฉือนสูง 150 °C (mPa·s, ASTM D4741/D4683) = ความหนืดที่ฟิล์มในแบริ่งและแหวนรับจริง · hE = true เมื่อเป็นค่าประมาณ (ใบข้อมูลไม่ระบุ → ใช้ 0.876 × ความหนืดแบบนิวโทเนียน 150 °C ตามอัตราส่วนเฉลี่ยของน้ำมัน 4 รุ่นที่มีค่า HTHS จริง)
+   rho = ความหนาแน่น 20 °C (g/mL) · floor = ขอบล่างของ KV100 ของเกรด SAE J300 (เฉือนจนต่ำกว่านี้ = หลุดเกรด) → lmax = ความหนืดที่เสียได้สูงสุดจากการเฉือนถาวร
    fm = ตัวคูณแรงเสียดทานขอบเขต (สารลดเสียดทาน/เอสเทอร์) · tmax = อุณหภูมิน้ำมันที่เริ่มเสื่อมจนทำร้ายเครื่อง (°C) · clutch = ตัวคูณแรงเสียดทานของคลัตช์เปียก (JASO MA2 = 1; MB ≈ 0.45 = กึ่งกลางช่วง DFI ของ MB 0.5–1.45 ÷ MA2 1.8–2.5) */
 const OILS={
-  mineral:{id:'mineral',n:'น้ำมันแร่ 20W-50',en:'MINERAL 20W-50 · MA2',grade:'20W-50',jaso:'MA2',kv40:178,kv100:19.5,s:.85,fm:1.00,tmax:132,clutch:1,
-    d:'ถูกและหนืด ฟิล์มหนา แรงดันดี แต่เสียดทานสูง เครื่องวอร์มช้า และเสื่อมสภาพเร็วเมื่อร้อนจัด'},
-  semi:{id:'semi',n:'กึ่งสังเคราะห์ 10W-40 (ของเดิม)',en:'SEMI-SYN 10W-40 · MA2',grade:'10W-40',jaso:'MA2',kv40:92.3,kv100:13.9,s:.80,fm:1.00,tmax:140,clutch:1,
-    d:'น้ำมันมาตรฐานของรถจักรยานยนต์ ใช้ค่าเดิมของเกมทุกประการ'},
-  synth:{id:'synth',n:'สังเคราะห์แท้ 5W-40',en:'FULL-SYN 5W-40 · MA2',grade:'5W-40',jaso:'MA2',kv40:82.2,kv100:13.6,s:.84,fm:.93,tmax:148,clutch:1,
-    d:'ไหลคล่องตอนเย็น เสียดทานขอบเขตต่ำกว่า และทนความร้อนกว่าน้ำมันกึ่งสังเคราะห์ เกือบเท่าเดิมตอนร้อน'},
-  race:{id:'race',n:'สังเคราะห์เอสเทอร์ 10W-50',en:'ESTER 10W-50 · MA2',grade:'10W-50',jaso:'MA2',kv40:117.8,kv100:17.9,s:.90,fm:.88,tmax:152,clutch:1,
-    d:'ฟิล์มแข็งแรงทนอุณหภูมิ 150 °C เสียดทานขอบเขตต่ำสุด แต่หนืดกว่าเดิมตอนร้อน จึงกินกำลังนิดหน่อย เหมาะกับการใช้งานหนักต่อเนื่อง'},
-  thin:{id:'thin',n:'ประหยัดพิเศษ 0W-20 (น้ำมันรถยนต์)',en:'THIN 0W-20 · CAR OIL',grade:'0W-20',jaso:'MB',jasoTxt:'ไม่มี JASO (รถยนต์)',kv40:45.2,kv100:8.4,s:.92,fm:.88,tmax:128,clutch:.45,
-    d:'บางมาก แรงเสียดทานต่ำสุด ได้กำลังเพิ่ม แต่เป็นสูตรรถยนต์ (API SQ / ILSAC GF-7A ไม่มีตรา JASO มีสารลดเสียดทานสูง) คลัตช์เปียกลื่นเมื่อแรงบิดสูง แรงดันตกเมื่อร้อน และทนความร้อนน้อยที่สุด'}
+  mineral:{id:'mineral',n:'น้ำมันแร่ 20W-50',en:'MINERAL 20W-50 · MA2',grade:'20W-50',jaso:'MA2',kv40:178,kv100:19.5,rho:.881,hths:0,floor:16.3,fm:1.00,tmax:132,clutch:1,
+    d:'ถูกและหนืด ฟิล์มหนา แรงดันดี แต่เสียดทานสูง เครื่องวอร์มช้า และเสื่อมสภาพเร็วเมื่อร้อนจัด (Motul 3000 20W-50: แร่, API SM, JASO MA2)'},
+  semi:{id:'semi',n:'กึ่งสังเคราะห์ 10W-40 (ของเดิม)',en:'SEMI-SYN 10W-40 · MA2',grade:'10W-40',jaso:'MA2',kv40:91.6,kv100:13.9,rho:.862,hths:3.8,floor:12.5,fm:1.00,tmax:140,clutch:1,
+    d:'น้ำมันมาตรฐานของรถจักรยานยนต์ ใช้ค่าเดิมของเกมทุกประการ (อ้างอิง Motul 5100 10W-40: HTHS 3.8, API SP, JASO MA2)'},
+  synth:{id:'synth',n:'สังเคราะห์แท้ 5W-40',en:'FULL-SYN 5W-40 · MA2',grade:'5W-40',jaso:'MA2',kv40:82.2,kv100:13.6,rho:.850,hths:3.8,floor:12.5,fm:.93,tmax:148,clutch:1,
+    d:'ไหลคล่องตอนเย็น เสียดทานขอบเขตต่ำกว่า และทนความร้อนกว่าน้ำมันกึ่งสังเคราะห์ เกือบเท่าเดิมตอนร้อน (Motul 7100 5W-40: เอสเทอร์ 100%, HTHS 3.8)'},
+  race:{id:'race',n:'สังเคราะห์เอสเทอร์ 10W-50',en:'ESTER 10W-50 · MA2',grade:'10W-50',jaso:'MA2',kv40:118.1,kv100:17.9,rho:.852,hths:0,floor:16.3,fm:.88,tmax:152,clutch:1,
+    d:'ฟิล์มแข็งแรงทนอุณหภูมิ 150 °C เสียดทานขอบเขตต่ำสุด แต่หนืดกว่าเดิมตอนร้อน จึงกินกำลังนิดหน่อย เหมาะกับการใช้งานหนักต่อเนื่อง (Motul 7100 10W-50: เอสเทอร์ 100%)'},
+  thin:{id:'thin',n:'ประหยัดพิเศษ 0W-20 (น้ำมันรถยนต์)',en:'THIN 0W-20 · CAR OIL',grade:'0W-20',jaso:'MB',jasoTxt:'ไม่มี JASO (รถยนต์)',kv40:45.2,kv100:8.4,rho:.840,hths:2.6,hE:true,floor:5.6,fm:.88,tmax:128,clutch:.45,
+    d:'บางมาก แรงเสียดทานต่ำสุด ได้กำลังเพิ่ม แต่เป็นสูตรรถยนต์ (API SQ / ILSAC GF-7A ไม่มีตรา JASO มีสารลดเสียดทานสูง) คลัตช์เปียกลื่นเมื่อแรงบิดสูง แรงดันตกเมื่อร้อน และไม่ได้รับรองความทนการเฉือนของเกียร์มอเตอร์ไซค์'}
 };
 const OIL_IDS=['mineral','semi','synth','race','thin'];
-(function(){const f=v=>Math.log10(Math.log10(v+.7)),l1=Math.log10(313.15),l2=Math.log10(373.15);
-  for(const k in OILS){const o=OILS[k],x1=f(o.kv40),x2=f(o.kv100);o.B=(x1-x2)/(l2-l1);o.A=x1+o.B*l1;}})();
-const oilNu=(o,T)=>Math.pow(10,Math.pow(10,o.A-o.B*Math.log10(clamp(T,-30,180)+273.15)))-.7;   /* ความหนืดจลน์ (cSt) ที่อุณหภูมิ T °C */
-const oilEta=(o,T)=>o.s*oilNu(o,T);
-const bldOilP=(o,T)=>o===OILS.semi?1:Math.pow(oilEta(o,T)/oilEta(OILS.semi,T),.5);         /* ตัวคูณแรงดันน้ำมันเทียบน้ำมันเดิม (ความหนืด^0.5) */
-const bldCrank=(o,T)=>o===OILS.semi?1:1+.5*clamp((40-T)/30,0,1)*(oilNu(o,T)/oilNu(OILS.semi,T)-1);   /* เวลาหมุนสตาร์ทเครื่องเย็น */
+const OIL_HR=.876,OIL_Q=.6,OIL_D0=1500,OIL_INT=10000,OIL_QK=100,OIL_MAX=60000;
+/* OIL_HR = HTHS ÷ ความหนืดนิวโทเนียน 150 °C (Walther×ρ): วัดจากน้ำมัน 4 รุ่นที่มี HTHS จริง = .868 · .870 · .875 · .890 (เฉลี่ย .876) · OIL_Q = KV40 เสียเป็นสัดส่วนเท่าไรของ KV100 ที่เสีย (EST) ·
+   OIL_D0 = ระยะที่ความหนืดเสีย 63% ของขีดจำกัดการเฉือน (EST) · OIL_INT = ช่วงเปลี่ยนน้ำมันของ R6 ตามคู่มือ Yamaha ยุโรป · OIL_QK = ฟิสิกส์ใช้อายุน้ำมันเป็นขั้นละ 100 กม. */
+const oilWal=(kv40,kv100)=>{const f=v=>Math.log10(Math.log10(v+.7)),l1=Math.log10(313.15),l2=Math.log10(373.15),x1=f(kv40),x2=f(kv100),B=(x1-x2)/(l2-l1);return{A:x1+B*l1,B};};
+const oilRho=(o,T)=>o.rho*(1-7e-4*(clamp(T,-30,180)-20));       /* ความหนาแน่น g/mL ที่ T °C (สัมประสิทธิ์การขยายตัว 7×10⁻⁴ /K — EST) */
+(function(){
+  for(const k in OILS){const o=OILS[k],w=oilWal(o.kv40,o.kv100);o.A=w.A;o.B=w.B;
+    o.eN=oilRho(o,150)*(Math.pow(10,Math.pow(10,o.A-o.B*Math.log10(423.15)))-.7);   /* ความหนืดแบบนิวโทเนียนที่ 150 °C (mPa·s) */
+    if(!(o.hths>0)){o.hths=+(OIL_HR*o.eN).toFixed(1);o.hE=true;}
+    o.hr=o.hths/o.eN;o.lmax=(o.kv100-o.floor)/o.kv100;}
+})();
+let OIL_L=0,OIL_KM=0,OIL_KS=0,OIL_T=0;                           /* OIL_L = สัดส่วนความหนืด 100 °C ที่เสียไปจากการเฉือน (น้ำมันที่ติดตั้ง) · OIL_KM = กม. ที่ใช้ไปกับน้ำมันชุดนี้ */
+const OIL_NOW={o:OILS.semi,A:OILS.semi.A,B:OILS.semi.B};         /* พารามิเตอร์ Walther ของน้ำมันที่ติดตั้ง ณ อายุปัจจุบัน */
+const oilNuF=(o,T)=>Math.pow(10,Math.pow(10,o.A-o.B*Math.log10(clamp(T,-30,180)+273.15)))-.7;        /* ความหนืดจลน์ (cSt) น้ำมันใหม่ที่ T °C */
+const oilNu=(o,T)=>{const p=o===OIL_NOW.o?OIL_NOW:o;return Math.pow(10,Math.pow(10,p.A-p.B*Math.log10(clamp(T,-30,180)+273.15)))-.7;};   /* น้ำมันที่ติดตั้ง = ตามอายุ (เฉือนแล้ว) */
+const oilW=T=>clamp((T-40)/60,0,1);                              /* น้ำหนักของการบางตัวจากอัตราเฉือนสูง: 0 ที่ ≤40 °C → 1 ที่ ≥100 °C (EST) */
+const oilEtaF=(o,T)=>oilRho(o,T)*oilNuF(o,T)*Math.pow(o.hr,oilW(T));   /* ความหนืดไดนามิกที่อัตราเฉือนสูง (mPa·s) น้ำมันใหม่ */
+const oilEta=(o,T)=>oilRho(o,T)*oilNu(o,T)*Math.pow(o.hr,oilW(T));     /* เช่นเดียวกัน แต่ตามอายุน้ำมันที่ติดตั้ง */
+const bldOilRef=o=>o===OILS.semi&&(OIL_L===0||OIL_NOW.o!==o);          /* น้ำมันอ้างอิงของเกม (ใหม่) → ผลต่างทุกอย่าง = 0 พอดี */
+const bldOilP=(o,T)=>bldOilRef(o)?1:Math.pow(oilEta(o,T)/oilEtaF(OILS.semi,T),.5);         /* ตัวคูณแรงดันน้ำมันเทียบน้ำมันเดิม (ความหนืดที่อัตราเฉือนสูง^0.5) */
+const bldCrank=(o,T)=>bldOilRef(o)?1:1+.5*clamp((40-T)/30,0,1)*(oilNu(o,T)/oilNuF(OILS.semi,T)-1);   /* เวลาหมุนสตาร์ทเครื่องเย็น (เย็น = ยังไม่บางตัวจากการเฉือน) */
+const bldHths=()=>{const o=OIL_NOW.o;return o.hr*oilRho(o,150)*oilNu(o,150);};                 /* HTHS ของน้ำมันที่ติดตั้ง ณ อายุปัจจุบัน (mPa·s) */
+function bldOilAged(o,km){                                       /* น้ำมัน o ที่ใช้มาแล้ว km กม. → {L: ส่วนที่เสีย, A, B: พารามิเตอร์ Walther หลังเฉือน} (ขั้นละ 100 กม.) */
+  const kq=Math.floor(km/OIL_QK)*OIL_QK,L=o.lmax*(1-Math.exp(-kq/OIL_D0));   /* เฉือนแบบอิ่มตัว: เสียเร็วช่วงแรกแล้วชะลอ จนถึงขอบเกรด SAE J300 */
+  if(!(L>0))return{L:0,A:o.A,B:o.B};
+  const w=oilWal(o.kv40*(1-OIL_Q*L),o.kv100*(1-L));return{L,A:w.A,B:w.B};
+}
+function bldOilRefresh(){
+  const o=OILS[SEL.oil]||OILS.semi,a=bldOilAged(o,OIL_KM);
+  OIL_L=a.L;OIL_NOW.o=o;OIL_NOW.A=a.A;OIL_NOW.B=a.B;
+}
+function bldOilSave(){clearTimeout(OIL_T);OIL_T=setTimeout(()=>{try{saveGearTune(false);}catch(e){}},800);}
+function bldOilStep(dt,v){
+  if(!(v>0))return;
+  const p=OIL_KM;OIL_KM=Math.min(OIL_MAX,OIL_KM+v*dt/1000);
+  if(Math.floor(OIL_KM/OIL_QK)!==Math.floor(p/OIL_QK))bldOilRefresh();
+  if(Math.abs(OIL_KM-OIL_KS)>=2){OIL_KS=OIL_KM;bldOilSave();}
+}
+function bldOilReset(){OIL_KM=0;OIL_KS=0;bldOilRefresh();}
+const KN_PER_RON=.375;   /* องศาขอบน็อกต่อ 1 RON: ตารางเกรดของเกม 91→95 = 1.5° ต่อ 4 RON (EST · National Academies 2015: 91→95 RON รองรับ CR เพิ่มราว 2 หน่วย = 2 RON/CR — ต่ำกว่าที่เกมใช้ 4 RON/CR) */
+const bldRonReq=su=>95-(su.kmargin-(GRADES.find(g=>g.id===su.grade)||GRADES[1]).k)/KN_PER_RON;   /* RON ขั้นต่ำที่คงขอบน็อกเท่ารถเดิม (เดิม = 95) */
+function bldLoadOil(w){
+  const o=(w&&typeof w==='object'&&!Array.isArray(w))?w:{},ok=o.t===SEL.oil;
+  OIL_KM=ok&&typeof o.km==='number'&&Number.isFinite(o.km)?clamp(o.km,0,OIL_MAX):0;OIL_KS=OIL_KM;bldOilRefresh();
+}
 
 /* ผลต่างแรงเสียดทานของเครื่อง (FMEP, บาร์) ของลูกสูบ+น้ำมันที่ติดตั้ง เทียบชุดโรงงาน — + = เสียดทานมากขึ้น
    ฐาน = Chen-Flynn ที่โหลด ~10 บาร์ · แบ่งเป็นส่วนขอบเขต b (ลดลงตามรอบ), ส่วนฟิล์มไฮโดรไดนามิก h ∝ η^0.5, ส่วนกวน/ปั๊ม c ∝ η^0.3 */
 function bldFmep(su,rpm,eot,ect){
   const p=su.pis,o=su.oil;
-  if(!p||!o||(p===PISTONS.oem&&o===OILS.semi))return 0;
-  const sp=.085*rpm/60,fb=.45*(.62+.09*sp+.0009*sp*sp);   /* ส่วนของแรงเสียดทานเครื่องที่ไวต่อน้ำมัน ≈ 45% ของ Chen-Flynn (ที่เหลือเป็นแรงเสียดทานเชิงกลที่น้ำมันไม่เปลี่ยน) → น้ำมันเบา 0W-20 ได้ ≈ +1.5% ที่รอบสูง / น้ำมันหนืด 20W-50 เสีย ≈ 1.3% ตรงกับผลไดโนที่รายงานทั่วไป (1–2%) */
+  if(!p||!o||(p===PISTONS.oem&&bldOilRef(o)))return 0;
+  const sp=.085*rpm/60,fb=.45*(.62+.09*sp+.0009*sp*sp);   /* ส่วนของแรงเสียดทานเครื่องที่ไวต่อน้ำมัน ≈ 45% ของ Chen-Flynn (ที่เหลือเป็นแรงเสียดทานเชิงกลที่น้ำมันไม่เปลี่ยน) → ความไวแรงเสียดทานรวมต่อความหนืด ≈ 0.11–0.16% ต่อ 1% (วัดจากโค้ดที่ 3,000–14,000 รอบ) (NAS 2015 ย้อนคำนวณ 0.07–0.18%) → กำลังสูงสุด 0W-20 ≈ +1.9% / 20W-50 แร่ ≈ −1.6% (ค่าประมาณ ไม่ยืนยันด้วยไดโนจริง) */
   let d=p.dF*(.4+.6*rpm/12000);
   if(p.dFc)d+=p.dFc*clamp((60-ect)/40,0,1);
-  if(o!==OILS.semi){
-    const b=.45-.25*clamp(rpm/16000,0,1),c=.12,h=1-b-c,rv=oilEta(o,eot)/oilEta(OILS.semi,eot);
+  if(!bldOilRef(o)){
+    const b=.45-.25*clamp(rpm/16000,0,1),c=.12,h=1-b-c,rv=oilEta(o,eot)/oilEtaF(OILS.semi,eot);
     d+=fb*(b*(o.fm-1)+h*(Math.pow(rv,.5)-1)+c*(Math.pow(rv,.3)-1));
   }
   return d;
@@ -2197,15 +2238,30 @@ function bldFmep(su,rpm,eot,ect){
 const bldFric=(su,rpm,eot,ect)=>{const d=bldFmep(su,rpm,eot,ect);return d===0?0:d*1e5*su.disp*1e-6/(4*Math.PI);};   /* แรงบิดเสียดทานที่เปลี่ยน (N·m) */
 
 /* ------------------------------------------------- ชุดเกียร์ + สเตอร์ ------------------------------------------------- */
-/* ratios = อัตราทดรวมของแต่ละเกียร์ที่สเตอร์ 16/45 (เกียร์ × ไพรมารี × ทดปลาย) · qs = ตัวคูณเวลาตัดไฟควิกชิฟต์ */
-const GEARSETS=[
-  {id:'stock',n:'ชุดเกียร์เดิม (6 สปีด)',en:'STOCK 6-SPEED',ratios:GR.slice(1),qs:1,
-   d:'อัตราทดเดิมของ R6 เกียร์ 1 ยาวพอจะออกตัวแรง เกียร์ 6 ทดเกือบ 1:1 ที่ความเร็วปลาย'},
-  {id:'close',n:'เกียร์ใกล้ (Close-ratio แข่ง)',en:'CLOSE-RATIO · DOG',ratios:[14.36,11.34,9.44,8.22,7.35,6.70],qs:.75,
-   d:'ระยะห่างระหว่างเกียร์แคบลง รอบตกน้อยหลังเปลี่ยนเกียร์ รักษารอบอยู่ในช่วงแรงบิดสูง ตัวฟันเป็นแบบ dog ตัดไฟสั้นลง เกียร์ 1 ยาวกว่าเดิมเล็กน้อย'},
-  {id:'tall',n:'เกียร์ 6 โอเวอร์ไดรฟ์ (ทางไกล)',en:'6TH OVERDRIVE',ratios:[15.06,11.66,9.72,8.42,7.50,6.12],qs:1,
-   d:'เกียร์ 6 ยาวขึ้น 8.6% รอบเครื่องตอนวิ่งทางไกลต่ำลง เครื่องเงียบ ประหยัดน้ำมัน แต่เร่งแซงในเกียร์ 6 อืดลง'}
-];
+/* ratios = อัตราทดรวมของแต่ละเกียร์ที่สเตอร์ 16/45 (เกียร์ × ไพรมารี × ทดปลาย) · qs = ตัวคูณเวลาตัดไฟควิกชิฟต์ (ไม่มีข้อมูลผู้ผลิตว่าต่างจากเดิม → 1) */
+const GEARSETS=(function(){
+  /* ชุดเกียร์ GYTR ของ R6 (คู่มือชุดแต่ง Yamaha GYTR สำหรับ R6 ปี 2020 หน้า 37): จำนวนฟัน (เฟืองตาม ÷ เฟืองขับ) ของเกียร์ 1–6 · อัตราทดรวม = ฟันตาม÷ฟันขับ × ไพรมารี 85/41 × สเตอร์ 45/16
+     คำอธิบายสร้างจากตัวเลขจริงทั้งหมด (ไม่เขียนมือ): "ยาวขึ้น" = อัตราทดรวมน้อยกว่าเดิม (รอบต่ำลงที่ความเร็วเท่ากัน) · "สั้นลง" = มากกว่าเดิม · เท่าเดิม = ต่างไม่ถึง 0.3% */
+  const PRI=85/41,FD=45/16,ovr=z=>z.map(([a,b])=>a/b*PRI*FD),pc=(a,b)=>{const p=(a/b-1)*100;return Math.abs(p)<.05?'0.0':(p>0?'+':'−')+Math.abs(p).toFixed(1);},txt=z=>z.map(t=>t.join('/')).join(' · ');
+  const rng=a=>{const o=[];for(let i=0;i<a.length;){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i?a[i]+'–'+a[j]:''+a[i]);i=j+1;}return o.join(',');};
+  const diff=r=>{const s=[],t=[],q=[];r.forEach((x,i)=>{const p=(x/GR[i+1]-1)*100;(Math.abs(p)<.3?s:p<0?t:q).push(i+1);});
+    return[t.length?'เกียร์ '+rng(t)+' ยาวขึ้น':'',q.length?'เกียร์ '+rng(q)+' สั้นลง':'',s.length?'เกียร์ '+rng(s)+' เท่าเดิม':''].filter(Boolean).join(' · ');};
+  const drop=(a,b)=>((1-b/a)*100).toFixed(1);   /* รอบตกหลังเปลี่ยนเกียร์ขึ้น (%) = 1 − อัตราทดเกียร์ถัดไป ÷ เกียร์ปัจจุบัน */
+  const kit=(id,en,n,z)=>{const r=ovr(z);
+    return{id,n,en,teeth:z,ratios:r,qs:1,
+      d:'ชุดเกียร์ตรงตามคู่มือ Yamaha GYTR (ฟัน '+txt(z)+') · เทียบเกียร์เดิมที่สเตอร์ 16/45: เกียร์ 1 '+pc(r[0],GR[1])+'% · เกียร์ 2 '+pc(r[1],GR[2])+'% · เกียร์ 3 '+pc(r[2],GR[3])+'% · เกียร์ 4 '+pc(r[3],GR[4])+'% · เกียร์ 5 '+pc(r[4],GR[5])+'% · เกียร์ 6 '+pc(r[5],GR[6])+'% ('+diff(r)+') · ช่วงอัตราทดเกียร์ 1 ÷ เกียร์ 6 = '+(r[0]/r[5]).toFixed(2)+' (เดิม '+(GR[1]/GR[6]).toFixed(2)+') · รอบตกหลังเปลี่ยน 1→2 = '+drop(r[0],r[1])+'% (เดิม '+drop(GR[1],GR[2])+'%)'};};
+  const L=[
+    {id:'stock',n:'ชุดเกียร์เดิม (6 สปีด)',en:'STOCK 6-SPEED',ratios:GR.slice(1),qs:1,
+     d:'อัตราทดเดิมของ R6 (Yamaha: 2.583 / 2.000 / 1.667 / 1.444 / 1.286 / 1.150) × ไพรมารี 85/41 × สเตอร์ 45/16 · ช่วงอัตราทดเกียร์ 1 ÷ เกียร์ 6 = '+(GR[1]/GR[6]).toFixed(2)+' · รอบตกหลังเปลี่ยน 1→2 = '+drop(GR[1],GR[2])+'%'},
+    kit('gytrA','GYTR KIT A','GYTR ชุด A',[[37,16],[39,21],[36,23],[25,18],[33,26],[25,22]]),
+    kit('gytrB','GYTR KIT B','GYTR ชุด B',[[42,17],[39,20],[29,18],[26,18],[30,23],[23,20]]),
+    kit('gytrC','GYTR KIT C','GYTR ชุด C',[[31,12],[32,16],[30,18],[28,19],[27,20],[26,22]]),
+    {id:'tall',n:'เกียร์ 6 โอเวอร์ไดรฟ์ (ทางไกล)',en:'6TH OVERDRIVE · EST',ratios:[15.06,11.66,9.72,8.42,7.50,6.12],qs:1,
+     d:'ตัวอย่างสมมติ (ไม่ใช่ชุดจริงของผู้ผลิต): เกียร์ 6 ยาวขึ้น 8.6% รอบเครื่องตอนวิ่งทางไกลต่ำลง เครื่องเงียบ ประหยัดน้ำมัน แต่เร่งแซงในเกียร์ 6 อืดลง'}
+  ];
+  const ks=L.filter(x=>x.teeth),mn=ks.reduce((a,b)=>a.ratios[0]/a.ratios[5]<=b.ratios[0]/b.ratios[5]?a:b);mn.n+=' (ช่วงแคบสุด)';   /* ชุดที่ช่วงอัตราทดเกียร์ 1÷6 แคบที่สุด = ชุด close-ratio จริงที่สุด */
+  return L;
+})();
 const SPROCKET_KITS=[
   {f:16,r:45,n:'มาตรฐาน',s:'16/45'},{f:15,r:45,n:'ออกตัวไว',s:'15/45'},{f:15,r:47,n:'ออกตัวไวมาก',s:'15/47'},
   {f:17,r:45,n:'ทางไกล',s:'17/45'},{f:16,r:43,n:'เน้นความเร็วปลาย',s:'16/43'}
@@ -2910,7 +2966,7 @@ function step(dt){
   if(!opts.abs&&U.brake>.3&&S.v>3&&S.ww*R<.3*S.v)S.lockAct=1;      /* rear wheel locked */
   S.tyT=clamp(S.tyT+dt*(.5*Math.abs(Fx*(S.ww*R-S.v))+.7*crr*grav*S.v+bldLatHeat(M,S.v,(S.time-(S.ayT||-9)<.25?S.ay:0),muT)-(WM.on?0:5+.5*S.v)*(S.tyT-amb))/2500,amb-5,160);   /* ผ้าอุ่นยางคุมอุณหภูมิเอง จึงไม่คิดการระบายความร้อนซ้ำ */
   S.rotF+=S.v/RF*dt; S.rotR+=S.ww*dt;
-  bldWearStep(dt,S.v,S.ww*R,Fx,Fbf,kN,muR*Nr,muF*Nf,S.tyT);bldWarmStep(dt);   /* ยางสึก (หน้า/หลัง) และผ้าอุ่นยางสลิก */
+  bldWearStep(dt,S.v,S.ww*R,Fx,Fbf,kN,muR*Nr,muF*Nf,S.tyT);bldWarmStep(dt);bldOilStep(dt,S.v);   /* ยางสึก (หน้า/หลัง) และผ้าอุ่นยางสลิก */
 
   /* pitch (front lift) */
   const thT=clamp((S.accS/(aLift*(1-.25*(S.whl||0)))-.97)*140,0,70);
@@ -3611,7 +3667,7 @@ deck.addEventListener('pointerdown',()=>document.body.classList.add('padsUsed'),
    ตัวเลือกทั้งหมดเก็บใน SEL / gearRatios / sprocketFront / sprocketRear ชุดเดิม → ถูกบันทึกและโหลดไปพร้อมระบบจูนเดิม
    ผลทางฟิสิกส์ทั้งหมดอยู่ใน bld_core (bldApply/bldFric/…) และในฟังก์ชัน step() — ไฟล์ส่วนนี้มีแต่การแสดงผลและปุ่ม
    ===================================================================================================================== */
-const BLD_SHORT={tyre:{road:'ยางถนน',slick:'ยางสลิก'},piston:{hc:'ลูกสูบฟอร์จชุดแต่ง 13.4',forged:'ลูกสูบฟอร์จสั่งทำ 13.2',race:'ลูกสูบแข่ง DLC 13.5'},gear:{close:'เกียร์ใกล้',tall:'เกียร์ 6 ยาว'}};
+const BLD_SHORT={tyre:{road:'ยางถนน',slick:'ยางสลิก'},piston:{hc:'ลูกสูบฟอร์จชุดแต่ง 13.4',forged:'ลูกสูบฟอร์จสั่งทำ 13.2',race:'ลูกสูบแข่ง DLC 13.5'},gear:{gytrA:'เกียร์ GYTR A',gytrB:'เกียร์ GYTR B',gytrC:'เกียร์ GYTR C',tall:'เกียร์ 6 ยาว'}};
 const BLD_COL={road:'#45d27c',sport:'#52c4ff',slick:'#ffb21f'};
 const BLD_OILCOL={mineral:'#b88a4a',semi:'#52c4ff',synth:'#45d27c',race:'#ff7a59',thin:'#c58bff'};
 let bldUI=null,bldDirty=true,bldLiveAt=0,bldTxt={};
@@ -3680,6 +3736,7 @@ function bldCfgTxt(p){
   if(SEL.tyre!=='sport')p.push(BLD_SHORT.tyre[SEL.tyre]||'ยาง');
   if(SEL.piston!=='oem')p.push(BLD_SHORT.piston[SEL.piston]||'ลูกสูบ');
   if(SEL.oil!=='semi'&&OILS[SEL.oil])p.push('น้ำมัน '+OILS[SEL.oil].grade);
+  if(OIL_KM>=OIL_QK)p.push('น้ำมันใช้แล้ว '+(Math.round(OIL_KM/OIL_QK)*OIL_QK).toLocaleString()+' กม.');
   const g=bldGearSet();if(g!=='stock'&&g!=='custom')p.push(BLD_SHORT.gear[g]||g);
   if(BP_on)p.push('ลมยาง '+bldBar(TP.f)+'/'+bldBar(TP.r)+' bar');
 }
@@ -3699,6 +3756,7 @@ function bldSetOpt(kind,id){
   if(why){bldMsg(why,true);return;}
   SEL[kind]=id;
   if(kind==='tyre'){S.tyT=S.amb;bldTpDefault();bldWearReset();WM.on=false;}          /* ยางชุดใหม่เย็นเท่าอากาศ ไม่สึก ไม่มีผ้าอุ่น */
+  if(kind==='oil')bldOilReset();                 /* น้ำมันชุดใหม่ = ยังไม่เฉือน */
   if(kind==='piston')S.stress=0;         /* ลูกสูบใหม่: ความเครียดสะสมของเครื่องเริ่มใหม่ (เหมือนการเปลี่ยนชิ้นส่วนเครื่องเดิม) */
   applySetup();scheduleAutoSave();buzz(10);
   const o=tbl[id];
@@ -3738,6 +3796,33 @@ function bldSetPress(k){
     +(lo?' · ลมอ่อนกว่าแนะนำมาก: ยางงอตัว ร้อนเร็ว แรงต้านการหมุนสูง จับถนนหนืดหน่วง':'')
     +(hi?' · ลมแข็งกว่าแนะนำมาก: รอยสัมผัสเล็กลง กริปลดลง':''),lo||hi);
 }
+/* ตั้งอายุน้ำมันเครื่องที่ติดตั้ง (กม. ที่ใช้ไปแล้ว) — เหมือนเปลี่ยนเป็นน้ำมันชุดที่ใช้มาแล้วเท่านั้น · ต้องดับเครื่องก่อน */
+function bldSetOilKm(k){
+  const why=bldBlock('engine');if(why){bldMsg(why,true);return;}
+  const x=clamp(+k,0,OIL_MAX);if(!Number.isFinite(x))return;
+  OIL_KM=x;OIL_KS=x;bldOilRefresh();applySetup();scheduleAutoSave();buzz(10);
+  const O=OILS[SEL.oil]||OILS.semi;
+  bldMsg(x===0?'เปลี่ยนน้ำมันใหม่แล้ว ('+O.grade+') — HTHS '+bldHths().toFixed(1)+' mPa·s'
+    :'ตั้งน้ำมันที่ใช้มาแล้ว '+x.toLocaleString()+' กม. — เฉือนไป '+(OIL_L*100).toFixed(1)+'% · ความหนืด 100 °C '+oilNu(O,100).toFixed(1)+' cSt (ใหม่ '+O.kv100.toFixed(1)+') · HTHS '+bldHths().toFixed(1)+' mPa·s (ใหม่ '+O.hths.toFixed(1)+')'
+    +(x>=OIL_INT?' · ถึงกำหนดเปลี่ยนตามคู่มือ Yamaha ยุโรป (10,000 กม.) แล้ว':''));
+  bldRefresh(true);
+}
+/* ป้ายสถานะน้ำมัน + ปุ่มอายุน้ำมันที่กดอยู่ (อัปเดตตอนขับด้วย) */
+function bldOilChips(O){
+  const vs=OILS.semi,age=OIL_L>0,fO=bldFric({pis:PISTONS.oem,oil:O,disp:SETUP.disp},10000,EOT_REF,90),pO=bldOilP(O,100),o=[];
+  if(O===vs&&!age)return bldChip('ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src');
+  o.push(bldChip(O.grade+' · '+(O.jasoTxt||'JASO '+O.jaso),''));
+  o.push(bldChip('HTHS '+bldHths().toFixed(1)+' mPa·s'+(O.hE?' (ประมาณ)':'')+(age?' · หลังเฉือน':''),age?'dn':''));
+  if(age)o.push(bldChip('เฉือนไป '+(OIL_L*100).toFixed(1)+'% · ใช้มา '+(Math.floor(OIL_KM/OIL_QK)*OIL_QK).toLocaleString()+' กม.','dn'));
+  if(OIL_KM>=OIL_INT)o.push(bldChip('ถึงกำหนดเปลี่ยน (Yamaha: 10,000 กม.)','dn'));
+  if(O!==vs)o.push(bldChip('ความหนืด 100 °C (ใหม่) '+bldSg(bldPct(O.kv100,vs.kv100))+'%',''));
+  if(Math.abs(fO)>.005)o.push(bldChip('เสียดทาน '+bldSg(fO,2)+' N·m',fO<0?'up':'dn'));
+  if(Math.abs(pO-1)>.01)o.push(bldChip('แรงดันน้ำมัน '+bldSg((pO-1)*100)+'%',pO>1?'up':'dn'));
+  if(O.tmax!==vs.tmax)o.push(bldChip('ทนความร้อน '+O.tmax+' °C',O.tmax>vs.tmax?'up':'dn'));
+  if(O.clutch<1)o.push(bldChip('คลัตช์ลื่นง่าย ×'+O.clutch.toFixed(2),'dn'));
+  return o.join('');
+}
+function bldOilState(){const k=bldUI&&bldUI.btn&&bldUI.btn.oilkm;if(k)k.forEach(b=>b.setAttribute('aria-pressed',String(Math.abs(OIL_KM-(+b.dataset.id))<OIL_QK)));}
 /* ตั้งสภาพยางที่ติดตั้ง (ยางหลังสึก p% ของขีดบอกการสึก ยางหน้าสึกครึ่งหนึ่ง) — เหมือนเปลี่ยนเป็นยางชุดนั้น: จอดนิ่งเท่านั้น และยางเย็น */
 function bldSetWear(p){
   const why=bldBlock('chassis');if(why){bldMsg(why,true);return;}
@@ -3769,7 +3854,7 @@ function bldWarmCmd(k){
 function bldResetAll(){
   const why=bldBlock('engine')||bldBlock('chassis');
   if(why){bldMsg(why,true);return;}
-  SEL.tyre='sport';SEL.piston='oem';SEL.oil='semi';bldTpDefault();bldWearReset();WM.on=false;WM.t=80;S.tyT=S.amb;S.stress=0;
+  SEL.tyre='sport';SEL.piston='oem';SEL.oil='semi';bldTpDefault();bldWearReset();bldOilReset();WM.on=false;WM.t=80;S.tyT=S.amb;S.stress=0;
   applySetup();resetGearTune();scheduleAutoSave();buzz(10);
   bldMsg('คืนชุดโรงงานแล้ว: ยางสปอร์ต (ลม '+bldBar(TP.f)+' / '+bldBar(TP.r)+' bar) · ลูกสูบเดิม · น้ำมันกึ่งสังเคราะห์ 10W-40 · เกียร์เดิม · สเตอร์ 16/45');
 }
@@ -3828,10 +3913,12 @@ function bldSvgOil(){
     for(let t=g.t0;t<=g.t1;t+=4)d+=(t>g.t0?'L':'M')+bldF1(bldOiX(t))+' '+bldF1(bldOiY(oilNu(o,t)));
     s+='<path d="'+d+'" fill="none" stroke="'+BLD_OILCOL[id]+'" stroke-width="'+(on?2.4:1)+'" stroke-opacity="'+(on?1:.45)+'"/>';
   });
+  OIL_IDS.forEach(id=>{const q=OILS[id],on=id===SEL.oil,hv=(on?bldHths():q.hths)/oilRho(q,150);   /* HTHS แปลงเป็นหน่วย cSt เพื่อวางบนแกนเดียวกัน */
+    s+='<circle cx="'+bldF1(bldOiX(150))+'" cy="'+bldF1(bldOiY(hv))+'" r="'+(on?3.4:2.3)+'" fill="'+(on?BLD_OILCOL[id]:'none')+'" stroke="'+BLD_OILCOL[id]+'" stroke-width="1.3"/>';});
   const o=OILS[SEL.oil];
   s+='<line class="lv2" x1="'+bldF1(bldOiX(o.tmax))+'" x2="'+bldF1(bldOiX(o.tmax))+'" y1="'+g.T+'" y2="'+(g.H-g.B)+'"/>';
   s+='<line id="bldOiL" class="lv" x1="0" x2="0" y1="'+g.T+'" y2="'+(g.H-g.B)+'"/><circle id="bldOiD" class="dot" r="3.5" cx="0" cy="0"/>';
-  s+='<text x="'+g.L+'" y="13" text-anchor="start">ความหนืดจลน์ cSt (สเกลลอก) · เส้นประ = เริ่มเสื่อมที่ '+o.tmax+'°C</text>';
+  s+='<text x="'+g.L+'" y="13" text-anchor="start">ความหนืดจลน์ cSt (สเกลลอก) · เส้นประ = เริ่มเสื่อมที่ '+o.tmax+'°C · วงกลม = HTHS 150 °C</text>';
   return bldSvg(g.W,g.H,'กราฟความหนืดของน้ำมันเครื่องเมื่ออุณหภูมิเปลี่ยน เส้นแนวตั้งคืออุณหภูมิน้ำมันตอนนี้',s)
     +bldLeg(OIL_IDS.map(id=>[BLD_OILCOL[id],OILS[id].grade,id===SEL.oil]));
 }
@@ -3873,9 +3960,9 @@ function bldSvgChain(){
 
 /* ---------- ที่มาของข้อมูล (แสดงท้ายการ์ด): ค่า REF มาจากแหล่งที่ระบุ · ค่า "ไม่ยืนยัน" = ประมาณตามหลักวิศวกรรม ---------- */
 const BLD_SRC={
-  gear:'ที่มา: อัตราทดเกียร์ 1–6 ของ R6 (2.583 · 2.000 · 1.667 · 1.444 · 1.286 · 1.150) และโซ่ 525 = Wikipedia: Yamaha YZF-R6 · อัตราทดรวมเดิมของเกม (15.06 … 6.70) = เกียร์ × ไพรมารี 2.073 × 45/16 ตรงกับค่าเหล่านี้ (ไพรมารีและสเตอร์ 16/45 ยังไม่ได้ตรวจกับเอกสาร Yamaha) · ชุดเกียร์ close/tall และเวลาตัดไฟควิกชิฟต์ = ค่าประมาณ ไม่ยืนยัน (ผู้ผลิตชุดแต่งไม่เปิดเผยอัตราทดรายเกียร์)',
-  piston:'ที่มา: ลูกสูบเดิมเป็นฟอร์จน้ำหนักเบา (Wikipedia: Yamaha YZF-R6) · กำลังอัด 13.1:1 · กระบอก 67×42.5 มม. (Yamaha EU Technical Specs 2017) · ชุดแต่ง 67 มม.: EDR/CP ≈ 13.2:1 และ Wiseco 13.4:1 (รายการสินค้าผู้ผลิต/ผู้จำหน่าย) · แรงบิดจากกำลังอัด = สูตร Otto · มวล แรงเสียดทาน ความทนรอบ ช่องว่างตอนเย็น และชุดแข่ง DLC 13.5:1 = ค่าประมาณ ไม่ยืนยัน',
-  oil:'ที่มา: ความหนืด 40/100 °C ใช้เอกสารข้อมูลผลิตภัณฑ์ Motul เป็นตัวแทนของแต่ละชั้น — 3000 20W-50 (178.0/19.5) · 5100 10W-40 (92.3/13.9) · 7100 5W-40 (82.2/13.6) · 7100 10W-50 (117.8/17.9) · 8100 Eco-lite 0W-20 (45.2/8.4 น้ำมันรถยนต์ API SQ/ILSAC GF-7A ไม่มีตรา JASO) · JASO: MA2 1.8–2.5, MB 0.5–1.45 (ช่วงสัมประสิทธิ์เสียดทานคลัตช์) · ผลของความหนืดต่อแรงเสียดทานเครื่องยนต์ปรับเทียบกับ National Academies 2015 · อุณหภูมิเริ่มเสื่อม แรงดันน้ำมัน และตัวคูณสารลดเสียดทาน = ค่าประมาณ ไม่ยืนยัน',
+  gear:'ที่มา: อัตราทดเกียร์เดิม 1–6 ของ R6 (2.583 · 2.000 · 1.667 · 1.444 · 1.286 · 1.150) และโซ่ 525 = Wikipedia: Yamaha YZF-R6 · ชุดเกียร์ GYTR A/B/C = คู่มือชุดแต่ง Yamaha GYTR สำหรับ R6 ปี 2020 หน้า 37 (จำนวนฟันของทุกเกียร์; ไพรมารี 41/85 = 2.073; สเตอร์หน้า 14/15/16 ฟัน หลัง 45–52 ฟัน) · อัตราทดรวมเดิมของเกม (15.06 … 6.70) = เกียร์ × ไพรมารี 2.073 × 45/16 ตรงกับค่าเหล่านี้ · เกียร์ 6 โอเวอร์ไดรฟ์ = ตัวอย่างสมมติ ไม่ใช่ชิ้นส่วนจริง · เวลาตัดไฟควิกชิฟต์ของชุด GYTR ไม่มีข้อมูลผู้ผลิตว่าต่างจากเดิม → ใช้เท่าเดิม (ค่าเดิมของเกมที่ลดเหลือ 75% สำหรับชุดแข่งถูกตัดออก เพราะไม่มีแหล่งอ้างอิง)',
+  piston:'ที่มา: ลูกสูบเดิมเป็นฟอร์จน้ำหนักเบา (Wikipedia: Yamaha YZF-R6) · กำลังอัด 13.1:1 · กระบอก 67×42.5 มม. · เชื้อเพลิงที่แนะนำ RON 95 (Yamaha EU Technical Specs 2017) · ชุดแต่ง 67 มม.: EDR/CP ≈ 13.2:1 และ Wiseco 13.4:1 (รายการสินค้าผู้ผลิต/ผู้จำหน่าย; ชุด 69 มม. ของ EDR 13.8:1 ตรงกับเครื่อง 636 ซีซี ของเกม) · แรงบิดจากกำลังอัด = สูตร Otto ที่ใช้จริง 70% — ของเกมที่ CR 13 ≈ +1.3% ต่อ 1 CR เทียบ National Academies 2015: CR 10→12 ลดการสิ้นเปลืองได้สูงสุด ≈ 3% (≈ 1.5% ต่อ 1 CR) · ลูกสูบเคลือบ DLC: ไม่พบงานวัดในเครื่อง 600 ซีซี — Argonne (Fenske, DOE DEER 2007) ประเมินด้วยแบบจำลองดีเซลหนักว่าลดแรงเสียดทานขอบเขตอย่างเดียวประหยัดได้ไม่เกิน ≈ 1% ค่าของเกมอยู่ในลำดับขนาดเดียวกัน (ประมาณ) · ขอบน็อก 1.5°/CR (≈ 4 RON/CR) และ 0.375°/RON ตามตารางเกรดของเกม = ค่าประมาณ ไม่ยืนยัน (National Academies 2015: 91→95 RON รองรับ CR 12:1 ≈ 2 RON/CR จึงอาจสูงเกินจริงได้ราว 2 เท่า) · มวล ความทนรอบ ช่องว่างตอนเย็น และชุดแข่ง DLC 13.5:1 = ค่าประมาณ ไม่ยืนยัน',
+  oil:'ที่มา: ใบข้อมูลผลิตภัณฑ์ Motul (TDS) เป็นตัวแทนของแต่ละชั้น — 3000 20W-50 (ν40 178.0 / ν100 19.5) · 5100 10W-40 (91.6 / 13.9, HTHS 3.8 · TDS มี.ค. 2026) · 7100 5W-40 (82.2 / 13.6, HTHS 3.8 · TDS มิ.ย. 2024) · 7100 10W-50 (118.1 / 17.9) · 8100 Eco-lite 0W-20 (45.2 / 8.4 น้ำมันรถยนต์ ไม่มีตรา JASO) · HTHS ที่ 150 °C: ค่าจริงมีเฉพาะ 5100 และ 7100 5W-40 · 3000 20W-50 กับ 7100 10W-50 ใบข้อมูลไม่ระบุ → ประมาณ = 0.876 × ความหนืดนิวโทเนียน 150 °C (อัตราส่วนจริงของ Motul 5100 / 7100 5W-40 และ Mobil Super Moto 10W-40 / 20W-50 = 0.868–0.890; Mobil PDS: HTHS 3.7 และ 4.5) · 0W-20 = ขั้นต่ำของเกรด 20 ตาม SAE J300 (2.6) ไม่ใช่ค่าวัด · ขอบล่าง ν100 ของเกรดและ HTHS ขั้นต่ำ = SAE J300 (ตารางของ Anton Paar) · ช่วงเปลี่ยนน้ำมัน 10,000 กม. = Yamaha ยุโรป (อ่านจาก maintenanceschedule.com ยังไม่ได้ตรวจกับคู่มือเจ้าของรถ) · JASO: MA2 1.8–2.5, MB 0.5–1.45 (ช่วงสัมประสิทธิ์เสียดทานคลัตช์; JASO T903 มีเพดานการเสียความหนืดจากการเฉือนของเกียร์แต่ไม่พบตัวเลข) · แรงเสียดทานเครื่องยนต์ตามความหนืด: ตรวจลำดับขนาดกับ National Academies 2015 (น้ำมัน 0W-20 ลดเชื้อเพลิง 0.5–1.0% บนวงจรทดสอบ EPA · แรงเสียดทานเครื่องลด 10% ≈ เชื้อเพลิง −2.2%) — ในเกม ความหนืดลง 1% ทำให้แรงเสียดทานรวมลง ≈ 0.11–0.16% (ที่ 3,000–14,000 รอบ/นาที) (เทียบ 0.07–0.18% ที่คำนวณย้อนจากตัวเลข NAS ถ้าความหนืดลงราว 25–30% ซึ่งเป็นค่าประมาณ) · กำลังสูงสุดต่างกัน ≈ ±1–2% ระหว่างน้ำมันเบา/หนืด = ผลของโมเดลนี้ (20W-50 −1.6% · 0W-20 +1.9% เทียบน้ำมันเดิม) ไม่พบตัวเลขไดโนมอเตอร์ไซค์ที่เชื่อถือได้ จึงเป็นค่าประมาณ ไม่ยืนยัน · SAE 2008-32-0002: น้ำมันฐานสังเคราะห์ให้กำลังสูงสุดสูงกว่าที่ความหนืดเท่ากัน (เชิงคุณภาพ — บทคัดย่อไม่มีตัวเลข) · การเฉือน: งานวัดบนถนนจริง (Allmaier, Sander, Bastidas 2023, Tribology Online 18(2)) ยืนยันว่าน้ำมันมอเตอร์ไซค์เสียความหนืดจากการใช้งาน แต่ตัวเลขตามระยะทางอ่านไม่ได้ → ขีดจำกัดการเฉือน = ขอบล่างเกรด SAE J300, ระยะ d0 = 1,500 กม. และ ν40 เสียเป็น 0.6 เท่าของ ν100 = ค่าประมาณ ไม่ยืนยัน · ความหนาแน่น ρ20 ของบางรุ่น อุณหภูมิเริ่มเสื่อม แรงดันน้ำมัน และตัวคูณสารลดเสียดทาน = ค่าประมาณ ไม่ยืนยัน',
   tyre:'ที่มา: ขนาดยางเดิม 120/70 ZR17 · 180/55 ZR17 = Yamaha EU Technical Specs 2017 · กริปแห้งสูงสุดของยางสปอร์ตจริง ≈ 1.2 = SAE 2010-01-0054 (สอดคล้องกับฐานค่า μ ของเกม) · ช่วงอุณหภูมิทำงานยางสลิก ≈ 80–120 °C = MotoGP.com · ขนาดสลิก หน้า 120/70 R17 · หลัง 200/60 R17 = โบรชัวร์ยางแข่ง Michelin 2024 (Power Performance Slick; ขนาดยาง MotoGP จริงยังไม่พบแหล่งยืนยัน) · ตัวคูณกริปของยางถนน/สลิก กริปเปียก-ลื่น ความร้อนยาง และน้ำหนักยาง = ค่าประมาณ ไม่ยืนยัน · ลมเย็นแนะนำของยางถนน/สปอร์ต หน้า 250 / หลัง 290 kPa (36 / 42 psi) = คู่มือเจ้าของรถ Yamaha YZF-R6 · ยางสลิก: ลมเย็นต่ำสุดบนสนาม หน้า 30.5 / หลัง 18.9 psi และเป้าหมายลมร้อนหลัง 6 รอบ หน้า 33.4–36.3 / หลัง 21.8–24.7 psi = โบรชัวร์ยางแข่ง Michelin 2024 (Power Performance Slick ต้องใช้ผ้าอุ่นยาง) · ขับแล้วลมเพิ่ม 4–6 psi ขึ้นไป และผลของลมอ่อน/แข็งต่อกริปและแรงต้านการหมุน (เชิงทิศทาง) = Michelin Canada: Motorcycle tips — check your tire pressure · ลมร้อนตามกฎก๊าซ · เลขชี้กำลังแรงต้านการหมุน −0.4 = Michelin (ยางรถยนต์นั่ง) อ้างใน Chalmers 2021 · สัมประสิทธิ์ k ของอุณหภูมิก๊าซ ความไวของกริปต่อแรงดัน และการใช้เลขชี้กำลังกับมอเตอร์ไซค์ = ค่าประมาณ ไม่ยืนยัน (ไม่พบข้อมูลทดสอบมอเตอร์ไซค์ที่เชื่อถือได้) · ผ้าอุ่นยางสลิก: 70 °C (ผิวเย็น) – 90 °C (ผิวร้อน) อย่างน้อย 1 ชั่วโมงก่อนขับ และตั้งลมที่อุณหภูมิอากาศเหมือนไม่ใช้ผ้าอุ่น = Michelin: On-track tyre pressure (Use of tyre warmers) · เอกสารคำแนะนำผ้าอุ่นยางแข่ง (Pirelli Tire Warmer Recommendations เผยแพร่โดยผู้จำหน่าย): ตั้ง 79 °C (175 °F) ใช้ 45–60 นาที · ค่าคงที่เวลาของการอุ่น 17 นาที = ค่าประมาณให้ตรงกรอบ 45–60 นาที · การสึก: ขีดบอกการสึกที่ร่องดอก 0.8 มม. และกริปเปียกที่เริ่มลดก่อนถึงขีด = Michelin · อายุยางสปอร์ตเฉลี่ย ≈ 2,500 ไมล์ = SlashGear 2024 (ช่วงจริง 1,500 – มากกว่า 10,000 ไมล์ = J.D. Power 2021) · ยางหลังสึกเร็วกว่ายางหน้าราว 2 เท่า = J.D. Power · ยางสลิก MotoGP ออกแบบสำหรับระยะแข่ง 110–120 กม. = MotoGP.com · สัมประสิทธิ์การสึกตามการใช้กริป การลดของกริปเมื่อสึก ตัวคูณจากความร้อน/ลมยาง/พื้นผิว = ค่าประมาณ ไม่ยืนยัน · กริปตามมุมเอน: แรงเอน (camber) ต่อแรงข้างที่ยางวัดจริงจากการขี่ — ความฝืดโค้ง/ความฝืดเอน 0.084 หน้า · 0.129 หลัง ใช้เป็นเส้นตรงได้ถึง ≈20° = Bartolozzi et al. 2024 (Proc. IMechE Part D) · มุมเอนสูงสุด MotoGP 64–65° = MotoGP.com · ไม่พบข้อมูลวัดจริงของกริปที่ไหล่ยางเมื่อเอนเกิน 45° จึงใช้ K(φ) = ค่าประมาณ ไม่ยืนยัน · วงกลมแรงเสียดทาน (แรงตามยาว² + แรงตามขวาง² ≤ (μN)²) = สูตรมาตรฐานของยาง'
 };
 
@@ -3893,7 +3980,8 @@ function bldInit(){
     +'<div class="bldStep"><span>สเตอร์หน้า</span><button data-s="f-" aria-label="ลดสเตอร์หน้า">−</button><output data-o="f"></output><button data-s="f+" aria-label="เพิ่มสเตอร์หน้า">+</button>'
     +'<span>สเตอร์หลัง</span><button data-s="r-" aria-label="ลดสเตอร์หลัง">−</button><output data-o="r"></output><button data-s="r+" aria-label="เพิ่มสเตอร์หลัง">+</button></div>');
   c.piston=card('piston','ลูกสูบเครื่องยนต์','PISTONS','<div class="seg" role="group" aria-label="ชนิดลูกสูบ"></div>');
-  c.oil=card('oil','น้ำมันเครื่อง','ENGINE OIL','<div class="seg" role="group" aria-label="ชนิดน้ำมันเครื่อง"></div>');
+  c.oil=card('oil','น้ำมันเครื่อง','ENGINE OIL','<div class="seg" role="group" aria-label="ชนิดน้ำมันเครื่อง"></div>'
+    +'<span class="hint">อายุน้ำมันที่ติดตั้ง (ใช้มาแล้วกี่ กม. — ความหนืดลดลงจากการเฉือน · Yamaha ยุโรปให้เปลี่ยนที่ 10,000 กม. · ขับแล้วนับเอง)</span><div class="seg" data-g="oilkm" role="group" aria-label="อายุน้ำมันเครื่อง"></div>');
   c.tyre=card('tyre','ยาง','TYRES','<div class="seg" role="group" aria-label="ชนิดยาง"></div><span class="hint">แรงดันลมยาง (เย็น — วัดก่อนขับ ที่อุณหภูมิอากาศ)</span>'
     +'<div class="bldStep bldPress"><div class="bldGrp"><span>ลมหน้า</span><button data-p="f-" aria-label="ลดลมหน้า">−</button><output data-o="pf"></output><button data-p="f+" aria-label="เพิ่มลมหน้า">+</button></div>'
     +'<div class="bldGrp"><span>ลมหลัง</span><button data-p="r-" aria-label="ลดลมหลัง">−</button><output data-o="pr"></output><button data-p="r+" aria-label="เพิ่มลมหลัง">+</button></div>'
@@ -3910,6 +3998,7 @@ function bldInit(){
     tyre:fill(c.tyre.el.querySelector('.seg'),TYRE_IDS.map(id=>({id,t:TYRES[id].n,s:TYRES[id].en})),id=>bldSetOpt('tyre',id))
   };
   btn.wear=fill(c.tyre.el.querySelector('[data-g="wear"]'),[{id:0,t:'ยางใหม่',s:'0%'},{id:50,t:'ใช้แล้ว',s:'50%'},{id:90,t:'ใกล้หมด',s:'90%'},{id:110,t:'เกินขีด',s:'110%'}],id=>bldSetWear(id));
+  btn.oilkm=fill(c.oil.el.querySelector('[data-g="oilkm"]'),[{id:0,t:'น้ำมันใหม่',s:'0 กม.'},{id:1000,t:'ใช้แล้ว',s:'1,000 กม.'},{id:3000,t:'ใช้แล้ว',s:'3,000 กม.'},{id:10000,t:'ครบกำหนด',s:'10,000 กม.'}],id=>bldSetOilKm(id));
   const wseg=c.tyre.el.querySelector('[data-g="warm"]');
   btn.warm=[['tog','ผ้าอุ่นยาง'],['skip','อุ่นข้ามเวลา 60 นาที']].map(([id,t])=>{const b=document.createElement('button');b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=t;b.dataset.w=id;b.setAttribute('aria-pressed','false');wseg.appendChild(b);return b;});
   c.tyre.el.addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b)bldWarmCmd(b.dataset.w);});
@@ -3959,15 +4048,16 @@ function bldRefresh(force){
   const ctq=P.dCR?Math.pow((1-Math.pow(su.cr,-.3))/(1-Math.pow(su.cr-P.dCR,-.3)),.7):1;
   const pe={pis:P,oil:OILS.semi,disp:su.disp},fHot=bldFric(pe,10000,EOT_REF,90),fCold=bldFric(pe,10000,EOT_REF,30);
   c.piston.desc.textContent=P.d;
-  c.piston.chips.innerHTML=P===PISTONS.oem?bldChip('ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
+  const gr=GRADES.find(g=>g.id===su.grade)||GRADES[1],ronReq=bldRonReq(su),ronChip=ronReq>+gr.id+.05?bldChip('เกรด '+gr.id+' ต่ำกว่าที่ต้องใช้ (RON '+ronReq.toFixed(1)+') → ECU ถอยไทม์มิ่งเมื่อน็อก','dn'):'';
+  c.piston.chips.innerHTML=(P===PISTONS.oem?bldChip('ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
     P.dCR?bldChip('กำลังอัด '+bldSg(P.dCR,1)+' → แรงบิด '+bldSg((ctq-1)*100,1)+'%','up'):'',
     P.mass!==1?bldChip('มวลลูกสูบ '+bldSg(bldPct(P.mass,1))+'%',P.mass<1?'up':'dn'):'',
     P.dF!==0?bldChip('แรงเสียดทานของแหวน-กระโปรง '+bldSg(fHot,2)+' N·m',P.dF<0?'up':'dn'):'',
     P.dFc?bldChip('เครื่องเย็นเสียดทานเพิ่ม '+bldSg(fCold-fHot,2)+' N·m','dn'):'',
     P.ovr!==1?bldChip('ความเสียหายเมื่อรอบเกิน ×'+P.ovr.toFixed(2),P.ovr<1?'up':'dn'):'',
     P.cap!==1?bldChip('ความทนกำลัง '+bldSg(bldPct(P.cap,1))+'%',P.cap>1?'up':'dn'):'',
-    P.dCR?bldChip('ขอบน็อก −'+(1.5*P.dCR).toFixed(1)+'° (ต้องใช้น้ำมันออกเทนสูง)','dn'):''
-  ].join('');
+    P.dCR?bldChip('ขอบน็อก −'+(1.5*P.dCR).toFixed(1)+'° (ต้องใช้ RON ≥ '+ronReq.toFixed(1)+')','dn'):''
+  ].join(''))+ronChip;
   c.piston.viz.innerHTML=bldSvgPiston(P);
   c.piston.tiles.innerHTML=[
     bldTile('กำลังอัด',su.cr.toFixed(1),': 1','ref'),
@@ -3979,25 +4069,25 @@ function bldRefresh(force){
     bldTile('ความทนกำลังของเครื่อง',su.cap.engine.toFixed(0),'PS','calc'),
     bldTile('ความเสียหายเมื่อรอบเกิน','×'+P.ovr.toFixed(2),'','est'),
     bldTile('ขอบน็อกของไทม์มิ่ง',su.kmargin.toFixed(1),'°','calc'),
+    bldTile('RON ขั้นต่ำที่ควรใช้ (คงขอบน็อกเท่ารถเดิมที่ใช้ 95)',ronReq.toFixed(1),'','est'),
     bldTile('กำลังสูงสุดของเครื่อง',su.act.ps.toFixed(1),'PS','calc')
   ].join('');
   /* ===== น้ำมันเครื่อง ===== */
   U.btn.oil.forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===SEL.oil));
-  const oe={pis:PISTONS.oem,oil:O,disp:su.disp},fO=bldFric(oe,10000,EOT_REF,90),pO=bldOilP(O,100),vs=OILS.semi;
+  const fO=bldFric({pis:PISTONS.oem,oil:O,disp:su.disp},10000,EOT_REF,90),pO=bldOilP(O,100);
   c.oil.desc.textContent=O.d;
-  c.oil.chips.innerHTML=O===OILS.semi?bldChip('ค่าอ้างอิงของเกม (ไม่เปลี่ยน)','src'):[
-    bldChip(O.grade+' · '+(O.jasoTxt||'JASO '+O.jaso),''),
-    bldChip('ความหนืด 100 °C '+bldSg(bldPct(O.kv100,vs.kv100))+'%',''),
-    Math.abs(fO)>.005?bldChip('เสียดทาน '+bldSg(fO,2)+' N·m',fO<0?'up':'dn'):'',
-    Math.abs(pO-1)>.01?bldChip('แรงดันน้ำมัน '+bldSg((pO-1)*100)+'%',pO>1?'up':'dn'):'',
-    O.tmax!==vs.tmax?bldChip('ทนความร้อน '+O.tmax+' °C',O.tmax>vs.tmax?'up':'dn'):'',
-    O.clutch<1?bldChip('คลัตช์ลื่นง่าย ×'+O.clutch.toFixed(2),'dn'):''
-  ].join('');
+  bldTxt.oc=bldOilChips(O);c.oil.chips.innerHTML=bldTxt.oc;bldOilState();
   c.oil.viz.innerHTML=bldSvgOil();
   c.oil.tiles.innerHTML=[
-    bldTile('ความหนืดที่ 40 °C',O.kv40.toFixed(1),'cSt','ref'),
-    bldTile('ความหนืดที่ 100 °C',O.kv100.toFixed(1),'cSt','ref'),
-    bldTile('ความหนืดตอนนี้',oilNu(O,S.eot).toFixed(1),'cSt','calc','nu'),
+    bldTile('ความหนืดที่ 40 °C (ใหม่)',O.kv40.toFixed(1),'cSt','ref'),
+    bldTile('ความหนืดที่ 100 °C (ใหม่)',O.kv100.toFixed(1),'cSt','ref'),
+    bldTile('HTHS ที่ 150 °C (ใหม่)',O.hths.toFixed(1),'mPa·s',O.hE?'est':'ref'),
+    bldTile('ความหนืด 100 °C ตอนนี้ (หลังเฉือน)',oilNu(O,100).toFixed(1),'cSt','calc','nu100'),
+    bldTile('HTHS ตอนนี้',bldHths().toFixed(1),'mPa·s','calc','ohths'),
+    bldTile('ใช้น้ำมันมาแล้ว',Math.round(OIL_KM).toLocaleString(),'กม.','calc','okm'),
+    bldTile('เฉือนสะสม (ความหนืด 100 °C ที่หายไป)',(OIL_L*100).toFixed(1),'%','est','oloss'),
+    bldTile('เหลือก่อนครบกำหนดเปลี่ยน 10,000 กม.',Math.round(Math.max(0,OIL_INT-OIL_KM)).toLocaleString(),'กม.','ref','orem'),
+    bldTile('ความหนืดตอนนี้ที่อุณหภูมิน้ำมัน',oilNu(O,S.eot).toFixed(1),'cSt','calc','nu'),
     bldTile('อุณหภูมิน้ำมันเครื่อง',S.eot.toFixed(0),'°C','calc','eot'),
     bldTile('เริ่มเสื่อมสภาพที่',O.tmax,'°C','est'),
     bldTile('แรงดันน้ำมัน เทียบของเดิม (100 °C)',(pO*100).toFixed(0),'%','est'),
@@ -4066,6 +4156,8 @@ function bldLive(now,force){
   live.wrem=Math.round(Math.max(0,1-WEAR.r)*bldWearLife(T,.25)).toLocaleString();
   live.leanmax=bldLeanMax(T,tyreSurf(0),(bldWearK(WEAR.f,T,0)+bldWearK(WEAR.r,T,0))/2).toFixed(1);
   live.wm=bldWmTxt(T);
+  live.nu100=oilNu(O,100).toFixed(1);live.ohths=bldHths().toFixed(1);live.okm=Math.round(OIL_KM).toLocaleString();live.oloss=(OIL_L*100).toFixed(1);live.orem=Math.round(Math.max(0,OIL_INT-OIL_KM)).toLocaleString();
+  const oc=bldOilChips(O);if(bldTxt.oc!==oc){bldTxt.oc=oc;U.c.oil.chips.innerHTML=oc;bldOilState();}
   const tc=bldTyreChips(T);if(bldTxt.tc!==tc){bldTxt.tc=tc;U.c.tyre.chips.innerHTML=tc;bldTyreState(T);}
   U.tab.querySelectorAll('[data-live]').forEach(e=>{const v=live[e.dataset.live];if(v!==undefined&&e.textContent!==v)e.textContent=v;});
 }
@@ -4074,10 +4166,25 @@ function bldLive(now,force){
 function bldChecks(add){
   const f0=bldFric({pis:PISTONS.oem,oil:OILS.semi,disp:SETUP.disp},12000,100,90);
   add('แต่งรถ: ชุดโรงงาน (ลูกสูบเดิม + กึ่งสังเคราะห์ 10W-40) ไม่เพิ่ม/ลดแรงเสียดทาน','0.000 N·m',f0.toFixed(3)+' N·m',f0===0);
-  const worst=Math.max(...OIL_IDS.map(id=>{const o=OILS[id];return Math.max(Math.abs(oilNu(o,40)/o.kv40-1),Math.abs(oilNu(o,100)/o.kv100-1));}));
+  const worst=Math.max(...OIL_IDS.map(id=>{const o=OILS[id];return Math.max(Math.abs(oilNuF(o,40)/o.kv40-1),Math.abs(oilNuF(o,100)/o.kv100-1));}));
   add('แต่งรถ: ความหนืดน้ำมัน (สูตร Walther) ตรงสเปก 40/100 °C ทุกเบอร์','คลาดเคลื่อน < 0.1 %',(worst*100).toFixed(4)+' %',worst<1e-3);
-  const mono=OIL_IDS.every(id=>{let p=1e9;for(let t=0;t<=150;t+=10){const v=oilNu(OILS[id],t);if(!(v<p))return false;p=v;}return true;});
+  const mono=OIL_IDS.every(id=>{let p=1e9;for(let t=0;t<=150;t+=10){const v=oilNuF(OILS[id],t);if(!(v<p))return false;p=v;}return true;});
   add('แต่งรถ: น้ำมันทุกเบอร์ร้อนขึ้นแล้วบางลงเสมอ','ลดลงทุกช่วง 10 °C',mono?'ลดลงทุกช่วง':'ผิดปกติ',mono);
+  const J300={mineral:3.7,semi:2.9,synth:2.9,race:3.7,thin:2.6},hOK=OIL_IDS.every(id=>OILS[id].hths>=J300[id]-1e-9);
+  add('แต่งรถ: HTHS (150 °C) ของน้ำมันทุกเบอร์ไม่ต่ำกว่าขั้นต่ำของเกรดตาม SAE J300','≥ 2.6–3.7 mPa·s ตามเกรด',OIL_IDS.map(id=>OILS[id].hths.toFixed(1)).join(' · '),hOK);
+  const hr=OIL_IDS.map(id=>OILS[id].hr),hrOK=hr.every(x=>x>.8&&x<.95);
+  add('แต่งรถ: อัตราส่วนความหนืดอัตราเฉือนสูง ÷ แบบนิวโทเนียน (150 °C) ของน้ำมันทุกเบอร์อยู่ในช่วงที่วัดได้จริง','0.80–0.95',Math.min(...hr).toFixed(3)+'–'+Math.max(...hr).toFixed(3),hrOK);
+  const shOK=OIL_IDS.every(id=>{const o=OILS[id],w=oilWal(o.kv40*(1-OIL_Q*o.lmax),o.kv100*(1-o.lmax)),v=Math.pow(10,Math.pow(10,w.A-w.B*Math.log10(373.15)))-.7;return Math.abs(v-o.floor)<.01;});
+  add('แต่งรถ: เฉือนจนสุดขีด ν100 ของน้ำมันทุกเบอร์ลงถึงขอบล่างของเกรด SAE J300 พอดี ไม่ต่ำกว่า','ν100 = ขอบล่างเกรด',shOK?'ตรง':'ผิดปกติ',shOK);
+  const fresh=OIL_IDS.every(id=>{const a=bldOilAged(OILS[id],0);return a.L===0&&a.A===OILS[id].A&&a.B===OILS[id].B;}),
+    a10=bldOilAged(OILS.semi,OIL_INT),r10=(Math.pow(10,Math.pow(10,a10.A-a10.B*Math.log10(373.15)))-.7)/oilNuF(OILS.semi,100),
+    p10=Math.pow(oilRho(OILS.semi,100)*(r10*oilNuF(OILS.semi,100))*Math.pow(OILS.semi.hr,1)/oilEtaF(OILS.semi,100),.5);
+  add('แต่งรถ: น้ำมันใหม่ (0 กม.) ไม่เปลี่ยนค่าใดเลย · น้ำมันเดิมใช้ถึง 10,000 กม. ความหนืด 100 °C เหลือราว 90% ของใหม่ (ขอบเกรด 40 = 12.5 ÷ 13.9)','ใหม่ = เดิมพอดี · เหลือ 0.88–0.92',(fresh?'ตรง':'ผิด')+' · '+(r10*100).toFixed(1)+'% (แรงดัน ×'+p10.toFixed(3)+')',fresh&&r10>.88&&r10<.92);
+  const kC=GEARSETS.find(g=>g.id==='gytrC'),kB=GEARSETS.find(g=>g.id==='gytrB'),sd=[2.583,2,1.667,1.444,1.286,1.15];
+  const ke=Math.max(...[0,1,2].map(i=>Math.abs(kC.teeth[i][0]/kC.teeth[i][1]-sd[i])),...[3,5].map(i=>Math.abs(kB.teeth[i][0]/kB.teeth[i][1]-sd[i])));
+  add('แต่งรถ: เกียร์ที่ชุด GYTR ระบุเท่าของเดิม (ชุด C เกียร์ 1–3 · ชุด B เกียร์ 4 และ 6) ตรงอัตราทดเดิมของ R6','ต่างกัน < 0.001',ke.toFixed(4),ke<.001);
+  const gk=GEARSETS.filter(g=>g.teeth).every(g=>g.ratios.every((r,i)=>Math.abs(r-g.teeth[i][0]/g.teeth[i][1]*85/41*45/16)<1e-9));
+  add('แต่งรถ: อัตราทดรวมของชุด GYTR ทุกชุด = (ฟันตาม ÷ ฟันขับ) × ไพรมารี 85/41 × 45/16','ตรงทุกเกียร์',gk?'ตรง':'ผิดปกติ',gk);
   const dm=Math.max(...[0,10,30,50,70,90,110,130,150].map(t=>Math.abs(tyreMu(t)-bldTyMu(TYW,t))));
   add('แต่งรถ: กริปตามอุณหภูมิของยางที่ติดตั้ง ใช้สูตรเดียวกับกราฟในแท็บแต่งรถ','ต่างกัน 0',dm.toExponential(1),dm<1e-12);
   const rs=tyreRo(TYRES.sport.sz.r);
@@ -4155,14 +4262,14 @@ function bldEq(f){
    ['★ ผ้าอุ่นยางสลิก (เพิ่มใหม่)',
     'T_ยาง(t) = T_ตั้ง − (T_ตั้ง − T₀)·e^(−t/τ) ,  τ = 17 นาที → ถึง 95% ที่ 51 นาที (Michelin: ≥ 1 ชม. · คู่มือผ้าอุ่นแข่ง: 45–60 นาที)\nช่วงตั้ง 70–90 °C (Michelin Power Slick) ; ลมเย็นตั้งที่อุณหภูมิอากาศ → ลมร้อนตามกฎก๊าซเมื่อยางอุ่น\nขณะติดผ้าอุ่น: ไม่คิดการระบายความร้อนของยาง ; ถอดเองเมื่อ v ≥ 0.5 ม./วิ',
     `ผ้าอุ่น ${T.warm?(WM.on?'เปิด '+WM.t+' °C':'ปิด (ตั้ง '+WM.t+' °C)'):'ใช้กับสลิกเท่านั้น'} · ยางหลังตอนนี้ ${f(S.tyT,0)} °C · เต็มกริปที่ ${T.win.full} °C`],
-   ['★ ลูกสูบ: กำลังอัด แรงเสียดทาน แรงเฉื่อย (เพิ่มใหม่)',
-    'แรงบิด × [(1 − (CR+ΔCR)^−0.3) ÷ (1 − CR^−0.3)]^0.7      (วัฏจักร Otto, ใช้จริง 70%)\nขอบน็อก −1.5°/CR ,  ไทม์มิ่งที่เหมาะ +1°/CR\nΔFMEP_ลูกสูบ = dF·(0.4 + 0.6·rpm/12000) + dFc·clamp((60 − ECT)/40, 0, 1)      (บาร์)\nΔT_เสียดทาน = ΔFMEP·10⁵·V_d·10⁻⁶ ÷ 4π      (หักจากแรงบิดทุกโหลด; ความร้อนเพิ่มเข้าน้ำมัน)\nF_เฉื่อย,สูงสุด = m·r·ω²·(1 + r/L)      (m = ลูกสูบ+แหวน+สลัก + ปลายก้านสูบที่แกว่ง)',
-    `ลูกสูบ ${P.en}: CR = ${f(SETUP.cr,2)} · แรงเฉื่อยที่ ${LIMIT.toLocaleString()} rpm = ${f(pistonPeakForce(P,LIMIT)/1000,2)} kN · ΔT เสียดทานที่ 10,000 rpm = ${f(bldFric({pis:P,oil:OILS.semi,disp:SETUP.disp},10000,EOT_REF,90),3)} N·m`],
-   ['★ น้ำมันเครื่อง: ความหนืด แรงดัน คลัตช์ ความร้อน (เพิ่มใหม่)',
-    'log₁₀ log₁₀(ν + 0.7) = A − B·log₁₀(T_K)      (Walther, ASTM D341; A และ B หาจาก ν₄₀ และ ν₁₀₀)\nΔFMEP_น้ำมัน = f_b·[ b·(fm − 1) + h·(η_r^0.5 − 1) + c·(η_r^0.3 − 1) ] ,  η_r = η(T)/η_เดิม(T)\nแรงดันน้ำมัน ×= η_r^0.5 ;  ความจุคลัตช์ ×= k_JASO ;  เสื่อมสภาพเมื่อ T_น้ำมัน > T_max\nT_น้ำมัน,เป้าหมาย += 3.2 °C ต่อ kW ของแรงเสียดทานที่เพิ่ม ;  เวลาสตาร์ทเย็นยาวขึ้นตามความหนืดที่ต่ำกว่า 40 °C',
-    `น้ำมัน ${O.grade} ${O.jasoTxt||O.jaso}: ν(40)=${f(oilNu(O,40),1)} · ν(100)=${f(oilNu(O,100),1)} · ν(ตอนนี้ ${f(S.eot,0)} °C)=${f(oilNu(O,S.eot),1)} cSt · เสื่อมที่ ${O.tmax} °C · คลัตช์ ×${f(O.clutch,2)}`],
+   ['★ ลูกสูบ: กำลังอัด แรงเสียดทาน แรงเฉื่อย น็อก (เพิ่มใหม่)',
+    'แรงบิด × [(1 − (CR+ΔCR)^−0.3) ÷ (1 − CR^−0.3)]^0.7      (วัฏจักร Otto, ใช้จริง 70%)\nขอบน็อก −1.5°/CR ,  ไทม์มิ่งที่เหมาะ +1°/CR\nRON_ขั้นต่ำ = 95 − (ขอบน็อก ไม่รวมเกรดน้ำมัน) ÷ 0.375 °/RON      (0.375 = ตารางเกรดของเกม: 91→95 ได้ 1.5° ต่อ 4 RON)\nΔFMEP_ลูกสูบ = dF·(0.4 + 0.6·rpm/12000) + dFc·clamp((60 − ECT)/40, 0, 1)      (บาร์)\nΔT_เสียดทาน = ΔFMEP·10⁵·V_d·10⁻⁶ ÷ 4π      (หักจากแรงบิดทุกโหลด; ความร้อนเพิ่มเข้าน้ำมัน)\nF_เฉื่อย,สูงสุด = m·r·ω²·(1 + r/L)      (m = ลูกสูบ+แหวน+สลัก + ปลายก้านสูบที่แกว่ง)',
+    `ลูกสูบ ${P.en}: CR = ${f(SETUP.cr,2)} · RON ขั้นต่ำ ${f(bldRonReq(SETUP),1)} · แรงเฉื่อยที่ ${LIMIT.toLocaleString()} rpm = ${f(pistonPeakForce(P,LIMIT)/1000,2)} kN · ΔT เสียดทานที่ 10,000 rpm = ${f(bldFric({pis:P,oil:OILS.semi,disp:SETUP.disp},10000,EOT_REF,90),3)} N·m`],
+   ['★ น้ำมันเครื่อง: ความหนืด HTHS เฉือน แรงดัน คลัตช์ ความร้อน (เพิ่มใหม่)',
+    'log₁₀ log₁₀(ν + 0.7) = A − B·log₁₀(T_K)      (Walther, ASTM D341; A และ B หาจาก ν₄₀ และ ν₁₀₀)\nη(T) = ρ(T)·ν(T)·r^w(T) ,  r = HTHS₁₅₀ ÷ (ρ·ν)₁₅₀ ,  w = clamp((T − 40)/60, 0, 1)      (ความหนืดที่อัตราเฉือนสูงในฟิล์มแบริ่ง/แหวน)\nL(d) = L_max·(1 − e^(−d/1500 กม.)) ,  L_max = (ν₁₀₀ − ขอบล่างเกรด J300) ÷ ν₁₀₀ ;  ν₁₀₀ ×= (1 − L) ,  ν₄₀ ×= (1 − 0.6·L)      (เฉือนถาวร)\nΔFMEP_น้ำมัน = f_b·[ b·(fm − 1) + h·(η_r^0.5 − 1) + c·(η_r^0.3 − 1) ] ,  η_r = η(T) ÷ η_เดิมใหม่(T)\nแรงดันน้ำมัน ×= η_r^0.5 ;  ความจุคลัตช์ ×= k_JASO ;  เสื่อมสภาพเมื่อ T_น้ำมัน > T_max\nT_น้ำมัน,เป้าหมาย += 3.2 °C ต่อ kW ของแรงเสียดทานที่เพิ่ม ;  เวลาสตาร์ทเย็นยาวขึ้นตามความหนืดที่ต่ำกว่า 40 °C',
+    `น้ำมัน ${O.grade} ${O.jasoTxt||O.jaso}: ν(40)=${f(oilNu(O,40),1)} · ν(100)=${f(oilNu(O,100),1)} · ν(ตอนนี้ ${f(S.eot,0)} °C)=${f(oilNu(O,S.eot),1)} cSt · HTHS ${f(bldHths(),1)} mPa·s${O.hE?' (ประมาณ)':''} · ใช้มา ${f(OIL_KM,0)} กม. (เฉือน ${f(OIL_L*100,1)}%) · เสื่อมที่ ${O.tmax} °C · คลัตช์ ×${f(O.clutch,2)}`],
    ['★ เกียร์ สเตอร์ และโซ่ (เพิ่มใหม่)',
-    'G_รวม(เกียร์) = G_เกียร์ × (N_หลัง ÷ N_หน้า) ÷ (45 ÷ 16)\nV = rpm ÷ G_รวม × 2π·R_กลิ้ง ÷ 60\nL_ข้อ = 2C/p + (N₁+N₂)/2 + (p/C)·((N₂−N₁)/2π)²  → ปัดเป็นเลขคู่ ,  p = 15.875 มม. (โซ่ 525)\nรัศมีพิทช์ = p ÷ (2·sin(π/N))',
+    'G_รวม(เกียร์) = G_เกียร์ × (N_หลัง ÷ N_หน้า) ÷ (45 ÷ 16)      (ชุด GYTR: G_เกียร์ = (ฟันตาม ÷ ฟันขับ) × 85/41 ที่สเตอร์ 16/45)\nV = rpm ÷ G_รวม × 2π·R_กลิ้ง ÷ 60\nL_ข้อ = 2C/p + (N₁+N₂)/2 + (p/C)·((N₂−N₁)/2π)²  → ปัดเป็นเลขคู่ ,  p = 15.875 มม. (โซ่ 525)\nรัศมีพิทช์ = p ÷ (2·sin(π/N))',
     `สเตอร์ ${sprocketFront}/${sprocketRear} → ทดปลาย ${f(sprocketRear/sprocketFront,3)} · โซ่ ${ci.n} ข้อ · เลื่อนแกนล้อ ${f(ci.dC,1)} มม. · ความเร็วที่ ${LIMIT.toLocaleString()} rpm เกียร์ 6 = ${f(speedAt(LIMIT,6),0)} กม./ชม.`]
   ];
 }
@@ -4229,7 +4336,7 @@ function parseMapImport(text){
 function gearPayload(){
   const p=$('#gearPreset').value;
   const ov={intake:{...OV.intake},fuel:{...OV.fuel},exhaust:{...OV.exhaust},valve:{...OV.valve}};
-  return{version:4,...gearSnapshot(),preset:GEAR_PRESET_KEYS.includes(p)?p:'custom',maps,parts:{sel:{...SEL},grade:GRADE,trim:TRIM,view:VIEW,tp:{f:TP.f,r:TP.r},wear:{t:SEL.tyre,f:+WEAR.f.toFixed(5),r:+WEAR.r.toFixed(5)},wt:WM.t},ov,ecu:{ign:ECUT.ign,fc:ECUT.fc,revOn:ECUT.revOn,rev:ECUT.rev}};
+  return{version:4,...gearSnapshot(),preset:GEAR_PRESET_KEYS.includes(p)?p:'custom',maps,parts:{sel:{...SEL},grade:GRADE,trim:TRIM,view:VIEW,tp:{f:TP.f,r:TP.r},wear:{t:SEL.tyre,f:+WEAR.f.toFixed(5),r:+WEAR.r.toFixed(5)},wt:WM.t,oil:{t:SEL.oil,km:+OIL_KM.toFixed(1)}},ov,ecu:{ign:ECUT.ign,fc:ECUT.fc,revOn:ECUT.revOn,rev:ECUT.rev}};
 }
 function validatePhysicalOverrides(data){
   if(!data||typeof data!=='object'||Array.isArray(data))return null;
@@ -4271,7 +4378,7 @@ function loadGearTune(){
     if(vm)maps=vm;else if(d.maps)note='โหลดอัตราทดแล้ว แต่แผนที่ ECU ในเซฟไม่ถูกต้อง จึงใช้แผนที่เดิมต่อ';
     resetPhysicalOverrides();
     if(ov){for(const k of Object.keys(OV))Object.assign(OV[k],ov[k]);}else if(d.ov!==undefined)note='โหลดข้อมูลหลักแล้ว แต่ค่า Manual override ในเซฟไม่ถูกต้อง จึงคืนค่าชิ้นส่วน';
-    if(validParts(d.parts)){Object.assign(SEL,{piston:'oem',oil:'semi',tyre:'sport'},d.parts.sel);bldFixSel();bldLoadTp(d.parts.tp);bldLoadWear(d.parts.wear);bldLoadWt(d.parts.wt);   /* เซฟเก่าไม่มีชิ้นส่วนแต่งรถ/แรงดันลม/การสึก = ชุดโรงงาน ยางใหม่ */GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
+    if(validParts(d.parts)){Object.assign(SEL,{piston:'oem',oil:'semi',tyre:'sport'},d.parts.sel);bldFixSel();bldLoadTp(d.parts.tp);bldLoadWear(d.parts.wear);bldLoadWt(d.parts.wt);bldLoadOil(d.parts.oil);   /* เซฟเก่าไม่มีชิ้นส่วนแต่งรถ/แรงดันลม/การสึก = ชุดโรงงาน ยางใหม่ */GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
     $('#gearPreset').value=GEAR_PRESET_KEYS.includes(d.preset)?d.preset:'custom';
     gearDeleted=false;gearTouched=true;updateGearUI();applySetup();
     lastGearJson=JSON.stringify(gearPayload());$('#saveStatus').textContent=note;return true;
@@ -4289,7 +4396,7 @@ function resetGearTune(){
 /* Delete Save wipes the whole tune (maps, parts, trims, overrides), otherwise the next edit would autosave the old tune again */
 function resetAllTune(){
   maps={afr:clone(FAFR),ign:clone(FIGN)};ECUT.ign=0;ECUT.fc=0;ECUT.revOn=false;ECUT.rev=16000;
-  Object.assign(SEL,SEL_FACTORY);bldTpDefault();bldWearReset();WM.on=false;WM.t=80;GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();S.stress=0;
+  Object.assign(SEL,SEL_FACTORY);bldTpDefault();bldWearReset();WM.on=false;WM.t=80;bldOilReset();GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();S.stress=0;
   syncEcuUI();applySetup();renderMap();if(typeof syncPhysInputs==='function')syncPhysInputs();
 }
 function deleteGearSave(){
