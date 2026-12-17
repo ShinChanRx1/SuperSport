@@ -1561,7 +1561,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
           <label class="pwrIn"><span>PS · แรงม้าเมตริก</span><input id="tunePS" type="number" step="0.5" min="1" inputmode="decimal"><small id="pwrSubPS">กำลังสูงสุดที่ตั้งเป้า</small></label>
           <label class="pwrIn"><span>HP · แรงม้าอังกฤษ</span><input id="tuneHP" type="number" step="0.5" min="1" inputmode="decimal"><small>1 PS = 0.986 HP</small></label>
         </div>
-        <div class="seg" id="viewSeg" role="group" aria-label="แสดงกำลังที่"><button data-v="crank" aria-pressed="true">เพลาข้อเหวี่ยง (สเปกรถ/ECU)</button><button data-v="wheel" aria-pressed="false">ล้อหลัง (ไดโนจริง หักสูญเสียราว 15–17%)</button></div>
+        <div class="seg" id="viewSeg" role="group" aria-label="แสดงกำลังที่"><button data-v="crank" aria-pressed="true">เพลาข้อเหวี่ยง (สเปกรถ/ECU)</button><button data-v="wheel" aria-pressed="false">ล้อหลัง (ไดโนจริง หักสูญเสียราว 6%)</button></div>
         <div class="trimRow"><input id="tuneRange" type="range" aria-label="จูนกำลังสูงสุด (PS)"><output id="trimO">+0.0%</output></div>
         <div class="toggles" id="tunePresets">
           <button data-tp="base">ตามชิ้นส่วน (0%)</button>
@@ -1666,7 +1666,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <div class="toggles"><button id="dynoSnap">บันทึกค่าก่อนจูน</button><button id="dynoSnapClear">ล้างค่าที่บันทึก</button></div>
     <div style="overflow-x:auto"><table class="intT" id="dynoCmp"></table></div>
     <p class="note" id="dynoCond" style="margin:8px 0 0"></p>
-    <p class="note" id="dynoNote" style="margin:0">สูตร: kW = Nm × รอบ × 2π ÷ 60,000 · PS = kW × 1.35962 · HP = kW × 1.34102 · เส้นประจุดคือค่าก่อนจูนที่บันทึกไว้ (เก็บไว้ในเครื่อง ลบพร้อมปุ่มลบเซฟ) · กำลังที่ล้อหักสูญเสียระบบขับเคลื่อน = 8% ของกำลัง + แรงเสียดทานที่เพิ่มตามรอบ (ราว 6 kW ที่ 14,500 รอบ) ได้ราว 15% ที่กำลังสูงสุดของรถเดิม และสัดส่วนสูงขึ้นเล็กน้อยที่รอบต่ำ เป็นค่าประมาณ ยังไม่แยกตามเกียร์ · อุณหภูมิน้ำหล่อเย็นที่ใช้คิดกำลังไดโนดึงจากสถานะการจำลองจริง (ถ้าเครื่องยังไม่ติดจะใช้ค่าอ้างอิง 90°C) และที่มาของทุกช่องระบุไว้ในแท็บ "สมการและการตรวจสอบ"</p>
+    <p class="note" id="dynoNote" style="margin:0">สูตร: kW = Nm × รอบ × 2π ÷ 60,000 · PS = kW × 1.35962 · HP = kW × 1.34102 · เส้นประจุดคือค่าก่อนจูนที่บันทึกไว้ (เก็บไว้ในเครื่อง ลบพร้อมปุ่มลบเซฟ) · กำลังที่ล้อหักสูญเสียระบบขับเคลื่อน = 3.2% ของกำลัง + แรงเสียดทานที่เพิ่มตามรอบ (ราว 2.4 kW ที่ 14,500 รอบ) รวม 6% ที่กำลังสูงสุดของรถเดิม เท่ากับ ETA 0.94 ที่ฟิสิกส์ขับขี่ใช้ จึงได้ราว 109.8 hp ที่ล้อ (Cycle World วัดจริงบนไดโนล้อหลัง Dynojet 250i ได้ 108.6 hp ที่ 13,890 รอบ · Yamaha ระบุ 87.1 kW = 116.8 hp ที่เพลา) สัดส่วนสูญเสียแทบคงที่ตลอดช่วงรอบ การแบ่งเป็นสองส่วนเป็นค่าประมาณ ยังไม่แยกตามเกียร์ · อุณหภูมิน้ำหล่อเย็นที่ใช้คิดกำลังไดโนดึงจากสถานะการจำลองจริง (ถ้าเครื่องยังไม่ติดจะใช้ค่าอ้างอิง 90°C) และที่มาของทุกช่องระบุไว้ในแท็บ "สมการและการตรวจสอบ"</p>
   </div>
 </section>
 </div>
@@ -1990,9 +1990,13 @@ const SYS=[
 const optOf=(sys,id)=>SYS.find(s=>s.id===sys).opts.find(o=>o.id===id);
 const STOCK_SEL={intake:'stock',fuel:'stock',exhaust:'stock',valve:'stock',engine:'stock'};
 const SEL={intake:'stock',fuel:'stock',exhaust:'akra',valve:'stock',engine:'stock',piston:'oem',oil:'semi',tyre:'sport'};const SEL_FACTORY={...SEL};   /* fitted parts (default: stock bike + Akrapovic) */
-/* Drivetrain loss (gearbox, chain, sprocket, wheel bearings): a part that scales with power (sliding / meshing, ~8%) plus a part that scales with rpm (oil churning, bearing drag).
-   DT_B is set so the stock bike loses ~15% at its power peak (rear-wheel dyno vs crank, RideApart), which is also why the loss is a bigger share at low revs. EST: not split by gear. */
-const DT_A=.08, DT_B=4.2e-4;   /* -, kW per rpm */
+/* Drivetrain loss (primary gear, gearbox, chain, sprocket, wheel bearings): a part that scales with power (gear / chain meshing and sliding) plus a part that scales with rpm (oil churning, bearing drag).
+   ONE number drives both the ride physics (ETA, above) and this dyno-tab model: the total loss at the stock power peak is 1 - ETA = 6%.
+   Real data: Yamaha claims 87.1 kW (116.8 hp) @14,500 at the crank; Cycle World's Dynojet 250i rear-wheel dyno read 108.6 hp @13,890 rpm = 0.930 of the claim
+   (its 2015 BMW S 1000 RR: 184.6 hp vs a 199 claim = 0.93, same dyno). ETA .94 gives 109.8 hp for the R6 (+1.1%). The old 15% (RideApart rule of thumb) gave 99.3 hp,
+   8.5% under that measurement, and disagreed with the ride physics. EST: the 8:7 split between the two parts (kept from the old model) and "not split by gear"; the total at the peak is the calibrated part. */
+const DT_PK_KW=87.1, DT_PK_RPM=14500;   /* stock power peak (Yamaha claim): kW, rpm */
+const DT_A=(1-ETA)*8/15, DT_B=(1-ETA)*(7/15)*DT_PK_KW/DT_PK_RPM;   /* -, kW per rpm */
 const dtLossKW=(kw,rpm)=>DT_A*kw+DT_B*rpm, wheelKW=(kw,rpm)=>Math.max(0,kw-dtLossKW(kw,rpm));
 const wheelPS=(ps,rpm)=>wheelKW(ps/KW2PS,rpm)*KW2PS, crankPS=(pw,rpm)=>(pw/KW2PS+DT_B*rpm)/(1-DT_A)*KW2PS;
 const wf=(kw,rpm)=>kw>0?wheelKW(kw,rpm)/kw:1;   /* wheel / crank ratio at one point of the curve */
@@ -2631,7 +2635,7 @@ function renderEquations(){
     `V_bus = V_reg − I_load·R_wire − 1.2·(1 − clamp((rpm−1200)/2300))   (อัลเทอร์เนเตอร์จ่ายเต็มที่ ~3,500 rpm)\nV_reg = 14.5 (ปกติ) / 12.6 (ชาร์จเสีย) / 17.0 + ripple (เร็กูเลเตอร์เสีย)\nI_load = 9 A + 7 A(พัดลม) + 3 A·คันเร่ง ,  R_wire = 0.022 Ω\nP0562: V_bus < 11.2 V นาน 2 s · P0563: V_bus > 15 V นาน 2 s`,
     `ตอนนี้ V_bus = ${f(S.vbAct,2)} V · โหลด ${f(S.loadA,0)} A · V_reg ${f(S.vReg,1)} V`],
    ['กำลังที่ล้อ และการสูญเสียระบบขับเคลื่อน',
-    `P_wheel = P_crank − (0.08·P_crank + 4.2e-4·rpm)`,
+    `P_wheel = P_crank − (${f(DT_A,4)}·P_crank + ${DT_B.toExponential(3)}·rpm)\nรวมที่กำลังสูงสุดของรถเดิม = 1 − ETA = ${f((1-ETA)*100,1)} % (ฟิสิกส์ขับขี่ใช้ ETA = ${ETA} ตัวเดียวกัน)\nตรวจกับของจริง: Yamaha ระบุ 87.1 kW (116.8 hp) ที่เพลา · Cycle World วัดที่ล้อ 108.6 hp @13,890 รอบ (Dynojet 250i) → 0.930`,
     `ที่ ${a.pr.toLocaleString()} rpm สูญเสีย ${f(dtLossKW(r.kw,a.pr),2)} kW (${f(100*(1-wf(r.kw,a.pr)),1)} %)`],
    ['การตรวจความสอดคล้อง (รันทุกครั้งที่เปิดแท็บนี้)',
     `P = T·ω ·  ṁ_exh = ṁ_air + ṁ_f ·  ṁ_f = ṁ_air/AFR ·  Duty = ṁ_f/(n·Q) ·  VE ≤ VE_max ·  0 < η_mech < 1 ·  BSFC 200–450 g/kWh`,
@@ -4211,7 +4215,7 @@ function bldChecks(add){
   add('แต่งรถ: ลมยางที่ตั้งอยู่ในช่วงที่อนุญาต '+bldBar(BP_MIN)+'–'+bldBar(BP_MAX)+' bar และเป็นขั้น 5 kPa','อยู่ในช่วง',bldBar(TP.f)+' / '+bldBar(TP.r)+' bar',pv);
   add('แต่งรถ: ลมเย็นแนะนำของยางสปอร์ตตรงคู่มือ Yamaha R6 (หน้า 250 / หลัง 290 kPa)','250 / 290 kPa',sp.p0.f+' / '+sp.p0.r+' kPa',sp.p0.f===250&&sp.p0.r===290);
   /* จุดเทียบกับของจริง: กำลังที่ล้อที่ฟิสิกส์ขับขี่ใช้ (เพลาข้อเหวี่ยง × ETA) เทียบค่าวัดบน dyno ล้อหลัง (Cycle World, Dynojet 250i) — เทียบค่าสูงสุด (รอบสูงสุดต่างกัน: เกม 14,500 · dyno 13,890) */
-  const hpW=FSETUP.act.ps/KW2PS*KW2HP*ETA,hpD=108.6;
+  const kwC=FSETUP.act.ps/KW2PS,hpW=kwC*KW2HP*ETA,hpT=wheelKW(kwC,FSETUP.act.pr)*KW2HP,hpD=108.6;   /* hpW = ฟิสิกส์ขับขี่ (× ETA) · hpT = แท็บไดโน (หักสูญเสียสองส่วน) */
   /* ===== การสึก · กริปตามมุมเอน · ผ้าอุ่นยาง ===== */
   const newOK=TYRE_IDS.every(id=>[0,1,2].every(sf=>bldWearK(0,TYRES[id],sf)===1&&bldWearK(WR_DEAD,TYRES[id],sf)===1));
   add('แต่งรถ: ยางใหม่ (สึกไม่เกิน 10%) ไม่เปลี่ยนกริปเลย ทุกยาง ทุกพื้นผิว','ตัวคูณ = 1 พอดี',newOK?'= 1 พอดี':'ผิดปกติ',newOK);
@@ -4241,7 +4245,13 @@ function bldChecks(add){
   const tt=3*WM_TAU/60;
   add('แต่งรถ: ผ้าอุ่นยางอุ่นแบบเอกซ์โปเนนเชียล ถึง 95% ของอุณหภูมิตั้งภายใน 45–60 นาที (Michelin ≥ 1 ชม. · คู่มือผ้าอุ่นแข่ง 45–60 นาที)','45–60 นาที',tt.toFixed(0)+' นาที',tt>=45&&tt<=60);
   add('แต่งรถ: ช่วงอุณหภูมิผ้าอุ่นที่ตั้งได้ ครอบช่วง Michelin Power Slick 70–90 °C และยางสลิกเท่านั้นที่ใช้ผ้าอุ่นได้','ช่วง ≤ 70 ถึง ≥ 90 °C · สลิกเท่านั้น',WM_MIN+'–'+WM_MAX+' °C · '+(TYRE_IDS.filter(id=>TYRES[id].warm).join(',')),WM_MIN<=70&&WM_MAX>=90&&TYRE_IDS.filter(id=>TYRES[id].warm).join()==='slick');
-  add('รถเดิม: กำลังที่ล้อในฟิสิกส์ขับขี่ (เพลาข้อเหวี่ยง × ETA '+ETA+') เทียบ dyno ล้อหลังจริง Cycle World R6 2018 (108.6 hp @13,890 rpm)','108.6 hp ± 5 %',hpW.toFixed(1)+' hp ('+bldSg((hpW/hpD-1)*100,1)+' %)',Math.abs(hpW/hpD-1)<.05);
+  add('รถเดิม: กำลังที่ล้อ ฟิสิกส์ขับขี่ (เพลาข้อเหวี่ยง × ETA '+ETA+') ต้องเท่ากับแท็บไดโน (หักสูญเสียสองส่วน) ที่กำลังสูงสุด','ต่างกัน < 0.5 %',hpW.toFixed(1)+' vs '+hpT.toFixed(1)+' hp ('+bldSg((hpT/hpW-1)*100,2)+' %)',Math.abs(hpT/hpW-1)<.005);
+  add('รถเดิม: กำลังที่ล้อเทียบ dyno ล้อหลังจริง Cycle World R6 2018 (108.6 hp @13,890 rpm, Dynojet 250i) — ฟิสิกส์ขับขี่ / แท็บไดโน','108.6 hp ± 5 %',hpW.toFixed(1)+' / '+hpT.toFixed(1)+' hp ('+bldSg((hpW/hpD-1)*100,1)+' / '+bldSg((hpT/hpD-1)*100,1)+' %)',Math.abs(hpW/hpD-1)<.05&&Math.abs(hpT/hpD-1)<.05);
+  {const cu=curve({afr:FAFR,ign:FIGN},{},MODES[S.mode],FSETUP).filter(p=>p[0]>=3000&&p[0]<=15000);
+   const dv=Math.max(...cu.map(p=>Math.abs((1-wf(p[2]/KW2PS,p[0]))-(1-ETA))))*100;
+   add('รถเดิม: สัดส่วนสูญเสียกำลังส่งของแท็บไดโนที่คันเร่งเต็ม 3,000–15,000 รอบ ต่างจาก 1 − ETA ไม่เกิน 1.5 จุด (ฟิสิกส์ขับขี่ใช้ ETA คงที่)','≤ 1.5 จุด %',dv.toFixed(2)+' จุด %',dv<=1.5);}
+  {const er=Math.max(...[3000,8000,14500].map(r=>Math.abs(crankPS(wheelPS(100,r),r)-100)));
+   add('แปลงกำลังที่ล้อ → เพลาข้อเหวี่ยง (ตั้งเป้ากำลังในมุมมองล้อ) ย้อนกลับได้ตรงกับการหักสูญเสีย','ต่าง < 1e-6 PS',er.toExponential(1)+' PS',er<1e-6);}
 }
 /* ---------- สมการ (แท็บ "สมการและการตรวจสอบ") ---------- */
 function bldEq(f){
