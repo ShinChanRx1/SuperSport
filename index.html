@@ -7321,46 +7321,14 @@ function createWorld(R, opt) {
      ds = v cos e /(1 - k d) · dd = v sin e · de = omega - k ds · omega = g tan(phi) v /(v^2 + v0^2)   (steady-turn relation, v0 regularises v->0)
    Lean follows its demand as a 2nd-order system (wn ~ 8 rad/s, zeta ~ 0.9). Grip: tan(phi_max) = 0.92 mu_eff sqrt(1-(a_long/(mu_eff g))^2). */
 function createRide(W) {
-  const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0, dl: 0, dlD: 0, dCmd: 0, yaw: 0, ff: 1, gyro: 0 };
+  const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0 };
   const G = 9.80665, V0 = 3, WN = 8, ZE = .9, PHI_USER = .80, LANE = -1.5, L_WB = 1.375;
   const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : 250) + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
   const clampr = (x, a, b) => x < a ? a : x > b ? b : x;
-  /* ===== steering & countersteering (added) ====================================================================
-     The virtual rider is a roll-angle controller: it commands a road-plane steer angle D (= delta·cos(rake)); D drives the single-track yaw kinematics AND the roll equation
-       J phi'' = m g h sin(phi) - m h cos(phi) (V psi' + a psi'') - (IwF wF + IwR wR) psi' - IwF wF D'   (+ support torque at crawl speed / front wheel in the air)
-       psi' = V tan(D) / (w cos(phi))          (leaned single-track vehicle; steady state gives tan(phi) = V^2/(g R))
-     so a left-hand roll demand first produces a RIGHT-hand steer pulse (countersteer), the bike falls into the turn, then the bars swing back into the turn.
-     Sources: Astrom, Klein & Lennartsson (2005) IEEE Control Syst. Mag. 25(4) 26-47 (inverted-pendulum roll model; the a·V·D' term);
-     Cossalter / Wikipedia "Countersteering" (initial steer opposite the turn, sustained steer into it; gyro roll moment ~ I·w·delta'·cos(rake));
-     Fajans (2000) Am. J. Phys. 68:654 (tan(phi) = V^2/(gR)); Meijaard et al. (2007) Proc. R. Soc. A 463:1955 (balance by steering toward the lean);
-     Yamaha YZF-R6 2017 EU spec sheet (rake 24 deg, trail 97 mm, wheelbase 1375 mm). Roll radius of gyration K_GYR, actuator W_S/Z_S: EST.
-     STEER_PHYS=false restores the previous lean-demand model. STEER_VIS only scales the drawn handlebar angle (physics uses the true angle). */
-  const STEER_PHYS = true, KE_A = 2.2, KD_A = .5, STEER_VIS = 2.5, LAM = 24 * Math.PI / 180, D_MAX = .365, W_S = 30, Z_S = .8, K_GYR = .33;
-  const frontLoad = m => { const n0 = m * G * CGB / WB, n = clampr(m * (G * CGB - (S.accS || 0) * CGH) / WB, 0, m * G); return clampr(n / n0, 0, 1.2); };
-  const dMaxAt = v => D_MAX / (1 + v * v / 144);                                   /* steering lock (R6 min. turning radius 3.6 m -> 21 deg) shrinks with speed */
-  const authAt = v => Math.asin(Math.min(1, dMaxAt(v) * (v * v + V0 * V0) / (L_WB * G)));   /* largest lean the steering can still hold at this speed */
-  function steerStep(h, v, m, ref, fv, ff) {
-    const hh = typeof CGH === 'number' ? CGH : .66, a = typeof CGB === 'number' ? CGB : .6, w = L_WB, ph = RD.phi, cph = Math.cos(ph);
-    const J = m * (hh * hh + K_GYR * K_GYR), v2 = v * v + V0 * V0;
-    const rF = typeof RF === 'number' ? RF : .31, rR = typeof RR === 'number' ? RR : .315;
-    const IwF = typeof MV_EXTRA === 'number' ? MV_EXTRA * rF * rF : .6, IwR = typeof JWH === 'number' ? JWH : .75;
-    const wn = 6 + 2 * Math.min(v / 25, 1), dm = dMaxAt(v);
-    let dc = w / (m * hh * cph * v2) * (m * G * hh * Math.sin(ph) + J * (1.8 * wn * RD.phiD + wn * wn * (ph - ref)));   /* inverse dynamics of the roll equation */
-    dc = clampr(dc, -dm, dm) * fv; RD.dCmd = dc;
-    RD.dlD += (W_S * W_S * (dc - RD.dl) - 2 * Z_S * W_S * RD.dlD) * h; RD.dl += RD.dlD * h;   /* arms + fork: 2nd order, ~3.5 Hz */
-    const de = RD.dl * ff, ded = RD.dlD * ff, cde = Math.cos(de), om = v * Math.tan(de) / (w * cph);
-    const dpsi = v * ded / (w * cph * cde * cde) + om * Math.tan(ph) * RD.phiD;
-    const gy = -(IwF * v / rF + IwR * v / rR) * om - IwF * (v / rF) * ded;               /* gyro: yaw precession of both wheels + steering the front wheel */
-    const sup = 1 - fv * Math.min(1, 1.5 * ff);                                           /* feet down at crawl speed / no front tyre force in a wheelie */
-    const ts = sup * (-2.2 * m * G * hh * ph - 1.8 * Math.sqrt(1.2 * m * G * hh * J) * RD.phiD);
-    const tq = m * G * hh * Math.sin(ph) - m * hh * cph * (v * om + a * dpsi) + gy + ts;
-    RD.phiD += tq / J * h; RD.phi += RD.phiD * h; RD.gyro = gy;
-    return om;
-  }
   RD.reset = function (o) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
-    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.dl = 0; RD.dlD = 0; RD.dCmd = 0; RD.yaw = 0; RD.gyro = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
+    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
     S.extF = 0; S.steer = 0;
   };
   function doCrash(kind, dir) {
@@ -7379,27 +7347,24 @@ function createRide(W) {
     const al = clampr((S.accS || 0) / (mu * G), -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
     const den = Math.max(.25, 1 - k * RD.d), ds0 = v * Math.cos(RD.e) / den;
     let cmd = 0, need = 0;
-    const fv = sstep(1.5, 4.5, v), mm = mass(), ff = STEER_PHYS ? frontLoad(mm) : 1; RD.ff = ff;
+    const fv = sstep(1.5, 4.5, v);
     if (RD.crash) {
       cmd = (RD.crashDir || 1) * 1.45; RD.om = 0;                                /* lying on the side, sliding straight on */
     } else if (assist) {
       const dT = clampr(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9), dErr = RD.d - dT;
-      const dDes = clampr(-(STEER_PHYS ? KD_A : .7) * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
-      const omDes = k * ds0 + (STEER_PHYS ? KE_A : 3.6) * (eDes - RD.e);   /* physics mode: lower outer-loop gains, the roll response now has the countersteer lag */
-      const tanNeed = omDes * (STEER_PHYS ? v * v : v * v + V0 * V0) / (G * Math.max(v, .5));
+      const dDes = clampr(-.7 * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
+      const omDes = k * ds0 + 3.6 * (eDes - RD.e);
+      const tanNeed = omDes * (v * v + V0 * V0) / (G * Math.max(v, .5));
       need = Math.abs(tanNeed) * fv; cmd = Math.atan(tanNeed) * fv;
       RD.ratio = need / tanMax; cmd = clampr(cmd, -phiGrip * .985, phiGrip * .985);
     } else {
       cmd = steer * PHI_USER * fv; need = Math.tan(Math.abs(cmd)); RD.ratio = need / tanMax; if (need > tanMax) cmd = Math.sign(cmd) * phiGrip;
     }
-    if (STEER_PHYS && !RD.crash) { const au = .85 * authAt(v); cmd = clampr(cmd, -au, au); RD.ratio = Math.max(RD.ratio, Math.abs(Math.tan(RD.phi)) / tanMax); }   /* steering lock limits the lean; real (overshooting) lean counts against the grip */
     /* grip budget exceeded for too long -> the tyre lets go: lowside */
     if (!RD.crash) { if (RD.ratio > 1.04 && v > 6) RD.over += h; else RD.over = Math.max(0, RD.over - h * 1.5); if (RD.over > .55) doCrash('lowside', RD.phi >= 0 ? 1 : -1); }
     /* lean dynamics */
-    if (RD.crash || !STEER_PHYS) {
-      const acc = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD; RD.phiD += acc * h; RD.phi += RD.phiD * h;
-      if (!RD.crash) RD.om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0);
-    } else RD.om = steerStep(h, v, mm, cmd, fv, ff);
+    const acc = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD; RD.phiD += acc * h; RD.phi += RD.phiD * h;
+    if (!RD.crash) RD.om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0);
     /* kinematics */
     RD.s += ds0 * h; RD.d += v * Math.sin(RD.e) * h; RD.e += (RD.om - k * ds0) * h;
     if (!RD.crash) RD.e = clampr(RD.e, -1.2, 1.2);
@@ -7415,7 +7380,6 @@ function createRide(W) {
     RD.off = Math.abs(RD.d) > 3.4;
     if (RD.off && !RD.crash) extra += m * G * .09;
     if (RD.crash) extra += m * G * (RD.kind === 'rail' ? .8 : .55);
-    else if (STEER_PHYS) { const ay = Math.abs(v * RD.om), u = clampr(ay / (mu * G), 0, 1.3); extra += m * ay * (.012 + .035 * u * u); }   /* cornering drag: lateral force x slip angle */
     RD.sparks = RD.rail ? 1 : (RD.crash && v > 3 ? .6 : 0);
     return extra;
   }
@@ -7429,10 +7393,10 @@ function createRide(W) {
       if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) { RD.reset({ s: RD.s, d: LANE }); S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0; RD.evt = 'respawn'; extra = 0; }
     }
     S.extF = extra;
-    S.ay = RD.crash ? 0 : STEER_PHYS ? Math.abs((S.v || 0) * RD.om) : G * Math.abs(Math.tan(RD.phi)); S.ayT = S.time;   /* lateral acceleration of the steady turn: heats the rear tyre (v0 step) */
+    S.ay = RD.crash ? 0 : G * Math.abs(Math.tan(RD.phi)); S.ayT = S.time;   /* lateral acceleration of the steady turn: heats the rear tyre (v0 step) */
     const phiGrip = .8; S.steer = clampr(RD.phi / phiGrip, -1, 1);
     /* visual handlebar angle: front-wheel angle needed for the current path curvature (+ a little countersteer feel while the lean changes) */
-    const v = Math.max(S.v || 0, .1), kAct = RD.om / v, tgt = (STEER_PHYS && !RD.crash) ? clampr(RD.dl * RD.ff * STEER_VIS / Math.cos(LAM), -.5, .5) : clampr(Math.atan(L_WB * kAct) * 1.25 - RD.phiD * .03, -.35, .35);
+    const v = Math.max(S.v || 0, .1), kAct = RD.om / v, tgt = clampr(Math.atan(L_WB * kAct) * 1.25 - RD.phiD * .03, -.35, .35);
     RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 14);
   };
   /* world pose of the bike origin (on the road under the contact patches) */
