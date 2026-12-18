@@ -1311,6 +1311,12 @@ html.hud #r3pToast{top:calc(var(--st,8px) + 44px)}
 /* the new block in the menu page's settings */
 #r3PadSet .toggles{display:flex;flex-wrap:wrap;gap:8px}
 #r3PadSet .toggles button{flex:1 1 150px}
+</style><style id="perf-css">
+/* 120 FPS: backdrop-filter over the live WebGL canvas is re-blurred by the GPU every frame; backgrounds stay translucent instead */
+#r3dTools>button,#r3Menu button,#r3On{background:rgba(8,14,20,.82);-webkit-backdrop-filter:none;backdrop-filter:none}
+html.hud body:not(.menuOpen) *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#fxCaps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}#fxCaps button{min-height:38px;min-width:64px}
+.fxx{align-self:flex-end;margin-bottom:6px}.fxrow{display:flex;align-items:center;gap:8px;margin:0 0 10px}.fxrow input{width:20px;height:20px}
 </style>
 <style id="no-browser-behavior">
 /* Switch off browser UI behaviour on every platform (the older rules in this file were iOS-only).
@@ -3466,11 +3472,11 @@ function deckUpdate(shown,gt,st,flash){
   if(S.run&&S.lim&&!limBuzz)buzz(35);limBuzz=S.run&&S.lim;
   if(!deckOn)return;
   ctls.forEach(c=>{
-    const p=c.pad;p.fill.style.transform=`scaleY(${c.v.toFixed(3)})`;
+    const p=c.pad,sv=c.v.toFixed(3);if(p.fxs!==sv){p.fxs=sv;p.fill.style.transform=`scaleY(${sv})`;}
     const t=Math.round(c.v*100)+'%';if(p.t!==t){p.t=t;p.txt.textContent=t;}
     p.el.classList.toggle('on',p.held);
   });
-  hBar.style.width=(clamp(shown/LIMIT,0,1)*100).toFixed(1)+'%';
+  {const w=(clamp(shown/LIMIT,0,1)*100).toFixed(1)+'%';if(hTxt.w!==w){hTxt.w=w;hBar.style.width=w;}}
   const cl=flash||shown>=SHL[8]?'r':shown>=SHL[5]?'a':'';if(hTxt.c!==cl){hTxt.c=cl;hBar.className=cl;}
   if(hTxt.g!==gt){hTxt.g=gt;$('#hGear').textContent=gt;}
   if(hTxt.s!==st){hTxt.s=st;$('#hSpd').textContent=st;}
@@ -4880,21 +4886,77 @@ const POV={fadeAt:0};
 function drawPOV(now,dt){}
 
 function updatePOVGauge(shown,gear,spd,flash){
-  const dial=$('#povDial');if(!dial)return;
-  const pct=clamp(shown/LIMIT,0,1);
-  dial.style.setProperty('--rpm-angle',(pct*270).toFixed(1)+'deg');
-  $('#povRpm').textContent=Math.round(shown).toLocaleString()+' rpm';
-  $('#povSpeed').textContent=spd;
-  $('#povGear').textContent=gear;
-  $('#povMode').textContent=(MODES[S.mode]?.n||'SPORT').toUpperCase();
-  $('#povTc').textContent=opts.tc||'OFF';
-  $('#povEct').textContent=Math.round(S.ect)+'°';
-  dial.classList.toggle('limit',!!flash);
+  let pg=fxPg;
+  if(!pg.dial||!pg.dial.isConnected){pg={dial:$('#povDial')};fxPg=pg;if(!pg.dial)return;pg.rpm=$('#povRpm');pg.spd=$('#povSpeed');pg.gear=$('#povGear');pg.mode=$('#povMode');pg.tc=$('#povTc');pg.ect=$('#povEct');}
+  /* DOM is touched only when a value really changed: style recalc / layout every frame is what breaks 120 FPS */
+  const ang=(clamp(shown/LIMIT,0,1)*270).toFixed(1);if(ang!==pg.a){pg.a=ang;pg.dial.style.setProperty('--rpm-angle',ang+'deg');}
+  const rr=Math.round(shown/10)*10;if(rr!==pg.r){pg.r=rr;pg.rpm.textContent=rr.toLocaleString()+' rpm';}
+  const sp=String(spd);if(sp!==pg.s){pg.s=sp;pg.spd.textContent=sp;}
+  if(gear!==pg.g){pg.g=gear;pg.gear.textContent=gear;}
+  const md=(MODES[S.mode]?.n||'SPORT').toUpperCase();if(md!==pg.m){pg.m=md;pg.mode.textContent=md;}
+  const tc=String(opts.tc||'OFF');if(tc!==pg.t){pg.t=tc;pg.tc.textContent=tc;}
+  const et=Math.round(S.ect)+'°';if(et!==pg.e){pg.e=et;pg.ect.textContent=et;}
+  const fl=!!flash;if(fl!==pg.f){pg.f=fl;pg.dial.classList.toggle('limit',fl);}
 }
 
+/* FPSG-BEGIN */
+/* ---------- frame governor: FPS lock (3D "⋯" menu > FPS), refresh-rate probe, frame stats ----------
+   requestAnimationFrame fires once per display refresh (60/75/120/144 Hz...) and every callback of one frame gets the SAME timestamp (MDN),
+   so the lock is a gate on that shared timestamp: a vsync that arrives too early for the chosen cap does no work at all (no physics, no draw). */
+var FPSG=(function(){
+  var KEY='ecuLab.r6.fps.v1',CAPS=[0,30,45,60,72,90,120,144],cfg={cap:0,adapt:0,show:0};
+  try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');cfg.cap=+o.cap||0;cfg.adapt=o.adapt?1:0;cfg.show=o.show?1:0;}catch(e){}
+  if(CAPS.indexOf(cfg.cap)<0)cfg.cap=0;
+  var period=1000/120,pm=1e9,pc=0,probed=false,prev=0,runAt=0,next=0,gNow=-1,gRes=true,fN=0,fT=0,fps=0,wst=0,wmx=0,box=null;
+  function hud(){
+    if(!cfg.show){if(box)box.style.display='none';return;}
+    if(!document.body)return;
+    if(!box){box=document.createElement('div');box.setAttribute('aria-hidden','true');
+      box.style.cssText='position:fixed;left:max(6px,env(safe-area-inset-left,0px));top:max(6px,env(safe-area-inset-top,0px));z-index:99999;pointer-events:none;font:600 11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#7dffa0;background:rgba(0,0,0,.6);padding:3px 7px;border-radius:6px;white-space:pre';
+      document.body.appendChild(box);}
+    box.style.display='';
+    box.textContent=Math.round(fps)+' FPS · '+(fps>0?1000/fps:0).toFixed(1)+' ms\nช้าสุด '+wst.toFixed(1)+' ms · ล็อค '+G.label();
+  }
+  var G={cfg:cfg,CAPS:CAPS,
+    get fps(){return fps;},
+    get period(){return period;},
+    get target(){return probed?Math.max(cfg.cap?1000/cfg.cap:0,Math.min(period,17.24)):33.3;},   /* ms per frame the device is expected to hold */
+    hz:function(){return probed?Math.round(1000/period):0;},
+    save:function(){try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}},
+    set:function(c){cfg.cap=CAPS.indexOf(c)<0?0:c;next=0;G.save();},
+    label:function(){return cfg.cap?String(cfg.cap):'ตามจอ';},
+    hud:hud,
+    ok:function(now){
+      if(now===gNow)return gRes;
+      var d=prev?now-prev:0;prev=now;gNow=now;
+      if(d>3&&d<60){if(d<pm)pm=d;if(++pc>=90){period=Math.max(3.5,pm);pm=1e9;pc=0;probed=true;}}
+      var run=true;
+      if(cfg.cap){
+        var iv=1000/cfg.cap;
+        if(!next||now-next>iv*3)next=now;            /* first frame / after a stall or background tab: resync, never a catch-up burst */
+        if(now<next-period*.5)run=false;             /* too early for the lock: skip this vsync */
+        else{next+=iv;if(next<now-iv)next=now;}
+      }
+      gRes=run;
+      if(run){
+        var ft=runAt?now-runAt:0;runAt=now;if(ft>wmx&&ft<1000)wmx=ft;fN++;
+        if(!fT)fT=now;else if(now-fT>=500){fps=fN*1000/(now-fT);wst=wmx;fN=0;wmx=0;fT=now;hud();}
+      }
+      return run;
+    }
+  };
+  return G;
+})();
+/* FPSG-END */
+var frameErr=0,fxRpmN=-1,fxShiftKids=null,fxShiftMask=-1,fxShiftCls='',fxBG=null,fxSF=null,fxSR=null,fxBGt='',fxSFt='',fxSRt='',fxPg={};
 /* ---------- main loop ---------- */
 let last=performance.now(),acc20=0,accLog=0,accDyno=0,gearTxt='',rpmTxt='',spdTxt='',tmTxt='';
 function frame(now){
+  requestAnimationFrame(frame);                 /* scheduled first: one failed frame can never stop the loop */
+  if(!FPSG.ok(now))return;                      /* FPS lock (settings): a skipped vsync does no work at all */
+  try{frameBody(now);}catch(e){if(++frameErr<4){try{console.error('[frame]',e);}catch(_){}}}
+}
+function frameBody(now){
   const elapsed=(now-last)/1000;
   const dt=clamp(Number.isFinite(elapsed)&&elapsed>0?elapsed:1/60,1/1000,.1);
   last=now;
@@ -4914,18 +4976,21 @@ function frame(now){
   const gt=S.gear===0?'N':String(S.gear),st=S.key?(S.v*3.6*SPEEDO).toFixed(0):'0',rt=Math.round(shown/10)*10;
   if(gt!==gearTxt){gearTxt=gt;$('#gearTxt').textContent=gt;}
   if(st!==spdTxt){spdTxt=st;$('#spd').textContent=st;}
-  const rs=rt.toLocaleString();if(rs!==rpmTxt){rpmTxt=rs;$('#rpmTxt').textContent=rs;}
+  if(rt!==fxRpmN){fxRpmN=rt;rpmTxt=rt.toLocaleString();$('#rpmTxt').textContent=rpmTxt;}
   const flash=S.run&&S.lim&&Math.floor(now/90)%2===0;
   tachDraw(shown,flash);
   updatePOVGauge(shown,gt,st,flash);
   const tt=Math.floor((RUN.st==='running'||RUN.st==='ready'?RUN.t:driveT)*10),tm=Math.floor(tt/600)+':'+((tt%600)/10).toFixed(1).padStart(4,'0');if(tm!==tmTxt){tmTxt=tm;$('#dTime').textContent=tm;}
-  shiftEl.className='shift'+(flash?' flash':'');
-  [...shiftEl.children].forEach((e,i)=>{e.className=S.key&&shown>=SHL[i]?'on '+e.dataset.c:'';});
+  const fc='shift'+(flash?' flash':'');if(fc!==fxShiftCls){fxShiftCls=fc;shiftEl.className=fc;}
+  if(!fxShiftKids)fxShiftKids=[...shiftEl.children];
+  {let mk=0;for(let i=0;i<fxShiftKids.length;i++)if(S.key&&shown>=SHL[i])mk|=1<<i;
+   if(mk!==fxShiftMask){fxShiftMask=mk;for(let i=0;i<fxShiftKids.length;i++)fxShiftKids[i].className=(mk>>i&1)?'on '+fxShiftKids[i].dataset.c:'';}}
   /* suspension: the rear squats on the gas (front rises a little), the fork dives on the brakes (up to ~4 degrees), plus real wheelie angle */
   const gx=clamp(S.accS/G0,-1.3,1.2); S.sus+=((gx>0?gx*1.6:gx*3.2)-S.sus)*Math.min(1,sdt*12);
-  $('#bikeG').setAttribute('transform',`rotate(${(-(S.th+S.sus)+S.stp).toFixed(1)} 26 61)`);
-  $('#spkF').setAttribute('transform',`rotate(${(S.rotF*57.3%360).toFixed(1)} 104 47)`);
-  $('#spkR').setAttribute('transform',`rotate(${(S.rotR*57.3%360).toFixed(1)} 26 47)`);
+  if(!fxBG){fxBG=$('#bikeG');fxSF=$('#spkF');fxSR=$('#spkR');}
+  {const a='rotate('+(-(S.th+S.sus)+S.stp).toFixed(1)+' 26 61)';if(a!==fxBGt){fxBGt=a;fxBG.setAttribute('transform',a);}
+   const b='rotate('+(S.rotF*57.3%360).toFixed(1)+' 104 47)';if(b!==fxSFt){fxSFt=b;fxSF.setAttribute('transform',b);}
+   const c='rotate('+(S.rotR*57.3%360).toFixed(1)+' 26 47)';if(c!==fxSRt){fxSRt=c;fxSR.setAttribute('transform',c);}}
   deckUpdate(shown,gt,st,flash);
   /* slower panels */
   acc20+=dt;if(acc20>=.05){acc20=0;readouts();}
@@ -4933,7 +4998,6 @@ function frame(now){
     if(!$('#tab-log').hidden)drawLog();}
   accDyno+=dt;if(accDyno>=.12){accDyno=0;lR=bin(LB,S.sh*100)[2]>.5?bin(LB,S.sh*100)[1]:bin(LB,S.sh*100)[0];lC=bin(RB,rpm)[2]>.5?bin(RB,rpm)[1]:bin(RB,rpm)[0];
     if(!$('#tab-map').hidden)paintMap();if(!$('#tab-log').hidden)drawDyno();}
-  requestAnimationFrame(frame);
 }
 applySetup();readouts();
 requestAnimationFrame(frame);
@@ -5532,6 +5596,7 @@ function tick(now, dt) {
 }
 function loop(now) {
   requestAnimationFrame(loop);
+  if (typeof FPSG !== 'undefined' && !FPSG.ok(now)) return;
   const dt = tPrev ? Math.min(.1, Math.max(0, (now - tPrev) / 1000)) : 0; tPrev = now;
   if (st.errors > 20) { try { S.whl = 0; } catch (_) { } return; }   /* gave up after repeated errors: never leave the wheelie factor switched on */
   try { tick(now, dt); } catch (e) { st.errors++; if (st.errors < 3) { try { console.error('[pads]', e); } catch (_) { } } }
@@ -7728,6 +7793,7 @@ function buildUI() {
     '<button type="button" id="r3More" aria-expanded="false" aria-controls="r3Menu" aria-label="ตัวเลือกเพิ่มเติม">⋯</button>' +
     '<div id="r3Menu" hidden>' +
     '<button type="button" id="r3Tod" aria-label="เปลี่ยนเวลาในฉาก (ปุ่ม T)">เวลา: กลางวัน</button>' +
+    '<button type="button" id="r3Fps" aria-label="ตั้งค่าเฟรมเรต (ล็อค FPS)">FPS: ตามจอ</button>' +
     '<button type="button" id="r3Home" aria-label="กลับไปจุดออกตัวบนถนนตรง">กลับจุดออกตัว</button>' +
     '<button type="button" id="r3Info" aria-label="เครดิตและข้อมูลโมเดล">เครดิตโมเดล</button>' +
     '</div></div>' +
@@ -7747,7 +7813,15 @@ function buildUI() {
     '<p><b>เอนจิน/ถนน/ฟิสิกส์ด้านข้าง:</b> เขียนใหม่สำหรับเกมนี้ (WebGL ล้วน ไม่ใช้ไลบรารีภายนอก) — ถนนภูเขาญี่ปุ่นสร้างแบบโปรซีเดอรัล; ระบบ ECU / ไดโน / ฟิสิกส์ตามยาว / เสียงเครื่อง เป็นของเกมเดิมทั้งหมด</p>' +
     '<p><button type="button" id="r3Show">เปิดโชว์รูม (ดูโมเดลต้นฉบับบน Sketchfab — ต้องต่ออินเทอร์เน็ต)</button></p>' +
     '<div id="r3ShowBox"></div></div></div></div>');
-  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov') };
+  document.body.insertAdjacentHTML('beforeend',
+    '<div class="r3ov" id="fxOv" hidden role="dialog" aria-modal="true" aria-label="ตั้งค่าเฟรมเรต"><div class="r3ovIn">' +
+    '<button type="button" class="fxx" id="fxX">ปิด ✕</button><h2>ตั้งค่าเฟรมเรต</h2><div class="r3body">' +
+    '<p>ล็อค FPS — “ตามจอ” = ไม่ล็อค วิ่งเท่าอัตรารีเฟรชของหน้าจอ (60 / 90 / 120 / 144 Hz) · เลือกค่าที่หารอัตรารีเฟรชของจอลงตัว (เช่น 60 หรือ 120 บนจอ 120 Hz) เฟรมจะสม่ำเสมอที่สุด</p>' +
+    '<div id="fxCaps"></div>' +
+    '<label class="fxrow"><input type="checkbox" id="fxAdapt"> ลดความละเอียดฉาก 3D อัตโนมัติเมื่อเฟรมตก (ปิด = คงความละเอียดเดิม)</label>' +
+    '<label class="fxrow"><input type="checkbox" id="fxShow"> แสดงตัวนับ FPS บนจอ</label>' +
+    '<p id="fxInfo"></p></div></div></div>');
+  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov'), fps: byId('r3Fps'), fxov: byId('fxOv') };
   ui.cam.onclick = () => nextCam();
   ui.assist.onclick = () => setAssist(!I.assist);
   ui.more.onclick = () => { const o = ui.menu.hidden; ui.menu.hidden = !o; ui.more.setAttribute('aria-expanded', String(o)); };
@@ -7755,6 +7829,7 @@ function buildUI() {
   ui.home.onclick = () => goStart();
   ui.on.onclick = () => boot3D();
   ui.info.onclick = () => { ui.ov.hidden = false; };
+  ui.fps.onclick = () => fxOpen();
   byId('r3OvX').onclick = () => { ui.ov.hidden = true; byId('r3ShowBox').innerHTML = ''; };
   byId('r3Show').onclick = () => {
     byId('r3ShowBox').innerHTML = '<div class="sketchfab-embed-wrapper"><iframe title="Yamaha YZF-R6 RACE" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true" allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share src="https://sketchfab.com/models/3cb4c772d831451ca034fc6274306930/embed" style="width:100%;height:56vh;border:0"></iframe><p style="font-size:13px;font-weight:normal;margin:5px 0;color:#9db0bf"><a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930?utm_medium=embed&utm_campaign=share-popup&utm_content=3cb4c772d831451ca034fc6274306930" target="_blank" rel="nofollow noopener" style="font-weight:bold">Yamaha YZF-R6 RACE</a> by <a href="https://sketchfab.com/dragos12_" target="_blank" rel="nofollow noopener" style="font-weight:bold">dragos12_</a> on <a href="https://sketchfab.com" target="_blank" rel="nofollow noopener" style="font-weight:bold">Sketchfab</a> · CC BY 4.0</p></div>';
@@ -7772,9 +7847,28 @@ function pill(t) { if (!ui) return; ui.pill.hidden = !t; ui.pill.textContent = t
 function syncUI() {
   if (!ui) return; const on = G3.state === 'on';
   ui.cam.hidden = ui.assist.hidden = ui.more.hidden = !on; if (!on) { ui.menu.hidden = true; ui.more.setAttribute('aria-expanded', 'false'); }
-  ui.on.hidden = G3.state !== 'lost';
+  ui.on.hidden = G3.state !== 'lost'; if (ui.fps) ui.fps.textContent = 'FPS: ' + FPSG.label();
   ui.tod.textContent = 'เวลา: ' + TODN[todI]; ui.assist.setAttribute('aria-pressed', String(I ? I.assist : cfg.assist));
 }
+/* ---------- frame-rate settings dialog: FPS lock / dynamic resolution / counter ---------- */
+function fxBuild() {
+  const box = byId('fxCaps'); if (!box || box.children.length) return;
+  FPSG.CAPS.forEach(c => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.textContent = c ? c + ' FPS' : 'ตามจอ';
+    b.onclick = () => { FPSG.set(c); fxSync(); syncUI(); toast('ล็อค FPS: ' + FPSG.label()); };
+    box.appendChild(b);
+  });
+  byId('fxAdapt').onchange = e => { FPSG.cfg.adapt = e.target.checked ? 1 : 0; FPSG.save(); if (!FPSG.cfg.adapt && QS.get('adaptive') !== '1' && scale < 1) { scale = 1; needResize = true; } };
+  byId('fxShow').onchange = e => { FPSG.cfg.show = e.target.checked ? 1 : 0; FPSG.save(); FPSG.hud(); };
+  byId('fxX').onclick = () => { ui.fxov.hidden = true; };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !ui.fxov.hidden) ui.fxov.hidden = true; });
+}
+function fxSync() {
+  [...byId('fxCaps').children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.c === FPSG.cfg.cap)));
+  byId('fxAdapt').checked = !!FPSG.cfg.adapt; byId('fxShow').checked = !!FPSG.cfg.show;
+  const hz = FPSG.hz(); byId('fxInfo').textContent = 'หน้าจอนี้รีเฟรช ' + (hz ? '~' + hz + ' Hz' : '(กำลังวัด…)') + ' · ล็อคตอนนี้: ' + FPSG.label() + ' · วัดได้ ' + Math.round(FPSG.fps) + ' FPS';
+}
+function fxOpen() { fxBuild(); fxSync(); ui.fxov.hidden = false; }
 function setAssist(a) { I.assist = !!a; }
 function nextCam() { CM.next(); I.orbit = CM.mode === 2; cfg.cam = CM.mode; saveCfg(); toast(CM.name); }
 function cycleTod() { todI = (todI + 1) % TODS.length; tod = TODS[todI]; cfg.tod = todI; saveCfg(); syncUI(); toast('เวลา: ' + TODN[todI]); }
@@ -7907,7 +8001,8 @@ function frame3D(now, dt) {
      slow frames step the resolution down quickly (twice as far when very slow), then the quality tier; frames that hold the display's refresh rate
      (<18.5 ms, so also at 60 Hz) climb back one step after upWait seconds; if that climb is slow again within 8 s, wait twice as long next time. */
   sinceUp += dt;
-  if (QS.get('adaptive') !== '1') { slowT = fastT = 0; } else if (frameMs > 26) { slowT += dt; fastT = 0; } else if (frameMs < 18.5) { fastT += dt; slowT = 0; } else { slowT = fastT = 0; }
+  const tgt = FPSG.target;
+  if (QS.get('adaptive') !== '1' && !FPSG.cfg.adapt) { slowT = fastT = 0; } else if (frameMs > tgt * 1.3 + 1) { slowT += dt; fastT = 0; } else if (frameMs < tgt * 1.12 + .5) { fastT += dt; slowT = 0; } else { slowT = fastT = 0; }
   if (slowT > .8) {
     slowT = 0; if (sinceUp < 8) upWait = Math.min(60, upWait * 2);
     if (scale > .55) { scale = Math.max(.5, scale - (frameMs > 40 ? .2 : .1)); needResize = true; } else if (R.q > 0) setQuality(R.q - 1);
