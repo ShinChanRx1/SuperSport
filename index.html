@@ -2922,7 +2922,7 @@ function setDtc(k,active){
 let dtcDirty=true;
 
 const S={key:false,run:false,starting:false,crankT:0,selfT:0,w:0,v:0,gear:0,s:0,th:0,thv:0,acc:0,accS:0,
-  ect:33,iat:33,vb:12.6,fuel:14,odo:0,iscI:0,lim:false,cutT:1,cutW:1,qsT:0,pendT:0,pendGear:0,blipT:0,fan:false,
+  ect:33,iat:33,brakeTemp:33,vb:12.6,fuel:14,odo:0,iscI:0,lim:false,cutT:1,cutW:1,qsT:0,pendT:0,pendGear:0,blipT:0,fan:false,
   sh:0,map:101,afr:14.7,adv:0,sev:0,pw:0,duty:0,ff:0,Te:0,absAct:0,lockAct:0,knockHold:0,ecuEct:33,tpsRead:0,
   mode:2,surf:0,amb:33,tscale:1,time:0,derate:1,stall:false,interlock:false,lcOn:false,limRpm:LIMIT,stress:0,eot:33,eop:0,opT:0,thS:0,prot:0,load:0,cEff:0,lowOil:false,
   ld:0,sTC:0,stp:0,stv:0,ww:0,tyT:33,Tcp:0,sus:0,rotF:0,rotR:0,Fx:0,
@@ -3039,7 +3039,7 @@ function step(dt){
 
   /* brakes: the lever sends 80% to the front caliper and 20% to the rear. Each end can only use the grip its own tyre has
      (the front gains load under braking, the rear loses it), ABS keeps each just under its limit, without ABS the front locks */
-  S.brakeTemp=(Number.isFinite(S.brakeTemp)?S.brakeTemp:amb)+dt*(U.brake*Math.max(S.v,0)*.055-(S.brakeTemp-amb)*.035);
+  const brakeTempNow=Number.isFinite(S.brakeTemp)?S.brakeTemp:amb; S.brakeTemp=brakeTempNow+dt*(U.brake*Math.max(Number.isFinite(S.v)?S.v:0,0)*.055-(brakeTempNow-amb)*.035);
   const brakeFade=clamp(1-Math.max(0,S.brakeTemp-180)/520/(GAMEPARTS.brakes.fadeResistance||1),.68,1);
   const dem=U.brake*1.45*grav*GAMEPARTS.brakes.force*brakeFade, demF=dem*GAMEPARTS.brakes.bias;
   let Fbf=demF, Tbr=dem*(1-GAMEPARTS.brakes.bias)*R; S.absAct=0;S.lockAct=0;
