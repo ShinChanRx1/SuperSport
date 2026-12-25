@@ -78,10 +78,55 @@
   });
 })();
 </script>
+<script id="perf-boot">
+/* Device profile for iOS 18+ from iPhone XR (A12) and Android 2022+.
+   base = XR / 11 / SE and 4 GB Android, mid = standard phones, high = Plus / Pro Max and 8 GB Android.
+   Override with ?tier=base|mid|high|desk */
+(function(){
+  var ua=navigator.userAgent||'';
+  var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var and=/Android/i.test(ua);
+  var coarse=false; try{coarse=matchMedia('(pointer:coarse)').matches;}catch(e){}
+  var mobile=ios||and||coarse;
+  var dpr=window.devicePixelRatio||1;
+  var sh=Math.max(screen.width||0,screen.height||0);
+  var sw=Math.min(screen.width||400,screen.height||800);
+  var px=Math.round(sh*dpr);
+  var mem=navigator.deviceMemory||0;
+  var cores=navigator.hardwareConcurrency||4;
+  var tier='desk';
+  if(ios){
+    if(dpr<=2.1||px<=1900) tier='base';
+    else if(px>=2700||sw>=428) tier='high';
+    else tier='mid';
+  }else if(mobile){
+    if((mem&&mem<=4)||cores<=4) tier='base';
+    else if(mem>=8&&cores>=8) tier='high';
+    else tier='mid';
+  }
+  try{
+    var q=new URLSearchParams(location.search).get('tier');
+    if(q==='base'||q==='mid'||q==='high'||q==='desk') tier=q;
+  }catch(e){}
+  var T={
+    base:{res:700,maxPx:1.05e6,dprCap:1.65,aa:false,q:0,fps:60,adapt:1,aniso:2,stepHz:120,stepMax:4,noBlur:1,dash:0.62,fastSky:1,scale0:0.9,tex:512,noise:128,hairCut:0,mobile:true},
+    mid:{res:800,maxPx:1.6e6,dprCap:1.9,aa:false,q:1,fps:60,adapt:1,aniso:4,stepHz:180,stepMax:5,noBlur:0,dash:0.85,fastSky:0,scale0:0.95,tex:768,noise:256,hairCut:0,mobile:true},
+    high:{res:960,maxPx:2.1e6,dprCap:2.2,aa:false,q:1,fps:60,adapt:1,aniso:4,stepHz:240,stepMax:6,noBlur:0,dash:1,fastSky:0,scale0:1,tex:1024,noise:256,hairCut:0,mobile:true},
+    desk:{res:1080,maxPx:3.2e6,dprCap:3,aa:true,q:2,fps:0,adapt:0,aniso:8,stepHz:240,stepMax:8,noBlur:0,dash:1,fastSky:0,scale0:1,tex:2048,noise:256,hairCut:0,mobile:false}
+  };
+  var prof=T[tier]||T.mid;
+  window.__PERF=Object.assign({tier:tier,ios:!!ios,and:!!and,dpr:dpr},prof);
+  document.documentElement.classList.add('perf-'+tier);
+  document.documentElement.setAttribute('data-tier',tier);
+})();
+</script>
 <meta name="description" content="ซิมูเลเตอร์ Yamaha YZF-R6: ทดลองขับ จูน ECU ปรับชิ้นส่วน และดูไดโนจำลอง"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>ECU YZF-R6 2021</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
 <style id="no-text-select">
 /* Block the iOS/Android text-selection bubble (Copy / Look Up / Translate) and long-press callout across the whole game.
    Text fields (ECU map JSON box, number inputs) stay selectable so copy/paste still works there. */
@@ -1243,6 +1288,9 @@ body.menuOpen #r3Pads{display:none!important}
 .r3i-cam .rb+.rb{margin-left:-1px}
 .r3i-cam .rb svg{width:25px;height:25px}
 .r3i-cam .hl[aria-pressed="false"]{color:rgba(128,128,132,.7)}
+.r3i-zm .rb{flex-direction:column;gap:1px;font:700 13px/1.1 var(--f-ui,system-ui,sans-serif);color:#eef0f3;text-shadow:0 1px 2px rgba(0,0,0,.65)}
+.r3i-zm .rb small{font:600 11px/1 inherit;color:rgba(190,230,255,.95);white-space:nowrap}
+.r3i-zm .rb.on{background:rgba(70,150,200,.45);border-color:rgba(190,235,255,.95)}
 /* Quickshifter (gear gate) + TC: two round buttons in a dark rounded box */
 .r3i-aid{display:flex;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;border-radius:14px;border:1.5px solid rgba(212,212,217,.5);background:rgba(34,34,38,.52)}
 .r3i-aid .rc{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;padding:0;margin:0;border-radius:50%;border:1.5px solid rgba(212,212,217,.8);background:rgba(20,20,22,.55);box-shadow:inset 0 0 0 4px rgba(20,20,22,.0),inset 0 0 0 4.5px rgba(200,200,205,.38);color:rgba(128,128,132,.75);font:700 11px/1 var(--f-ui,system-ui,sans-serif);letter-spacing:.3px}
@@ -1317,6 +1365,19 @@ html.hud #r3pToast{top:calc(var(--st,8px) + 44px)}
 html.hud body:not(.menuOpen) *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #fxCaps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}#fxCaps button{min-height:38px;min-width:64px}
 .fxx{align-self:flex-end;margin-bottom:6px}.fxrow{display:flex;align-items:center;gap:8px;margin:0 0 10px}.fxrow input{width:20px;height:20px}
+.gfxLab{margin:14px 0 6px;font-weight:600;color:#e8f1f8;letter-spacing:0}
+.gfxSeg{display:flex;gap:6px}
+.gfxSeg button{flex:1 1 0;min-height:44px}
+.gfxSeg button[aria-pressed="true"]{background:#15506f;border-color:#52c4ff;color:#fff}
+.gfxSub{margin:6px 0 0;color:#9fb0bf;font-size:13px;line-height:1.45}
+html.perf-base .pad,html.perf-base .mid button,html.perf-base .hudRow button,
+html.perf-mid .pad,html.perf-mid .mid button,html.perf-mid .hudRow button,
+html.perf-high .pad,html.perf-high .mid button,html.perf-high .hudRow button{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:rgba(17,22,27,.94)
+}
+html.perf-base .deck,html.perf-mid .deck{background:rgba(10,13,16,.97)}
+#gl3d{touch-action:none}
 </style>
 <style id="no-browser-behavior">
 /* Switch off browser UI behaviour on every platform (the older rules in this file were iOS-only).
@@ -1766,7 +1827,7 @@ let gearRatios=GR.slice(1), sprocketFront=STOCK_FRONT, sprocketRear=STOCK_REAR;
 let gearBaseline={ratios:gearRatios.slice(),front:sprocketFront,rear:sprocketRear};
 const CRR=.015, G0=9.81, CGH0=.66, WB=1.375, TANK=17;let CDA=.34,CDA0=.34,CGB=.60,CGB0=.60,CGH=CGH0;   /* สูงขึ้นเมื่อสวมยางใหญ่ (bldApply) */
 /* ---- realism layer: rear wheel as its own body, tyre curve, tyre temperature, fuel mass ---- */
-const MASS_DRY0=265-14*.74, FUEL_RHO=.74;let MASS_DRY=MASS_DRY0;   /* bike + rider without fuel; = 265 kg with the default 14 L, so the factory numbers are unchanged */
+const MASS_DRY0=265-17*.74, FUEL_RHO=.74;let MASS_DRY=MASS_DRY0;   /* bike + rider without fuel; calibrated so full 17 L tank = ~265 kg total (R6 wet + rider). Less fuel = less mass = better accel */
 /* charging fault: the battery alone feeds the load. EST: ~5 Ah usable between 12.6 V (full) and the 9 V ECU/fuel-pump drop-out, so the drain per second = I_load x BATT_DV (about 20-35 min, not 4) */
 const BATT_DV=(12.6-9)/(5*3600);
 const JWH0=.75, MV_EXTRA0=6, VMIN=2, TCV0=10, QK=.45;let JWH=JWH0, MV_EXTRA=MV_EXTRA0;          /* rear wheel + sprocket + disc inertia (kg·m²); front wheel as extra kg; low-speed floor for the slip ratio (m/s) */
@@ -2890,6 +2951,8 @@ function step(dt){
   S.ld+=(sh-S.ld)*(1-Math.exp(-dt/clamp(90/Math.max(rpm,500),.008,.06)));
   /* air: density from the ambient temperature, plus ram-air pressure at speed */
   const rho=101325/(287.05*(amb+273.15)), M=MASS_DRY+S.fuel*FUEL_RHO, grav=M*G0;
+  /* Low fuel lowers CG slightly (fuel sits high in tank). Real effect ~1-2cm on sportbikes. */
+  const fuelFrac=Math.max(0,S.fuel/TANK), cgFuelBonus=(1-fuelFrac)*0.012; /* up to 12mm lower when empty */
 
   /* launch control */
   S.lcOn=opts.lc&&(!(window.R6PHYS&&R6PHYS.fx)||R6PHYS.fx.lc!==0)&&S.run&&S.gear===1&&kmh<10&&U.tps>.85;
@@ -2948,7 +3011,7 @@ function step(dt){
 
   /* tyre loads (weight transfer) and grip: surface x tyre temperature x a little load sensitivity */
   const aLift=G0*CGB/CGH;
-  const Nf=clamp(M*(G0*CGB-S.accS*CGH)/WB,0,grav);
+  const Nf=clamp(M*(G0*CGB-S.accS*(CGH-cgFuelBonus))/WB,0,grav);   /* lower CG with less fuel */
   const Nr=Math.max(.02*grav,grav-Nf);
   const muT=mu*tyreMu(S.tyT);
   const muR=Math.max(.1,muT*BP_gr*GK_kR*(1-.045*(Nr/(grav*.55)-1))), muF=Math.max(.1,muT*BP_gf*GK_kF*(1-.045*(Nf/(grav*.45)-1)));
@@ -3236,7 +3299,7 @@ function ensureAudio(){
   try{
     if(AU){if(AU.ctx.state==='suspended')AU.ctx.resume().catch(()=>{});return;}
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-    const ctx=new C({latencyHint:'interactive'});
+    const ctx=new C({latencyHint:(window.__PERF&&__PERF.mobile)?'balanced':'interactive'});
     AU={ctx,api:createEngineAudio(ctx,ctx.destination)};
     AU.api.setVol(volGain(),ctx.currentTime);
     AU.api.setExhaust(EXH,ctx.currentTime);
@@ -3265,7 +3328,7 @@ function audioUpdate(){
       for(let i=0;i<n;i++)api.pop(t+.04+Math.random()*spread,.35+.5*Math.random()*Math.min(1,rN*1.2));
     }
     /* Akrapovic overrun crackle while coasting on a closed throttle */
-    if(X&&decel&&Math.random()<.14*Math.min(1,rN*1.3))api.pop(t+Math.random()*.03,.12+.3*Math.random());
+    if(X&&decel&&Math.random()<((window.__PERF&&__PERF.tier==='base')?0.05:0.14)*Math.min(1,rN*1.3))api.pop(t+Math.random()*.03,.12+.3*Math.random());
     if(X&&S.run&&S.blipT>0&&!prevA.blip)api.pop(t+.05,.45);
     if(S.run&&S.lim&&!prevA.lim)api.pop(t,.7);
     if(S.run&&prevA.qs&&S.qsT<=0)api.pop(t+.01,X?.75:.5);
@@ -4932,8 +4995,9 @@ function updatePOVGauge(shown,gear,spd,flash){
    requestAnimationFrame fires once per display refresh (60/75/120/144 Hz...) and every callback of one frame gets the SAME timestamp (MDN),
    so the lock is a gate on that shared timestamp: a vsync that arrives too early for the chosen cap does no work at all (no physics, no draw). */
 var FPSG=(function(){
-  var KEY='ecuLab.r6.fps.v1',CAPS=[0,30,45,60,72,90,120,144],cfg={cap:0,adapt:0,show:0};
-  try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');cfg.cap=+o.cap||0;cfg.adapt=o.adapt?1:0;cfg.show=o.show?1:0;}catch(e){}
+  var KEY='ecuLab.r6.fps.v2',CAPS=[0,30,45,60,72,90,120,144],cfg={cap:0,adapt:0,show:0},saved=false;
+  try{var o=JSON.parse(localStorage.getItem(KEY)||'null');if(o){saved=true;cfg.cap=+o.cap||0;cfg.adapt=o.adapt?1:0;cfg.show=o.show?1:0;}}catch(e){}
+  if(!saved&&window.__PERF){cfg.cap=__PERF.fps|0;cfg.adapt=__PERF.adapt?1:0;}
   if(CAPS.indexOf(cfg.cap)<0)cfg.cap=0;
   var period=1000/120,pm=1e9,pc=0,probed=false,prev=0,runAt=0,next=0,gNow=-1,gRes=true,fN=0,fT=0,fps=0,wst=0,wmx=0,box=null;
   function hud(){
@@ -4991,7 +5055,8 @@ function frameBody(now){
   const sdt=dt*S.tscale;
   inputs(dt);
   if(S.selfT>0)S.selfT=Math.max(0,S.selfT-dt);
-  const n=Math.max(1,Math.ceil(sdt*240)),h=sdt/n;
+  const _pf=window.__PERF,_hz=_pf&&_pf.stepHz||240,_cap=_pf&&_pf.stepMax||8;
+  const n=Math.max(1,Math.min(_cap,Math.ceil(sdt*_hz))),h=sdt/n;
   for(let i=0;i<n;i++)step(h);
   if(S.knockHold>0)S.knockHold-=sdt;
   derive();
@@ -5021,7 +5086,7 @@ function frameBody(now){
    const c='rotate('+(S.rotR*57.3%360).toFixed(1)+' 26 47)';if(c!==fxSRt){fxSRt=c;fxSR.setAttribute('transform',c);}}
   deckUpdate(shown,gt,st,flash);
   /* slower panels */
-  acc20+=dt;if(acc20>=.05){acc20=0;readouts();}
+  acc20+=dt;if(acc20>=((window.__PERF&&__PERF.tier==='base')?0.1:0.05)){acc20=0;readouts();}
   accLog+=dt;if(accLog>=.05){accLog=0;logBuf.push([rpm,S.v*3.6,U.tps,(S.lim||S.cutT<.9||S.cutW<.9||S.qsT>0)?1:0]);if(logBuf.length>LOGN)logBuf.shift();
     if(!$('#tab-log').hidden)drawLog();}
   accDyno+=dt;if(accDyno>=.12){accDyno=0;lR=bin(LB,S.sh*100)[2]>.5?bin(LB,S.sh*100)[1]:bin(LB,S.sh*100)[0];lC=bin(RB,rpm)[2]>.5?bin(RB,rpm)[1]:bin(RB,rpm)[0];
@@ -5182,6 +5247,7 @@ const ITEMS = [
   { k: 'brk', n: 'เบรก', w: 109, h: 143 },
   { k: 'thr', n: 'คันเร่ง', w: 121, h: 159 },
   { k: 'cam', n: 'ไฟหน้า / กล้อง / เมนู', w: 134, h: 46 },
+  { k: 'zm', n: 'ซูมดูตัวรถ', w: 88, h: 52 },
   { k: 'aid', n: 'TC (กันล้อหลังลื่น)', w: 58, h: 58 },
   { k: 'ign', n: 'กุญแจ / สตาร์ท', w: 134, h: 52 },
   { k: 'hud', n: 'มาตรวัด', w: 150, h: 46 }
@@ -5200,7 +5266,7 @@ const EXT = [
 EXT.forEach(it => { BY[it.k] = it; });
 const ALL = ITEMS.concat(EXT);
 /* default centres as fractions of the play area (x, y) + scale; laid out like the screenshot: - / + on top, clutch + pose left, arrows bottom left, shifter + pedals right, lamp / camera / exit + Quickshifter / TC top right */
-const DEF = { dn: [.212, .284, 1], up: [.697, .284, 1], clt: [.301, .482, 1], whl: [.202, .565, 1], neu: [.712, .584, 1], str: [.145, .823, 1], brk: [.746, .818, 1], thr: [.876, .798, 1], cam: [.905, .315, 1], aid: [.915, .445, 1], ign: [.5, .3, 1], hud: [.5, .13, 1] };
+const DEF = { dn: [.212, .284, 1], up: [.697, .284, 1], clt: [.301, .482, 1], whl: [.202, .565, 1], neu: [.712, .584, 1], str: [.145, .823, 1], brk: [.746, .818, 1], thr: [.876, .798, 1], cam: [.905, .315, 1], zm: [.74, .18, 1], aid: [.915, .445, 1], ign: [.5, .3, 1], hud: [.5, .13, 1] };
 const isLand = () => !!(window.VM && VM.hud);
 
 /* ---------------- icons ---------------- */
@@ -5232,6 +5298,7 @@ const BODY = {
   brk: '<span class="rbbg"></span><span class="bar"><i></i></span>' + PED_BRK,
   thr: '<span class="rbbg"></span><span class="bar"><i></i></span>' + PED_THR,
   cam: '<button type="button" class="rb hl" aria-pressed="true" aria-label="ไฟหน้า">' + I_LAMP + '</button><button type="button" class="rb cm" aria-label="เปลี่ยนมุมกล้อง (ปุ่ม C)">' + I_CAM + '</button><button type="button" class="rb mn" aria-label="เมนู">' + I_EXIT + '</button>',
+  zm: '<button type="button" class="rb zm" aria-label="ซูมดูตัวรถ สี่ระดับ ใกล้สุด ใกล้ กลาง ไกล"><b>ซูม</b><small>กลาง</small></button>',
   aid: '<button type="button" class="rc tc" aria-pressed="true" aria-label="TC กันล้อหลังลื่น">TCS</button>',
   ign: '<button type="button" class="rb kk" aria-pressed="false">กุญแจ</button><button type="button" class="rb ks">สตาร์ท</button>',
   hud: '<div class="seg"><i></i><i></i><i></i><i></i><i></i></div><div class="rd"><b class="sp">0</b><small>กม./ชม.</small><u></u><b class="gr">N</b></div>'
@@ -5455,7 +5522,7 @@ function build() {
   fills = { thr: els.thr.querySelector('.bar i'), brk: els.brk.querySelector('.bar i'), clt: els.clt.querySelector('.lev') };
   hudEl = { sp: els.hud.querySelector('.sp'), gr: els.hud.querySelector('.gr'), seg: [...els.hud.querySelectorAll('.seg i')], kk: els.ign.querySelector('.kk'), ks: els.ign.querySelector('.ks'),
     dn: els.dn.querySelector('.rb'), up: els.up.querySelector('.rb'), neu: els.neu.querySelector('.rb'),
-    hl: els.cam.querySelector('.hl'), cm: els.cam.querySelector('.cm'), mn: els.cam.querySelector('.mn'), tc: els.aid.querySelector('.tc') };
+    hl: els.cam.querySelector('.hl'), cm: els.cam.querySelector('.cm'), mn: els.cam.querySelector('.mn'), zm: els.zm.querySelector('.zm'), tc: els.aid.querySelector('.tc') };
   ed = { n: $id('r3EdN'), sz: $id('r3EdSz'), szo: $id('r3EdSzO'), hide: $id('r3EdHide') };
   deck.insertAdjacentHTML('beforeend', '<button type="button" id="r3DeckHide" aria-label="ซ่อนแผงควบคุมด้านล่าง (ปุ่ม H)">▼ ซ่อนแผง</button>');
   const sec = document.querySelector('section.panel.controls');
@@ -5519,6 +5586,7 @@ function bind() {
   tap(hudEl.up, () => shiftUp()); tap(hudEl.dn, () => shiftDn()); tap(hudEl.neu, () => { S.gear = 0; });
   tap(hudEl.hl, toggleHL);
   tap(hudEl.cm, () => { const c = $id('r3Cam'); if (c && !c.hidden) c.click(); else say('ฉาก 3D ปิดอยู่ — เปลี่ยนมุมกล้องไม่ได้'); });
+  tap(hudEl.zm, () => { if (typeof window.__r3zoom === 'function') window.__r3zoom(); else say('ฉาก 3D ปิดอยู่ — ซูมไม่ได้'); });
   tap(hudEl.mn, () => { try { setMenu(true); } catch (_) { } });
   tap(hudEl.tc, toggleTC);
   hold(els.whl.querySelector('.wb'), on => { st.whlHeld = on; });
@@ -6001,7 +6069,7 @@ precision mediump float;
 varying vec3 vCol;varying vec3 vN;varying vec3 vPV;varying vec2 vUV;varying float vMat;varying vec3 vObj;
 uniform sampler2D uTex;uniform sampler2D uNoise;
 uniform vec3 uSun,uUp,uSunC,uSkyC,uGndC,uFogC,uZen,uHor;
-uniform float uFogD,uAlpha,uWet,uExp,uNoiseQ;uniform vec2 uLamp;
+uniform float uFogD,uAlpha,uWet,uExp,uNoiseQ,uDet,uLux;uniform vec2 uLamp;
 uniform vec4 uHB;uniform vec3 uHP0,uHP1,uHD,uHU,uHR;
 #ifdef SHADOW
 uniform sampler2D uSh;uniform mat3 uLSR;uniform vec3 uLSt;uniform vec4 uShP;uniform float uShOn,uShQ;
@@ -6015,8 +6083,8 @@ float shadowAt(vec3 pv,float ndl){
   float dz=(-pl.z-uShP.z)*uShP.y;
   float bias=0.0016+0.0050*(1.0-ndl);
   float s=step(dz-bias,unpackD(texture2D(uSh,uv)));
-  if(uShQ>1.5){                                       /* soft edge: 5-tap cross (1 tap + 4 neighbours at 1.5 texels) - cheaper than the old 3x3 on phones */
-    vec2 o1=vec2(uShP.w*1.5,0.0),o2=vec2(0.0,uShP.w*1.5);
+  if(uShQ>1.5){                                       /* Genshin-style penumbra: wider 5-tap, still one cross not a 3x3 */
+    vec2 o1=vec2(uShP.w*3.4,0.0),o2=vec2(0.0,uShP.w*3.4);
     s=(s+step(dz-bias,unpackD(texture2D(uSh,uv+o1)))+step(dz-bias,unpackD(texture2D(uSh,uv-o1)))+step(dz-bias,unpackD(texture2D(uSh,uv+o2)))+step(dz-bias,unpackD(texture2D(uSh,uv-o2))))*0.2;
   }
   return mix(1.0,s,edge);
@@ -6059,6 +6127,9 @@ void main(){
     gl_FragColor=vec4(pow(vCol,vec3(0.4545))*tx.rgb,uAlpha*tx.a);return;
   }
   vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
+  /* uLux 0 = cheap flat, 1 = RoV (bright, even, hard shadow), 2 = Genshin (soft shadow, sky rim, richer color) */
+  float gens=step(1.5,uLux);
+  float rov=step(0.5,uLux)*(1.0-gens);
   vec3 alb=vCol*(tx.rgb*tx.rgb);                      /* canvas textures are sRGB: decode (gamma 2) */
   bool road=isM(m,4.0);
   float na=0.5,nb=0.5,nc=0.5;
@@ -6066,6 +6137,9 @@ void main(){
   na=texture2D(uNoise,vObj.xz*(road?0.55:0.045)).r;
   nc=texture2D(uNoise,vObj.xz*(road?3.1:0.31)).r;
   if(uNoiseQ>0.5)nb=texture2D(uNoise,vObj.xz*(road?0.05:0.7)).r;
+  na=mix(0.5,na,step(0.5,uDet));
+  nc=mix(0.5,nc,step(0.5,uDet));
+  nb=mix(0.5,nb,step(1.5,uDet));
 #endif
   float rough=0.72,metal=0.0,coat=0.0;
   if(road){alb*=(0.62+0.62*na*(0.55+0.9*nb))*(0.8+0.4*nc);rough=mix(0.95,0.20,uWet*(0.35+0.65*na));alb*=1.0-0.5*uWet;}
@@ -6077,6 +6151,8 @@ void main(){
   else if(isM(m,6.0)){rough=0.06;}
   else if(isM(m,8.0)){rough=0.55;}
   else if(isM(m,11.0)){rough=0.035;metal=1.0;}          /* mirror glass: near-perfect reflector of the sky/ground environment */
+  rough=mix(rough,min(rough+0.14,0.96),rov);            /* RoV: simpler, more matte */
+  rough=mix(rough,rough*0.78,gens);                     /* Genshin: cleaner gloss on paint and hair */
   vec3 V=normalize(-vPV);
   vec3 col;float feG=0.0;
   if(isM(m,3.0)){col=alb*(2.4*(alb.r>1.6*alb.b?uLamp.y:uLamp.x));}   /* lamps: uLamp = (white/DRL scale, red tail/brake scale), 1 = unchanged */
@@ -6089,7 +6165,18 @@ void main(){
 #endif
     vec3 kd=alb*(1.0-metal);vec3 F0=mix(vec3(0.04),alb,metal);
     vec3 amb=mix(uGndC,uSkyC,dot(n,uUp)*0.5+0.5);
-    col=kd*(amb+uSunC*(NdL*sh));
+    /* RoV: bright even sun, small highlight, almost no coat. Genshin: softer sun, sky fill, broad spec, full coat. */
+    float wrap=rov*0.18+gens*0.42;
+    float NdLw=clamp(NdL*(1.0-wrap)+wrap,0.0,1.0);
+    float shUse=mix(sh,mix(sh,1.0,0.46),gens);
+    shUse=mix(shUse,sh*0.72+0.28,rov);
+    float luxS=0.62+rov*0.38+gens*0.22;
+    float luxA=1.28-rov*0.04-gens*0.22;
+    float luxP=0.18+rov*0.14+gens*0.72;
+    float luxC=rov*0.10+gens*1.0;
+    vec3 amb2=mix(amb,amb*vec3(1.08,1.03,0.94),rov);
+    amb2=mix(amb2,amb*vec3(0.86,0.96,1.14)+uSkyC*0.22,gens);
+    col=kd*(amb2*luxA+uSunC*(NdLw*shUse)*luxS);
     if(uHB.x>0.0)col+=kd*(beamOne(uHP0,vPV,n)+beamOne(uHP1,vPV,n));
     vec3 H=normalize(uSun+V);float NdH=max(dot(n,H),0.0),VdH=max(dot(V,H),0.0);
     float a=max(rough,0.06);a*=a;float a2=a*a;
@@ -6097,23 +6184,29 @@ void main(){
     float Vs=0.5/(NdL*(NdV*(1.0-a)+a)+NdV*(NdL*(1.0-a)+a)+0.0001);
     float fw1=1.0-VdH,fw2=fw1*fw1;float fw=fw2*fw2*fw1;
     vec3 F=F0+(1.0-F0)*fw;
-    vec3 spec=D*Vs*F*(NdL*sh)*uSunC;
+    vec3 spec=D*Vs*F*(NdLw*shUse)*uSunC;
     vec3 Rv=reflect(-V,n);
     float fe1=1.0-NdV,fe2=fe1*fe1;float fe=fe2*fe2*fe1;feG=fe;
     vec3 Fe=F0+(max(vec3(1.0-rough),F0)-F0)*fe;
-    float so=mix(0.55,1.0,sh);
-    col+=spec+envR(Rv,rough)*Fe*so;
-    if(coat>0.0){                                     /* clear-coat lobe: sharp reflection of the sky and a tight sun glint */
+    float so=mix(0.55,1.0,shUse);
+    col+=(spec+envR(Rv,rough)*Fe*so)*luxP;
+    if(coat>0.0&&luxC>0.01){                          /* clear-coat: hint on RoV, full anime gloss on Genshin */
       float ca=0.0049,ca2=ca*ca;float dc=NdH*NdH*(ca2-1.0)+1.0;float Dc=ca2/(PI*dc*dc);
-      float Vc=0.5/(NdL*(NdV*(1.0-ca)+ca)+NdV*(NdL*(1.0-ca)+ca)+0.0001);
+      float Vc=0.5/(NdLw*(NdV*(1.0-ca)+ca)+NdV*(NdLw*(1.0-ca)+ca)+0.0001);
       float Fc=0.04+0.96*fw;float Fce=0.04+0.96*fe;
-      col=col*(1.0-Fce*0.5)+Dc*Vc*Fc*(NdL*sh)*uSunC+envR(Rv,0.07)*Fce*so;
+      col=col*(1.0-Fce*0.5*luxC)+(Dc*Vc*Fc*(NdLw*shUse)*uSunC+envR(Rv,0.07)*Fce*so)*luxC;
     }
+    vec3 rim=mix(uSkyC,vec3(0.70,0.84,1.0),0.55)*fe*(0.35+0.65*shUse);
+    col+=rim*(rov*0.10+gens*0.72)*(1.0-metal*0.55);
   }
   float q=length(vPV)*uFogD;float f=clamp(1.0-exp(-q*q),0.0,1.0);
+  f*=1.0-rov*0.45;                                      /* RoV stays clear; Genshin keeps the air */
   float sg0=max(dot(-V,uSun),0.0),sg2=sg0*sg0;float sg=sg2*sg2*sg2;
-  col=mix(col,uFogC*(1.0+0.7*sg),f);
-  col=aces(col*uExp);
+  vec3 fogC=mix(uFogC,mix(uFogC,uZen,0.30),gens);
+  col=mix(col,fogC*(1.0+0.7*sg),f);
+  float luma=dot(col,vec3(0.2126,0.7152,0.0722));
+  col=mix(vec3(luma),col,1.0+rov*0.16+gens*0.26);
+  col=aces(col*uExp*(1.0+rov*0.08+gens*0.06));
   col=pow(col,vec3(0.4545));
   float aO=uAlpha*tx.a;if(isM(m,6.0))aO=clamp(aO*(0.65+1.8*feG),0.0,0.9);      /* glass: clearer looking straight through, more reflective at grazing angles (Fresnel) */
   gl_FragColor=vec4(col,aO);
@@ -6125,7 +6218,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 vP;uniform mat3 uCR;uniform vec2 uTan;uniform vec3 uSunW,uZen,uHor,uFogC;uniform float uTime,uCloud,uExp,uNight;uniform sampler2D uNoise;
+varying vec2 vP;uniform mat3 uCR;uniform vec2 uTan;uniform vec3 uSunW,uZen,uHor,uFogC;uniform float uTime,uCloud,uExp,uNight,uFast,uLux;uniform sampler2D uNoise;
 /* cloud density = ONE fetch of the pre-built 4-octave fbm texture (the same one the road uses): ~10x cheaper than 4 octaves of sin-hash value noise, mip-mapped
    (no shimmer at the horizon) and bit-identical on every GPU - the old fract(sin(..)) hash depends on the GPU's sin() precision, so clouds differed between phones */
 float cloudN(vec2 p){return texture2D(uNoise,p*0.25).r-0.045;}
@@ -6134,25 +6227,30 @@ float h13(vec3 p){p=fract(p*0.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)
 void main(){
   vec3 d=normalize(uCR*vec3(vP.x*uTan.x,vP.y*uTan.y,-1.0));
   float y=d.y;
+  float gens=step(1.5,uLux),rov=step(0.5,uLux)*(1.0-gens);
   if(y<0.0){vec3 c0=aces(uFogC*uExp);gl_FragColor=vec4(pow(c0,vec3(0.4545)),1.0);return;}   /* below the horizon the result is just the fog colour: skip the sun/cloud work */
-  vec3 col=mix(uHor,uZen,pow(clamp(y,0.0,1.0),0.5));
-  col=mix(col,uFogC,smoothstep(0.16,0.0,y)*0.8);
+  vec3 col=mix(uHor,uZen,pow(clamp(y,0.0,1.0),mix(0.50,0.78,gens)));
+  col=mix(col,uFogC,smoothstep(0.16,0.0,y)*(0.80-rov*0.40));
+  float ly=dot(col,vec3(0.30,0.59,0.11));
+  col=mix(vec3(ly),col,1.0+rov*0.06+gens*0.16);
   float sd=max(dot(d,uSunW),0.0);
   col+=vec3(1.0,0.86,0.62)*(pow(sd,900.0)*40.0+pow(sd,24.0)*0.9+pow(sd,4.0)*0.18)*(1.0-uNight);
-  if(uNight>0.0){                                      /* night: stars (hashed cells on the sphere, twinkling) and the moon where the sun would be */
-    float hz=smoothstep(0.0,0.12,y);
-    vec3 sp=d*150.0;vec3 ci=floor(sp);vec3 cf=sp-ci;
-    float h0=h13(ci);
-    if(h0>0.9890){
-      vec3 cs=vec3(h13(ci+7.3),h13(ci+13.1),h13(ci+23.7))*0.4+0.3;
-      float s=smoothstep(0.30,0.0,length(cf-cs))*(0.25+0.75*(h0-0.9890)/0.0110);
-      s*=0.78+0.22*sin(uTime*2.6+h0*400.0);
-      col+=mix(vec3(0.75,0.85,1.0),vec3(1.0,0.88,0.72),fract(h0*37.0))*s*3.0*uNight*hz;
-    }
+  if(uNight>0.0){
     float disc=smoothstep(0.99972,0.99984,sd);
     col+=vec3(0.80,0.88,1.0)*(disc*5.0+pow(sd,300.0)*0.5+pow(sd,40.0)*0.10+pow(sd,5.0)*0.012)*uNight;
+    if(uFast<0.5){
+      float hz=smoothstep(0.0,0.12,y);
+      vec3 sp=d*150.0;vec3 ci=floor(sp);vec3 cf=sp-ci;
+      float h0=h13(ci);
+      if(h0>0.9890){
+        vec3 cs=vec3(h13(ci+7.3),h13(ci+13.1),h13(ci+23.7))*0.4+0.3;
+        float s=smoothstep(0.30,0.0,length(cf-cs))*(0.25+0.75*(h0-0.9890)/0.0110);
+        s*=0.78+0.22*sin(uTime*2.6+h0*400.0);
+        col+=mix(vec3(0.75,0.85,1.0),vec3(1.0,0.88,0.72),fract(h0*37.0))*s*3.0*uNight*hz;
+      }
+    }
   }
-  if(y>0.0){
+  if(uFast<0.5 && y>0.0){
     vec2 cp=d.xz/(y+0.18)*1.35+vec2(uTime*0.006,uTime*0.002);
     float c=smoothstep(0.52-uCloud*0.2,0.84,cloudN(cp));
     float lit=(1.7+0.9*sd)*(1.0-0.95*uNight)+uNight*(0.06+0.5*pow(sd,6.0));
@@ -6175,12 +6273,12 @@ void main(){gl_FragColor=packD(gl_FragCoord.z);}`;
 /* ---------- renderer ---------- */
 function createRenderer(canvas, opt) {
   opt = opt || {}; createRenderer.err = '';
-  const attrs = { alpha: false, antialias: !!opt.aa, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.keep, failIfMajorPerformanceCaveat: false };
+  const attrs = { alpha: false, antialias: !!opt.aa, depth: true, stencil: false, powerPreference: (opt.tier==='base'?'default':'high-performance'), preserveDrawingBuffer: !!opt.keep, failIfMajorPerformanceCaveat: false, desynchronized: true };
   let gl = null;
   try { gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs); } catch (e) { gl = null; }
   if (!gl) { createRenderer.err = 'เบราว์เซอร์ไม่ให้สร้าง WebGL context'; return null; }
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s)); return s; };
-  const UNAMES = ['uMV', 'uP', 'uSun', 'uUp', 'uSunC', 'uSkyC', 'uGndC', 'uFogC', 'uZen', 'uHor', 'uFogD', 'uAlpha', 'uWet', 'uExp', 'uNoiseQ', 'uLamp', 'uTex', 'uNoise', 'uSh', 'uLSR', 'uLSt', 'uShP', 'uShOn', 'uShQ', 'uCR', 'uTan', 'uSunW', 'uTime', 'uCloud', 'uOct', 'uHB', 'uHP0', 'uHP1', 'uHD', 'uHU', 'uHR', 'uNight'];
+  const UNAMES = ['uMV', 'uP', 'uSun', 'uUp', 'uSunC', 'uSkyC', 'uGndC', 'uFogC', 'uZen', 'uHor', 'uFogD', 'uAlpha', 'uWet', 'uExp', 'uNoiseQ', 'uDet', 'uLux', 'uLamp', 'uTex', 'uNoise', 'uSh', 'uLSR', 'uLSt', 'uShP', 'uShOn', 'uShQ', 'uCR', 'uTan', 'uSunW', 'uTime', 'uCloud', 'uOct', 'uHB', 'uHP0', 'uHP1', 'uHD', 'uHU', 'uHR', 'uNight', 'uFast'];
   const prog = (vs, fs, binds) => {
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
     binds.forEach((b, i) => gl.bindAttribLocation(p, i, b)); gl.linkProgram(p);
@@ -6198,7 +6296,7 @@ function createRenderer(canvas, opt) {
      Shadow softness and the noise detail level are uniforms (uShQ, uNoiseQ), not shader variants. */
   const getMain = lite => prog(VS_MAIN, '#define SHADOW\n' + (lite ? '' : '#define NOISE\n') + FS_MAIN, ATTR);
   try { sky = prog(VS_SKY, FS_SKY, ['aP']); shp = prog(VS_SH, FS_SH, ['aPos']); gnd = getMain(false); lit = getMain(true); } catch (e) { console.error('[R3D] ' + e.message); createRenderer.err = 'คอมไพล์ชเดอร์ไม่ผ่าน: ' + e.message; return null; }
-  const R = { gl, canvas, sky, mvF: new Float32Array(16), pF: new Float32Array(16), draws: 0, tris: 0, W: 1, H: 1, q: opt.quality === undefined ? 2 : opt.quality };
+  const R = { gl, canvas, sky, mvF: new Float32Array(16), pF: new Float32Array(16), draws: 0, tris: 0, W: 1, H: 1, q: opt.quality === undefined ? 2 : opt.quality, detail: opt.quality === undefined ? 2 : opt.quality, light: opt.quality === undefined ? 2 : opt.quality };
   R.cur = gnd; R.curLite = lit; R.main = gnd; R._act = null; R._tex = null; R.lamp = [1, 1]; R.liteBuild = false; R.vao = !!VAO;
   const skyBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   R.skyBuf = skyBuf;
@@ -6236,14 +6334,17 @@ function createRenderer(canvas, opt) {
       SH.size = size; return true;
     } catch (e) { SH.fb = null; return false; }
   };
-  /* quality: 0 = no shadows, 1 = 512 map + 1 tap, 2 = 1024 map + 5-tap soft edge + the 3rd noise octave. Changing it never recompiles a shader. */
-  R.setQuality = function (q) {
-    R.q = q; const want = q === 0 ? 0 : q === 1 ? 512 : 1024; if (want !== SH.size) R.shadowSetup(want);
+  /* detail 0/1/2 = road grain + mesh density. light 0/1/2 = no shadow / 512 hard / 1024 soft. Neither recompiles a shader. */
+  R.setLook = function (detail, light) {
+    detail = Math.max(0, Math.min(2, detail | 0)); light = Math.max(0, Math.min(2, light | 0));
+    R.detail = detail; R.light = light; R.q = Math.max(detail, light);
+    const want = light === 0 ? 0 : light === 1 ? 512 : 1024; if (want !== SH.size) R.shadowSetup(want);
     return R.q;
   };
+  R.setQuality = function (q) { return R.setLook(q, q); };
   /* begin the shadow pass: light looks from c + sunW*2r towards c, orthographic box of half-size r. Draw casters with R.draw, then call R.shadowEnd(). */
   R.shadowBegin = function (c, r, sunW) {
-    if (!SH.fb || R.q === 0) { SH.valid = false; return false; }
+    if (!SH.fb || R.light === 0) { SH.valid = false; return false; }
     const f = [-sunW[0], -sunW[1], -sunW[2]]; let up = Math.abs(f[1]) > .98 ? [1, 0, 0] : [0, 1, 0];
     let rx = f[1] * up[2] - f[2] * up[1], ry = f[2] * up[0] - f[0] * up[2], rz = f[0] * up[1] - f[1] * up[0]; const rl = Math.hypot(rx, ry, rz); rx /= rl; ry /= rl; rz /= rl;
     const ux = ry * f[2] - rz * f[1], uy = rz * f[0] - rx * f[2], uz = rx * f[1] - ry * f[0];
@@ -6259,10 +6360,48 @@ function createRenderer(canvas, opt) {
   };
   R.shadowEnd = function () {
     if (!SH.active) return; SH.active = false; SH.skip = false; SH.valid = true;
-    R._act = null; gl.bindFramebuffer(gl.FRAMEBUFFER, null); const v = R.vp; gl.viewport(v.x, v.y, v.w, v.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(v.x, v.y, v.w, v.h);
+    R._act = null; gl.bindFramebuffer(gl.FRAMEBUFFER, R._fxOn ? R._fxFB : null); const v = R.vp; gl.viewport(v.x, v.y, v.w, v.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(v.x, v.y, v.w, v.h);
+  };
+  /* mid/high draw into a texture, then a short edge pass: 720p / 1080p with the stair-steps on Miku and the R6 blended out */
+  const FXVS = 'attribute vec2 aP;varying vec2 vUV;void main(){vUV=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}';
+  const FXFS = 'precision mediump float;uniform sampler2D uTex;uniform vec2 uInv;uniform float uStr;uniform float uSharp;varying vec2 vUV;void main(){vec3 c=texture2D(uTex,vUV).rgb;vec3 n=texture2D(uTex,vUV+vec2(0.0,uInv.y)).rgb;vec3 s=texture2D(uTex,vUV-vec2(0.0,uInv.y)).rgb;vec3 e=texture2D(uTex,vUV+vec2(uInv.x,0.0)).rgb;vec3 w=texture2D(uTex,vUV-vec2(uInv.x,0.0)).rgb;float lx=dot(w-e,vec3(0.299,0.587,0.114));float ly=dot(n-s,vec3(0.299,0.587,0.114));float edge=abs(lx)+abs(ly);vec2 dir=vec2(lx,ly);float dl=length(dir);dir=dl>0.0008?dir/dl:vec2(0.0);vec3 bl=(texture2D(uTex,vUV+dir*uInv*1.5).rgb+texture2D(uTex,vUV-dir*uInv*1.5).rgb)*0.5;vec3 sh=c*(1.0+0.42*uSharp)-(n+s+e+w)*(0.105*uSharp);gl_FragColor=vec4(mix(sh,bl,smoothstep(0.025,0.18,edge)*uStr),1.0);}';
+  let fxP = null; try { fxP = prog(FXVS, FXFS, ['aP']); } catch (e) { fxP = null; }
+  const FX = { fb: null, tex: null, rb: null, w: 0, h: 0 };
+  R._fxOn = false; R._fxFB = null;
+  function fxFree() { if (FX.fb) { gl.deleteFramebuffer(FX.fb); gl.deleteTexture(FX.tex); gl.deleteRenderbuffer(FX.rb); } FX.fb = FX.tex = FX.rb = null; FX.w = FX.h = 0; R._fxFB = null; }
+  function fxMake(w, h) {
+    fxFree();
+    try {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) { gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.deleteRenderbuffer(rb); return false; }
+      FX.fb = fb; FX.tex = t; FX.rb = rb; FX.w = w; FX.h = h; R._fxFB = fb; return true;
+    } catch (e2) { return false; }
+  }
+  R.fxBind = function () { if (!fxP) return false; if ((FX.w !== R.W || FX.h !== R.H) && !fxMake(R.W, R.H)) return false; gl.bindFramebuffer(gl.FRAMEBUFFER, FX.fb); return true; };
+  R.present = function () {
+    if (!R._fxOn || !fxP || !FX.tex) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.W, R.H);
+    gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    if (VAO) VAO.bindVertexArrayOES(null); gl.useProgram(fxP.p); gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+    for (let i = 0; i < 5; i++) gl.disableVertexAttribArray(i);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, FX.tex); R._tex = FX.tex;
+    gl.uniform1i(fxP.u.uTex, 0); gl.uniform2f(fxP.u.uInv, 1 / R.W, 1 / R.H);
+    const hi = R.detail >= 2; gl.uniform1f(fxP.u.uStr, hi ? 0.42 : 0.82); gl.uniform1f(fxP.u.uSharp, hi ? 1 : 0.12);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(0); R._act = null; R._tex = null; R._fxOn = false;
   };
   /* per-frame state */
   R.begin = function (vp, cam, env) {
+    R._fxOn = R.detail >= 1 && R.fxBind();
+    if (!R._fxOn) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     R.vp = vp; R.cam = cam; R.env = env; R.draws = 0; R.tris = 0;
     gl.viewport(vp.x, vp.y, vp.w, vp.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(vp.x, vp.y, vp.w, vp.h);
     gl.clearColor(env.fog[0], env.fog[1], env.fog[2], 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -6278,7 +6417,7 @@ function createRenderer(canvas, opt) {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const ty = Math.tan(c.fovy / 2), r3 = R._r3 || (R._r3 = new Float32Array(9)); for (let i = 0; i < 9; i++) r3[i] = c.rot[i];
     gl.uniformMatrix3fv(P.u.uCR, false, r3); gl.uniform2f(P.u.uTan, ty * R.asp, ty);
-    gl.uniform3fv(P.u.uSunW, e.sunW); gl.uniform3fv(P.u.uZen, e.zen); gl.uniform3fv(P.u.uHor, e.hor); gl.uniform3fv(P.u.uFogC, e.fog); gl.uniform1f(P.u.uTime, e.time); gl.uniform1f(P.u.uCloud, e.cloud || 0.3); gl.uniform1f(P.u.uExp, e.exp || 1); gl.uniform1f(P.u.uNight, e.night || 0);
+    gl.uniform3fv(P.u.uSunW, e.sunW); gl.uniform3fv(P.u.uZen, e.zen); gl.uniform3fv(P.u.uHor, e.hor); gl.uniform3fv(P.u.uFogC, e.fog); gl.uniform1f(P.u.uTime, e.time); gl.uniform1f(P.u.uCloud, e.cloud || 0.3); gl.uniform1f(P.u.uExp, e.exp || 1); gl.uniform1f(P.u.uNight, e.night || 0); gl.uniform1f(P.u.uFast, (R.detail < 1 || R.fastSky) ? 1 : 0); gl.uniform1f(P.u.uLux, R.light | 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.noiseTex); gl.uniform1i(P.u.uNoise, 1); gl.activeTexture(gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(0); R._act = null;
   };
@@ -6287,7 +6426,7 @@ function createRenderer(canvas, opt) {
     const e = R.env, c = R.cam;
     M4.persp(R._P || (R._P = new Float64Array(16)), c.fovy, R.asp, near, far); for (let i = 0; i < 16; i++) R.pF[i] = R._P[i];
     const v = R.vr, d = e.sunW; const tv = (x, y, z) => [v[0] * x + v[1] * y + v[2] * z, v[3] * x + v[4] * y + v[5] * z, v[6] * x + v[7] * y + v[8] * z];
-    const sun = tv(d[0], d[1], d[2]), up = tv(0, 1, 0), fd = fogD === undefined ? e.fogD : fogD, wet = e.wet || 0, ex = e.exp || 1, q2 = R.q >= 2;
+    const sun = tv(d[0], d[1], d[2]), up = tv(0, 1, 0), fd = fogD === undefined ? e.fogD : fogD, wet = e.wet || 0, ex = e.exp || 1, det = R.detail | 0, litLv = R.light | 0;
     let A = null, t0 = 0, t1 = 0, t2 = 0;
     if (SH.valid) {
       const L = SH.Lm; A = R._lsr || (R._lsr = new Float32Array(9));
@@ -6305,11 +6444,11 @@ function createRenderer(canvas, opt) {
       gl.uniform3fv(U.uSunC, e.sunC); gl.uniform3fv(U.uSkyC, e.skyC); gl.uniform3fv(U.uGndC, e.gndC); gl.uniform3fv(U.uFogC, e.fog); gl.uniform3fv(U.uZen, e.zen); gl.uniform3fv(U.uHor, e.hor);
       gl.uniform1f(U.uFogD, fd); gl.uniform1f(U.uWet, wet); gl.uniform1f(U.uExp, ex);
       if (U.uHB) { const hb = R.hb; if (hb.on) { gl.uniform4f(U.uHB, hb.I, hb.co, hb.ci, hb.rng); gl.uniform3fv(U.uHP0, hb.p0); gl.uniform3fv(U.uHP1, hb.p1); gl.uniform3fv(U.uHD, hb.d); gl.uniform3fv(U.uHU, hb.u); gl.uniform3fv(U.uHR, hb.r); } else gl.uniform4f(U.uHB, 0, 0, 0, 1); }
-      gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uNoise, 1); gl.uniform1f(U.uNoiseQ, q2 ? 1 : 0);
+      gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uNoise, 1); gl.uniform1f(U.uNoiseQ, det >= 2 ? 1 : 0); gl.uniform1f(U.uDet, det); gl.uniform1f(U.uLux, litLv);
       if (k === 1) gl.uniform2f(U.uLamp, R.lamp[0], R.lamp[1]); else gl.uniform2f(U.uLamp, 1, 1);   /* lamp scaling applies to the bike (lite program) only */
       if (SH.valid) {
         gl.uniformMatrix3fv(U.uLSR, false, A); gl.uniform3f(U.uLSt, t0, t1, t2);
-        gl.uniform4f(U.uShP, 0.5 / SH.r, 1 / (SH.far - SH.near), SH.near, 1 / SH.size); gl.uniform1f(U.uShOn, 1); gl.uniform1i(U.uSh, 2); gl.uniform1f(U.uShQ, q2 ? 2 : 1);
+        gl.uniform4f(U.uShP, 0.5 / SH.r, 1 / (SH.far - SH.near), SH.near, 1 / SH.size); gl.uniform1f(U.uShOn, 1); gl.uniform1i(U.uSh, 2); gl.uniform1f(U.uShQ, litLv >= 2 ? 2 : 1);
       } else gl.uniform1f(U.uShOn, 0);
     }
     gl.activeTexture(gl.TEXTURE0); R._tex = null; R._act = lit;
@@ -6413,7 +6552,6 @@ function createRenderer(canvas, opt) {
     gl.disable(gl.CULL_FACE);
     for (const p of mesh.parts) {
       if (!(mask & (1 << p.grp))) continue;
-      if (sa && (mask & 8) && p.grp === 0 && p.n > 39000) continue;      /* shadow pass on weak GPUs: no hair (3 parts of 16-25k triangles) */
       if (!sa) { gl.uniform1f(P.uMat, p.mat); const t = p.tex || R.white; if (R._tex !== t) { gl.bindTexture(gl.TEXTURE_2D, t); R._tex = t; } }
       if (VAO) VAO.bindVertexArrayOES(p.vao);
       else { gl.bindBuffer(gl.ARRAY_BUFFER, p.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib); mesh.lay(); }
@@ -6422,7 +6560,8 @@ function createRenderer(canvas, opt) {
     if (!R.noCull) gl.enable(gl.CULL_FACE);
   };
   R.resize = function (w, h) { if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h; R.W = gl.drawingBufferWidth || w; R.H = gl.drawingBufferHeight || h; };
-  R.noiseTex = R.tex(256, 256, makeNoise(256), { mip: true, repeat: true, aniso: 8 });
+  const _ns = opt.noise || 256; R.fastSky = !!opt.fastSky; R.hairCut = 0; R.tier = opt.tier || '';
+  R.noiseTex = R.tex(_ns, _ns, makeNoise(_ns), { mip: true, repeat: true, aniso: opt.aniso || 4 });
   R.setQuality(R.q);
   R.dispose = function () { try { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } catch (_) { } };
   return R;
@@ -6821,18 +6960,23 @@ const _mkG = new Float64Array(16);
 async function createMiku(R) {
   if (QS.get('rider') === 'old') return null;                    /* ?rider=old : the original procedural rider */
   const el = document.getElementById('mikuasset'); if (!el || !el.textContent) return null;
-  const gl = R.gl, A = JSON.parse(el.textContent), man = A.man, NB = man.bones.length;
+  const gl = R.gl, A = await takeJson('mikuasset'), man = A.man, NB = man.bones.length;
   if (gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < 2 * NB + 24 || gl.getParameter(gl.MAX_VERTEX_ATTRIBS) < 5) return null;
   if (!R.skinInit(NB)) return null;
-  const b64 = s => { const t = atob(s), n = t.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = t.charCodeAt(i); return u; };
-  const bin = b64(A.bin), ab = bin.buffer;
+  const bin = await atobBuf(A.bin), ab = bin.buffer; A.bin = '';
   /* textures (JPEG -> canvas -> GL, mip-mapped, repeat) */
   const tex = {};
   for (const t of man.tex) {
-    const img = new Image(); img.src = 'data:image/jpeg;base64,' + A.tex[t.id];
+    const img = new Image(); img.decoding = 'async'; img.src = 'data:image/jpeg;base64,' + A.tex[t.id];
+    A.tex[t.id] = '';
     await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('rider texture ' + t.id)); });
-    const c = document.createElement('canvas'); c.width = t.w; c.height = t.h; c.getContext('2d').drawImage(img, 0, 0, t.w, t.h);
-    tex[t.id] = R.tex(t.w, t.h, c, { mip: true, repeat: true, aniso: 4 });
+    const cap = (window.__PERF && __PERF.tex) || 1024;
+    let tw = t.w, th = t.h;
+    if (tw > cap || th > cap) { const sc = cap / Math.max(tw, th); tw = Math.max(1, tw * sc | 0); th = Math.max(1, th * sc | 0); }
+    const c = document.createElement('canvas'); c.width = tw; c.height = th;
+    const g2 = c.getContext('2d', { alpha: true }); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'low'; g2.drawImage(img, 0, 0, tw, th);
+    tex[t.id] = R.tex(tw, th, c, { mip: true, repeat: true, aniso: (window.__PERF && __PERF.aniso) || 2 });
+    img.src = '';
   }
   /* geometry */
   const parts = [], bmin = man.bmin, rng = man.rng;
@@ -6847,6 +6991,7 @@ async function createMiku(R) {
     }
     parts.push({ v: u8, i: new Uint16Array(ab.slice(p.idx, p.idx + p.t * 6)), grp: p.grp, mat: p.mat, tex: p.tex >= 0 ? tex[p.tex] : R.white });
   }
+  A.tex = null; A.man = null;
   const mesh = R.skinMesh(parts);
   /* skeleton */
   const names = man.bones.map(b => b.n), ix = {}; names.forEach((n, i) => ix[n] = i);
@@ -6955,7 +7100,7 @@ async function createMiku(R) {
     if (!R.skn) return false;
     const sa = !!(R.sh && R.sh.active);
     pose(st, Ms, !sa);
-    R.drawSkin(mesh, Mb, BQ, BT, 4 | (st.hideTorso ? 0 : 2) | (st.hideHead ? 0 : 1) | (R.q < 2 ? 8 : 0), 1);
+    R.drawSkin(mesh, Mb, BQ, BT, 4 | (st.hideTorso ? 0 : 2) | (st.hideHead ? 0 : 1), 1);
     return true;
   };
   MK.free = () => { try { mesh.free(); } catch (_) { } };
@@ -7503,8 +7648,9 @@ function createRide(W) {
     } else {
       const _f = (window.R6PHYS && R6PHYS.fx) || null;
       const auth = _f ? _f.steer * _f.clear : 1;
-      const gripLean = phiGrip * auth;
-      const speedGain = fv * (0.55 + 0.45 * (1 - Math.exp(-v / 12)));
+      const gripLean = phiGrip * auth * 1.15;          /* typical sim-cade lean (1.12–1.20×) */
+      /* roll-off starts becoming noticeable around 90 km/h */
+      const speedGain = fv * (0.65 + 0.20 * (1 - Math.exp(-v / 18)));
       cmd = steer * gripLean * speedGain;
       need = Math.tan(Math.abs(cmd)); RD.ratio = need / Math.max(.05, tanMax);
       if (need > tanMax) cmd = (steer === 0 ? 0 : Math.sign(steer)) * phiGrip;
@@ -7526,7 +7672,7 @@ function createRide(W) {
       const br = (typeof U !== 'undefined' ? U.brake : 0);
       const excite = (br * br * .5 + Math.abs(steer) * .2 + (mu < .95 ? (.95 - mu) * .45 : 0)) * (v / 30) * (_f.vibe || 1);
       const wn = 2 * Math.PI * (v > 24 ? 2.3 : 7.2);
-      const zeta = (0.16 + 0.55 * _f.damper) * (0.65 + 0.35 * _f.gyro) * (0.65 + 0.35 * Math.min(mu, 1.3));
+      const zeta = (0.10 + 0.40 * _f.damper) * (0.65 + 0.35 * _f.gyro) * (0.65 + 0.35 * Math.min(mu, 1.3));
       RD._tw += h * wn;
       const drive = excite * 1.1 * Math.sin(RD._tw);
       const accW = drive * wn - 2 * zeta * wn * RD.wobV - wn * wn * RD.wob;
@@ -7705,13 +7851,16 @@ function createDash(R, opt) {
    createInput({el,range})->I : I.read(dt)->{steer,assist} ; I.camPress (count of camera key presses) ; I.orbit (true: drags rotate the orbit camera) */
 function createCam(B, K) {
   const DG = Math.PI / 180, NAMES = ['มุมมองคนขับ', 'กล้องตามหลัง', 'หมุนดูรอบคัน'], ROLL = -1;
-  const CM = { mode: 0, name: NAMES[0], st: { hideHead: true, hideTorso: true }, orbYaw: .7, orbPit: .22, orbD: 4.4, hfov: 76, fovy: 1 };
+  const CM = { mode: 0, name: NAMES[0], st: { hideHead: true, hideTorso: true }, orbYaw: .7, orbPit: .22, orbD: 5.6, hfov: 76, fovy: 1, zoom: 2 };
+  const ZN = ['ใกล้สุด', 'ใกล้', 'กลาง', 'ไกล'], ZD = [2.35, 3.5, 5.6, 9.2], ZF = [.45, .62, 1, 1.6];
   const P = { pos: [0, 0, 0], h: 0, lean: 0, grade: 0, bank: 0 }, M = new Float64Array(16), out = { pos: [0, 0, 0], rot: null, fovy: 1, near: .05, far: 3000 }, tmp = [0, 0, 0];
   let chH = 0, chInit = false, lookYaw = 0, tt = 0;
   const xf = (m, x, y, z, o) => { o[0] = m[0] * x + m[4] * y + m[8] * z + m[12]; o[1] = m[1] * x + m[5] * y + m[9] * z + m[13]; o[2] = m[2] * x + m[6] * y + m[10] * z + m[14]; return o; };
   const angd = (a, b) => { const d = a - b; return Math.atan2(Math.sin(d), Math.cos(d)); };
   CM.set = m => { CM.mode = ((m % 3) + 3) % 3; chInit = false; CM.name = NAMES[CM.mode]; CM.st.hideHead = CM.st.hideTorso = CM.mode === 0; };
   CM.next = () => CM.set(CM.mode + 1);
+  CM.setZoom = i => { CM.zoom = ((i % 4) + 4) % 4; CM.orbD = ZD[CM.zoom]; return ZN[CM.zoom]; };
+  CM.zoomNext = () => CM.setZoom(CM.zoom === 0 ? 3 : CM.zoom - 1);
   CM.drag = (dx, dy) => { CM.orbYaw -= dx * .008; CM.orbPit = clampf(CM.orbPit + dy * .006, -.05, 1.35); };
   CM.update = function (dt, RD, W, aspect) {
     tt += dt; RD.pose(P); RD.bikeMatrix(M, P);
@@ -7723,17 +7872,17 @@ function createCam(B, K) {
       e[0] += (Math.sin(tt * 61) + Math.sin(tt * 37.3)) * vib; e[1] += (Math.sin(tt * 53.1) + Math.sin(tt * 29.7)) * vib + .004 * spd * Math.sin(tt * 9.1 + RD.s * .8);
       const ahead = W.pos(RD.s + 14 + kmh * .12, RD.d, tmp), a = aimHP(e, ahead);
       lookYaw += (clampf(angd(a.h, P.h) * .55, -.35, .35) - lookYaw) * (1 - Math.exp(-dt * 2.2));
-      h = P.h + lookYaw; p = -.17 - .05 * wide + P.grade * .6 - pitchB * .35; rho = ROLL * P.lean * .55; hfov = 76 + 14 * spd; vmin = (56 + 6 * spd) * (1 - .35 * wide); out.near = .04;
+      h = P.h + lookYaw; p = -.17 - .05 * wide + P.grade * .6 - pitchB * .35; rho = ROLL * P.lean * .55; hfov = (76 + 14 * spd) * ZF[CM.zoom]; vmin = (56 + 6 * spd) * (1 - .35 * wide); out.near = .04;
     } else if (CM.mode === 1) {                                                /* chase */
       if (!chInit) { chH = P.h; chInit = true; } chH += angd(P.h, chH) * (1 - Math.exp(-dt * 5));
-      const bx = -Math.sin(chH), bz = Math.cos(chH), dist = 4.8 + 1.2 * spd, gy = W.pos(RD.s - 5, RD.d, tmp)[1];
+      const bx = -Math.sin(chH), bz = Math.cos(chH), dist = (4.8 + 1.2 * spd) * ZF[CM.zoom], gy = W.pos(RD.s - 5, RD.d, tmp)[1];
       out.pos[0] = P.pos[0] + bx * dist; out.pos[2] = P.pos[2] + bz * dist; out.pos[1] = Math.max(P.pos[1] + 1.75, gy + 1.0);
       const tgt = [P.pos[0] - bx * 8, P.pos[1] + .95, P.pos[2] - bz * 8], a = aimHP(out.pos, tgt);
-      h = a.h; p = a.p; rho = ROLL * P.lean * .22; hfov = 62 + 8 * spd; vmin = 42 * (1 - .3 * wide); out.near = .12;
+      h = a.h; p = a.p; rho = ROLL * P.lean * .22; hfov = 64 + 6 * spd; vmin = 44 * (1 - .25 * wide); out.near = .12;
     } else {                                                                   /* orbit */
       const c = [P.pos[0], P.pos[1] + .7, P.pos[2]], yw = CM.orbYaw + P.h, cp = Math.cos(CM.orbPit);
       out.pos[0] = c[0] + CM.orbD * cp * Math.sin(yw); out.pos[1] = c[1] + CM.orbD * Math.sin(CM.orbPit); out.pos[2] = c[2] + CM.orbD * cp * Math.cos(yw);
-      const a = aimHP(out.pos, c); h = a.h; p = a.p; rho = 0; hfov = 48; vmin = 36; out.near = .1;
+      const a = aimHP(out.pos, c); h = a.h; p = a.p; rho = 0; hfov = 58; vmin = 40; out.near = .12;
     }
     out.fovy = clampf(Math.max(vmin * DG, 2 * Math.atan(Math.tan(hfov * DG / 2) / Math.max(.3, aspect))), .62, 1.4); CM.fovy = out.fovy; CM.hfov = hfov;
     out.rot = camRot(h, p, rho); return out;
@@ -7798,7 +7947,7 @@ function makePlateAssets(R) {
   x.fillStyle = '#141414'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   x.font = '700 5.0px "Sarabun","Noto Sans Thai","Leelawadee UI",Tahoma,Thonburi,sans-serif'; x.fillText('กก 1234', 10, 7.3, 17.5);
   x.font = '600 2.5px "Sarabun","Noto Sans Thai","Leelawadee UI",Tahoma,Thonburi,sans-serif'; x.fillText('กรุงเทพมหานคร', 10, 11.7);
-  const tex = R.tex(512, 512, cv, { mip: true, aniso: 4 });
+  const tex = R.tex(512, 512, cv, { mip: true, aniso: (window.__PERF && __PERF.aniso) || 4 });
   const PW = .20, PH = .14, PT = .003, mb = new MB(), ma = new MB();
   mb.tr(0, .735, 1.078).rx(-.30);                            /* hangs just behind the tail, face tilted slightly upwards */
   mb.c('#9aa0a6').mt(2).box(PW, PH, PT);
@@ -7815,15 +7964,15 @@ function createR6GLB(R, A) {
   const TEXMAT = { tyreF: 5, tyreR: 5, muffler: 2, manifold: 2, display: 10 };
   const P = man.pivots; G.piv = { axleF: P.axleF, axleR: P.axleR, steerP: P.steerP, steerA: [-P.steerD[0], -P.steerD[1], -P.steerD[2]] };   /* steering axis pointing up and rearwards like K.rakeAxis */
   const toCanvas = (img, s) => { const c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').drawImage(img, 0, 0, s, s); return c; };
-  for (const t of man.tex) { const img = A.img && A.img[t.name]; if (img) G.tex[t.name] = R.tex(t.size, t.size, img.getContext ? img : toCanvas(img, t.size), { mip: true, aniso: 4 }); }
+  for (const t of man.tex) { const img = A.img && A.img[t.name]; if (img) { const cap = (window.__PERF && __PERF.tex) || t.size; const sz = Math.max(64, Math.min(t.size, cap)); G.tex[t.name] = R.tex(sz, sz, img.getContext ? img : toCanvas(img, sz), { mip: true, aniso: (window.__PERF && __PERF.aniso) || 4 }); try{ img.src=''; }catch(e){} } }
   const sty = man.styles.map(s => ({ m: s.m, c: hex(s.c) }));
   function build(li, paintHex) {
     const lb = R.liteBuild; R.lite(true);                                   /* bike meshes use the noise-free (lite) program, which also carries the lamp brightness control */
     const L = man.lods[li], out = {}, pc = hex(paintHex || G.paint);
     for (const k in L) {
-      const part = L[k], mb = new MB(), mb2 = k === 'body' ? new MB() : null, mo = TEXMAT[k];
+      const part = L[k], mb = new MB(), mb2 = k === 'body' ? new MB() : null, mbP = k === 'body' ? new MB() : null, mo = TEXMAT[k];
       for (const ch of part.chunks) {
-        const pq = new Uint16Array(ab, ch.pos, ch.n * 3), nq = new Int8Array(ab, ch.nrm, ch.n * 4), sq = new Uint8Array(ab, ch.sty, ch.n), iq = new Uint16Array(ab, ch.idx, ch.t * 3), uq = ch.uv !== undefined ? new Int16Array(ab, ch.uv, ch.n * 2) : null;
+        const pq = new Uint16Array(ab, ch.pos, ch.n * 3), nq = new Int8Array(ab, ch.nrm, ch.n * 4), sq = new Uint8Array(ab, ch.sty, ch.n), iq0 = new Uint16Array(ab, ch.idx, ch.t * 3), uq = ch.uv !== undefined ? new Int16Array(ab, ch.uv, ch.n * 2) : null;
         const v = new Float32Array(ch.n * 12), sx = part.rng[0] / 65535, sy = part.rng[1] / 65535, sz = part.rng[2] / 65535;
         for (let i = 0, o = 0; i < ch.n; i++, o += 12) {
           const s = sty[sq[i]], c = sq[i] === 0 ? pc : s.c, nx = nq[i * 4], ny = nq[i * 4 + 1], nz = nq[i * 4 + 2], il = 1 / (Math.hypot(nx, ny, nz) || 1);
@@ -7831,6 +7980,51 @@ function createR6GLB(R, A) {
           v[o + 3] = nx * il; v[o + 4] = ny * il; v[o + 5] = nz * il; v[o + 6] = c[0]; v[o + 7] = c[1]; v[o + 8] = c[2];
           if (uq) { v[o + 9] = uq[i * 2] / 8192; v[o + 10] = uq[i * 2 + 1] / 8192; }
           v[o + 11] = mo !== undefined ? mo : s.m;
+        }
+        let iq = iq0;
+        if (mbP) {                                           /* plate, hanger, both light stalks, then the stub still welded onto them */
+          const nT = iq0.length / 3, hit = new Uint8Array(nT), keep = [], plate = [];
+          const kit = p => Math.abs(p[0]) < .14 && p[1] > .55 && p[1] < .83 && p[2] > .925;
+          const xyz = i => [v[i * 12], v[i * 12 + 1], v[i * 12 + 2]];
+          const kof = p => Math.round(p[0] * 2000) + ',' + Math.round(p[1] * 2000) + ',' + Math.round(p[2] * 2000);
+          for (let t = 0; t < nT; t++) {
+            const ia = iq0[t * 3], ib = iq0[t * 3 + 1], ic = iq0[t * 3 + 2];
+            const A = xyz(ia), B = xyz(ib), C = xyz(ic);
+            const px = (A[0] + B[0] + C[0]) / 3, py = (A[1] + B[1] + C[1]) / 3, pz = (A[2] + B[2] + C[2]) / 3;
+            const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+            const ar = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * .5, sty = sq[ia];
+            const full = kit(A) && kit(B) && kit(C);
+            const sliver = !full && ar < .002 && pz > .90 && Math.abs(px) < .13 && py > .62 && py < .83 && (sty === 0 || sty === 2 || sty === 3);
+            const minx = Math.min(Math.abs(A[0]), Math.abs(B[0]), Math.abs(C[0]));
+            const arms = pz > .84 && py > .70 && py < .86 && minx > .105 && Math.abs(px) < .26 && A[2] > .82 && B[2] > .82 && C[2] > .82 && A[1] > .68 && B[1] > .68 && C[1] > .68 && A[1] < .88 && B[1] < .88 && C[1] < .88;
+            const dark = sty === 2 || sty === 3 || sty === 4 || sty === 17;
+            const hanger = dark && pz > .84 && pz < .98 && Math.abs(px) < .10 && py > .64 && py < .84 && Math.abs(A[0]) < .12 && Math.abs(B[0]) < .12 && Math.abs(C[0]) < .12 && A[2] > .80 && B[2] > .80 && C[2] > .80 && A[1] > .60 && B[1] > .60 && C[1] > .60 && A[1] < .86 && B[1] < .86 && C[1] < .86;
+            if (full || sliver || arms || hanger) hit[t] = 1;
+          }
+          for (let pass = 0; pass < 4; pass++) {
+            const rem = new Set();
+            for (let t = 0; t < nT; t++) if (hit[t]) { rem.add(kof(xyz(iq0[t * 3]))); rem.add(kof(xyz(iq0[t * 3 + 1]))); rem.add(kof(xyz(iq0[t * 3 + 2]))); }
+            let grew = false;
+            for (let t = 0; t < nT; t++) {
+              if (hit[t]) continue;
+              const ia = iq0[t * 3], ib = iq0[t * 3 + 1], ic = iq0[t * 3 + 2], sty = sq[ia];
+              if (sty !== 2 && sty !== 3 && sty !== 4 && sty !== 17) continue;
+              const A = xyz(ia), B = xyz(ib), C = xyz(ic);
+              const n = (rem.has(kof(A)) ? 1 : 0) + (rem.has(kof(B)) ? 1 : 0) + (rem.has(kof(C)) ? 1 : 0);
+              if (n < 2) continue;
+              const px = (A[0] + B[0] + C[0]) / 3, py = (A[1] + B[1] + C[1]) / 3, pz = (A[2] + B[2] + C[2]) / 3;
+              if (pz > .78 && py < .92 && py > .60 && Math.abs(px) < .22) { hit[t] = 1; grew = true; }
+            }
+            if (!grew) break;
+          }
+          for (let t = 0; t < nT; t++) (hit[t] ? plate : keep).push(iq0[t * 3], iq0[t * 3 + 1], iq0[t * 3 + 2]);
+          if (plate.length) {
+            iq = Uint16Array.from(keep);
+            const mp = new Int32Array(ch.n).fill(-1), used = [], ri = new Uint16Array(plate.length);
+            for (let q = 0; q < plate.length; q++) { const o = plate[q]; if (mp[o] < 0) { mp[o] = used.length; used.push(o); } ri[q] = mp[o]; }
+            const vm = new Float32Array(used.length * 12); for (let q = 0; q < used.length; q++) vm.set(v.subarray(used[q] * 12, used[q] * 12 + 12), q * 12);
+            mbP.parts.push({ v: vm, i: ri });
+          }
         }
         if (mb2) {                                              /* body: peel the mirror assemblies off into their own mesh so they can be left off the bike */
           const nT = iq.length / 3, cen = new Float32Array(nT), cand = [];
@@ -7859,12 +8053,13 @@ function createR6GLB(R, A) {
       }
       out[k] = { mesh: R.mesh(mb), alpha: part.alpha, tex: part.uv && part.uv !== 'display' ? G.tex[part.uv] : null };
       if (mb2 && mb2.parts.length) out.mirrors = { mesh: R.mesh(mb2), alpha: part.alpha, tex: null };
+      if (mbP && mbP.parts.length) out.tailPlate = { mesh: R.mesh(mbP), alpha: part.alpha, tex: null };
     }
     R.lite(lb);
     return out;
   }
   G.paintHex = null;
-  G.repaint = function (hexc) { for (let li = 0; li < G.lod.length; li++) { for (const k of ['body', 'front', 'mirrors']) { const o = G.lod[li][k]; if (o && o.mesh) o.mesh.free(); } const n = build(li, hexc); G.lod[li].body = n.body; G.lod[li].front = n.front; G.lod[li].mirrors = n.mirrors; for (const k in n) if (k !== 'body' && k !== 'front' && k !== 'mirrors') n[k].mesh.free(); } G.paint = hexc; };
+  G.repaint = function (hexc) { for (let li = 0; li < G.lod.length; li++) { for (const k of ['body', 'front', 'mirrors', 'tailPlate']) { const o = G.lod[li][k]; if (o && o.mesh) o.mesh.free(); } const n = build(li, hexc); G.lod[li].body = n.body; G.lod[li].front = n.front; G.lod[li].mirrors = n.mirrors; G.lod[li].tailPlate = n.tailPlate; for (const k in n) if (k !== 'body' && k !== 'front' && k !== 'mirrors' && k !== 'tailPlate') n[k].mesh.free(); } G.paint = hexc; };
   for (let li = 0; li < man.lods.length; li++) G.lod.push(build(li));
   G.plate = makePlateAssets(R);
   G.free = () => { for (const l of G.lod) for (const k in l) l[k].mesh.free(); if (G.plate) { G.plate.mesh.free(); G.plate.arm.mesh.free(); } };
@@ -7874,11 +8069,12 @@ function createR6GLB(R, A) {
 }
 const _GA = new Float64Array(16), _GB = new Float64Array(16), _GC = new Float64Array(16), _GS = new Float64Array(16);
 function drawBikeGLB(R, B, G, st, Mb, Msh) {
-  const L = G.lod[Math.min(st.lod | 0, G.lod.length - 1)], P = G.piv, D = (o, M, a) => { if (o && o.mesh) R.draw(o.mesh, M, null, o.tex || null, a === undefined ? 1 : a); };
+  const shadow = !!(R.sh && R.sh.active);
+  const L = G.lod[shadow ? Math.min(st.lod | 0, G.lod.length - 1) : 0], P = G.piv, D = (o, M, a) => { if (o && o.mesh) R.draw(o.mesh, M, null, o.tex || null, a === undefined ? 1 : a); };
   R.pass('opaque');
   R.setLamp(st.lampW === undefined ? (window.__r3hl === false ? .12 : 1) : st.lampW, st.lampR === undefined ? .28 + 3.8 * (st.brake || 0) : st.lampR);     /* tail lamp dim, bright while braking (st.lampW / st.lampR override) */
   D(L.body, Mb); if (st.mirrors !== false) D(L.mirrors, Mb); D(L.manifold, Mb); D(L.muffler, Mb);
-  if (st.plate !== false && G.plate) { R.draw(G.plate.mesh, Mb, null, G.plate.tex, 1); R.draw(G.plate.arm.mesh, Mb, null, null, 1); }
+  if (st.plate !== false && G.plate) { R.draw(G.plate.mesh, Mb, null, G.plate.tex, 1); R.draw(G.plate.arm.mesh, Mb, null, null, 1); if (L.tailPlate) D(L.tailPlate, Mb); }
   M4.copy(_GA, Mb); M4.trans(_GA, P.axleR[0], P.axleR[1], P.axleR[2]); M4.rotX(_GA, -st.spinR); M4.trans(_GA, -P.axleR[0], -P.axleR[1], -P.axleR[2]);
   D(L.wheelR, _GA); D(L.tyreR, _GA);
   /* steering assembly: turn about the fitted steering axis; _GS is the bike-local matrix (the rider's hands ride on it), _GC the world one */
@@ -7900,10 +8096,30 @@ function drawBikeGLB(R, B, G, st, Mb, Msh) {
 
 /* ---- src/71_r6asset.js ---- */
 /* ===== 71_r6asset.js — decoder for the embedded R6 asset: S = { man (manifest), bin (base64 of the packed geometry), tex: { name: base64 jpeg } } ===== */
-function r6DecodeAsset(S) {
-  const s = atob(S.bin), n = s.length, u8 = new Uint8Array(n); for (let i = 0; i < n; i++) u8[i] = s.charCodeAt(i);
+async function atobBuf(b64){
+  const step=262144, parts=[]; let total=0;
+  for(let i=0,k=0;i<b64.length;i+=step,k++){
+    const t=atob(b64.slice(i,i+step)), u=new Uint8Array(t.length);
+    for(let j=0;j<t.length;j++) u[j]=t.charCodeAt(j);
+    parts.push(u); total+=u.length;
+    if((k&3)===3) await new Promise(r=>setTimeout(r,0));
+  }
+  const out=new Uint8Array(total); let o=0; for(const part of parts){ out.set(part,o); o+=part.length; }
+  return out;
+}
+async function takeJson(id){
+  const el=document.getElementById(id); if(!el) throw new Error('missing '+id);
+  await new Promise(r=>setTimeout(r,16));
+  const text=el.textContent; el.textContent=''; try{el.remove();}catch(e){}
+  await new Promise(r=>setTimeout(r,16));
+  return JSON.parse(text);
+}
+async function r6DecodeAsset(S) {
+  const u8 = await atobBuf(S.bin); S.bin = '';
   const img = {};
-  return Promise.all(S.man.tex.map(t => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(); im.onerror = () => rej(new Error('texture ' + t.name)); im.src = 'data:image/jpeg;base64,' + S.tex[t.name]; img[t.name] = im; }))).then(() => ({ man: S.man, bin: u8.buffer, img }));
+  await Promise.all(S.man.tex.map(t => new Promise((res, rej) => { const im = new Image(); im.decoding='async'; im.onload = () => res(); im.onerror = () => rej(new Error('texture ' + t.name)); im.src = 'data:image/jpeg;base64,' + S.tex[t.name]; S.tex[t.name]=''; img[t.name] = im; })));
+  S.tex = null;
+  return { man: S.man, bin: u8.buffer, img };
 }
 
 /* ---- src/90_main.js ---- */
@@ -7917,11 +8133,29 @@ const byId = id => document.getElementById(id);
 const QS = new URLSearchParams(location.search), UA = navigator.userAgent;
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(UA) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(UA));
 const IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(UA));
-/* anti-aliasing: on for PCs and Apple phones/tablets (their GPUs resolve MSAA almost for free), off by default on Android (?aa=1 / ?aa=0 overrides) */
-const AA = QS.get('aa') !== null ? QS.get('aa') !== '0' : (!MOBILE || IOS);
-/* render target: the SHORT side of the screen is drawn with 1080 lines (1080p), whatever the device pixel ratio; ?res=720|1440|2160 changes it, ?res=native = the old behaviour */
-const RES_Q = QS.get('res'), RES_H = RES_Q === 'native' ? 0 : (+RES_Q >= 360 ? Math.min(+RES_Q, 2160) : 1080), MAX_PX = 3.2e6;
-const dashSize = q => q >= 2 ? 1.25 : q === 1 ? 1 : .75;
+const PERF = window.__PERF || {tier:'desk',res:1080,maxPx:3.2e6,dprCap:3,aa:true,q:2,aniso:8,fastSky:0,scale0:1,noise:256,hairCut:0,dash:1,noBlur:0,tex:2048,mobile:false};
+/* MSAA is a fill-rate tax on A12 and 2022 Mali/Adreno. Phones default it off; ?aa=1 forces it back on. */
+const AA = QS.get('aa') !== null ? QS.get('aa') !== '0' : !!PERF.aa;
+/* internal resolution: short-side target comes from the device profile. ?res= overrides, ?res=native keeps device pixels. */
+const RES_Q = QS.get('res'), RES_H = RES_Q === 'native' ? 0 : (+RES_Q >= 360 ? Math.min(+RES_Q, 2160) : (PERF.res || 1080)), MAX_PX = PERF.maxPx || 3.2e6;
+const dashSize = q => { const m = PERF.dash || 1; const base = q >= 2 ? 1.25 : q === 1 ? 1 : .75; return Math.max(.5, +(base * m).toFixed(3)); };
+/* image look the player can change: sharpness/detail and light/shadow, each ต่ำ / กลาง / สูงสุด. Saved on this device. */
+const GFX = (function () {
+  const KEY = 'ecuLab.r6.gfx.v1', N = ['ต่ำ', 'กลาง', 'สูงสุด'];
+  let detail = 2, light = 2, saved = false;
+  const clip = v => Math.max(0, Math.min(2, v | 0));
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.detail != null) { saved = true; detail = clip(o.detail); light = clip(o.light); } } catch (e) { }
+  if (!saved) { const q = PERF.q == null ? 2 : (+PERF.q | 0); detail = light = clip(q); }
+  try { if (QS.get('q') != null && QS.get('detail') == null && QS.get('light') == null) { const q = clip(QS.get('q')); detail = q; light = q; } if (QS.get('detail') != null) detail = clip(QS.get('detail')); if (QS.get('light') != null) light = clip(QS.get('light')); } catch (e) { }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ detail, light })); } catch (e) { } };
+  return {
+    N,
+    get detail() { return detail; }, get light() { return light; },
+    setDetail(v) { detail = clip(v); save(); }, setLight(v) { light = clip(v); save(); },
+    label() { return 'คม' + N[detail] + ' · แสง' + N[light]; }
+  };
+})();
+let gfxCap = 2;
 const START_S = 120, TODS = [.14, .5, .82, .95, 1.2], TODN = ['เช้า', 'กลางวัน', 'เย็น', 'ค่ำ', 'ดึก 23:00'];
 /* state: idle -> loading -> on | off (WebGL missing / failed) | lost (context lost / error, can be retried) */
 /* the floating controls / strip toggle (src/85_pads.js) are a separate script; null when it is missing or failed to start. Only the steering arrows feed into this scene (I.btn). */
@@ -7972,6 +8206,7 @@ function buildUI() {
     '<button type="button" id="r3Plate" aria-pressed="true" aria-label="ป้ายทะเบียน ติด/ถอด">ป้ายทะเบียน: ติด</button>' +
     '<button type="button" id="r3Mir" aria-pressed="true" aria-label="กระจกมองข้าง ติด/ถอด">กระจกมองข้าง: ติด</button>' +
     '<button type="button" id="r3Fps" aria-label="ตั้งค่าเฟรมเรต (ล็อค FPS)">FPS: ตามจอ</button>' +
+    '<button type="button" id="r3Gfx" aria-label="คุณภาพภาพ ความคมชัด รายละเอียด และแสงเงา">คุณภาพภาพ</button>' +
     '<button type="button" id="r3Home" aria-label="กลับไปจุดออกตัวบนถนนตรง">กลับจุดออกตัว</button>' +
     '<button type="button" id="r3Info" aria-label="เครดิตและข้อมูลโมเดล">เครดิตโมเดล</button>' +
     '</div></div>' +
@@ -7998,8 +8233,14 @@ function buildUI() {
     '<div id="fxCaps"></div>' +
     '<label class="fxrow"><input type="checkbox" id="fxAdapt"> ลดความละเอียดฉาก 3D อัตโนมัติเมื่อเฟรมตก (ปิด = คงความละเอียดเดิม)</label>' +
     '<label class="fxrow"><input type="checkbox" id="fxShow"> แสดงตัวนับ FPS บนจอ</label>' +
-    '<p id="fxInfo"></p></div></div></div>');
-  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov'), fps: byId('r3Fps'), fxov: byId('fxOv') };
+    '<p id="fxInfo"></p></div></div></div>' +
+    '<div class="r3ov" id="gfxOv" hidden role="dialog" aria-modal="true" aria-label="คุณภาพภาพ"><div class="r3ovIn">' +
+    '<button type="button" class="fxx" id="gfxX">ปิด ✕</button><h2>คุณภาพภาพ</h2><div class="r3body">' +
+    '<p>ปรับได้ทันทีโดยไม่ต้องโหลดฉากใหม่ ค่าถูกจำไว้ในเครื่องนี้</p>' +
+    '<p class="gfxLab">ความคมชัดและรายละเอียด</p><div class="gfxSeg" id="gfxDet" role="group" aria-label="ความคมชัดและรายละเอียด"></div><p class="gfxSub" id="gfxDetSub"></p>' +
+    '<p class="gfxLab">แสงและเงา</p><div class="gfxSeg" id="gfxLit" role="group" aria-label="แสงและเงา"></div><p class="gfxSub" id="gfxLitSub"></p>' +
+    '</div></div></div>');
+  ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov'), fps: byId('r3Fps'), fxov: byId('fxOv'), gfx: byId('r3Gfx'), gfxov: byId('gfxOv') };
   ui.cam.onclick = () => nextCam();
   byId('r3Hl').onclick = () => { R6SCENE.setHeadlight(!R6SCENE.getHeadlight()); syncParts(); toast('ไฟหน้า: ' + (R6SCENE.getHeadlight() ? 'เปิด' : 'ปิด')); };
   byId('r3Plate').onclick = () => { R6SCENE.setPlate(cfg.plate === false); toast('ป้ายทะเบียน: ' + (cfg.plate === false ? 'ถอดแล้ว' : 'ติดตั้งแล้ว')); };
@@ -8011,12 +8252,14 @@ function buildUI() {
   ui.on.onclick = () => boot3D();
   ui.info.onclick = () => { ui.ov.hidden = false; };
   ui.fps.onclick = () => fxOpen();
+  ui.gfx.onclick = () => { ui.menu.hidden = true; ui.more.setAttribute('aria-expanded', 'false'); gfxOpen(); };
   byId('r3OvX').onclick = () => { ui.ov.hidden = true; byId('r3ShowBox').innerHTML = ''; };
   byId('r3Show').onclick = () => {
     byId('r3ShowBox').innerHTML = '<div class="sketchfab-embed-wrapper"><iframe title="Yamaha YZF-R6 RACE" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true" allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share src="https://sketchfab.com/models/3cb4c772d831451ca034fc6274306930/embed" style="width:100%;height:56vh;border:0"></iframe><p style="font-size:13px;font-weight:normal;margin:5px 0;color:#9db0bf"><a href="https://sketchfab.com/3d-models/yamaha-yzf-r6-race-3cb4c772d831451ca034fc6274306930?utm_medium=embed&utm_campaign=share-popup&utm_content=3cb4c772d831451ca034fc6274306930" target="_blank" rel="nofollow noopener" style="font-weight:bold">Yamaha YZF-R6 RACE</a> by <a href="https://sketchfab.com/dragos12_" target="_blank" rel="nofollow noopener" style="font-weight:bold">dragos12_</a> on <a href="https://sketchfab.com" target="_blank" rel="nofollow noopener" style="font-weight:bold">Sketchfab</a> · CC BY 4.0</p></div>';
   };
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && !ui.ov.hidden) { ui.ov.hidden = true; byId('r3ShowBox').innerHTML = ''; return; }
+    if (e.key === 'Escape' && ui.gfxov && !ui.gfxov.hidden) { ui.gfxov.hidden = true; return; }
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.code !== 'KeyT' || G3.state !== 'on') return;
     if (typeof isTypingTarget === 'function' && isTypingTarget(e.target)) return;
     cycleTod();
@@ -8047,11 +8290,45 @@ function fxBuild() {
 function fxSync() {
   [...byId('fxCaps').children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.c === FPSG.cfg.cap)));
   byId('fxAdapt').checked = !!FPSG.cfg.adapt; byId('fxShow').checked = !!FPSG.cfg.show;
-  const hz = FPSG.hz(); byId('fxInfo').textContent = 'หน้าจอนี้รีเฟรช ' + (hz ? '~' + hz + ' Hz' : '(กำลังวัด…)') + ' · ล็อคตอนนี้: ' + FPSG.label() + ' · วัดได้ ' + Math.round(FPSG.fps) + ' FPS';
+  const hz = FPSG.hz(); const pn = window.__PERF || {}; const pth = {base:'ลื่น · เหมาะกับ iPhone XR / Android เริ่มต้น', mid:'สมดุล · มือถือทั่วไป', high:'คม · เครื่องแรง', desk:'คอมพิวเตอร์'}[pn.tier] || '';
+  byId('fxInfo').textContent = (pth ? ('โปรไฟล์: ' + pth + ' · ') : '') + 'หน้าจอ ' + (hz ? '~' + hz + ' Hz' : '(กำลังวัด…)') + ' · ล็อค: ' + FPSG.label() + ' · วัดได้ ' + Math.round(FPSG.fps) + ' FPS · ถ้าเครื่องร้อนให้ล็อค 60';
 }
 function fxOpen() { fxBuild(); fxSync(); ui.fxov.hidden = false; }
+const GFX_DET = ['ต่ำ: เบาเครื่อง ขอบยังหยาบได้', 'กลาง 720p: Miku กับ R6 เนียนขึ้น ขอบไม่หยัก', 'สูง 1080p: คมชัดตาแตก ไม่มีรอยแตกหรือรอยหยัก'];
+const GFX_LIT = ['ไม่มีเงาพระอาทิตย์ แสงแบน — เบาที่สุด', 'กลางแบบ RoV: สว่างทั่ว เงาคม ไฮไลต์เล็ก สีชัด', 'สูงแบบ Genshin: เงานุ่ม ริมไลต์สีฟ้า แสงท้องฟ้า สีอิ่ม'];
+function gfxBuild() {
+  const det = byId('gfxDet'), lit = byId('gfxLit'); if (!det || det.children.length) return;
+  GFX.N.forEach((name, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.v = String(i); b.textContent = name;
+    b.onclick = () => { gfxCap = 2; GFX.setDetail(i); applyGfx(); toast('ความคมชัด: ' + name); };
+    det.appendChild(b);
+    const c = document.createElement('button'); c.type = 'button'; c.dataset.v = String(i); c.textContent = name;
+    c.onclick = () => { gfxCap = 2; GFX.setLight(i); applyGfx(); toast('แสงเงา: ' + name); };
+    lit.appendChild(c);
+  });
+  byId('gfxX').onclick = () => { ui.gfxov.hidden = true; };
+}
+function gfxSync() {
+  const det = byId('gfxDet'), lit = byId('gfxLit'); if (!det || !lit || !det.children.length) return;
+  [...det.children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === GFX.detail)));
+  [...lit.children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === GFX.light)));
+  byId('gfxDetSub').textContent = GFX_DET[GFX.detail]; byId('gfxLitSub').textContent = GFX_LIT[GFX.light];
+}
+function gfxOpen() { gfxBuild(); gfxSync(); ui.gfxov.hidden = false; }
+function applyGfx() {
+  if (!R) return;
+  const d = Math.min(GFX.detail, gfxCap), l = Math.min(GFX.light, gfxCap);
+  R.setLook(d, l); if (W) W.setQuality(d); if (dash) dash.setSize(dashSize(d));
+  needResize = true; G3.q = R.q; G3.detail = d; G3.light = l; gfxSync();
+}
 function setAssist(a) { I.assist = !!a; }
 function nextCam() { CM.next(); I.orbit = CM.mode === 2; cfg.cam = CM.mode; saveCfg(); toast(CM.name); }
+function nextZoom() {
+  if (!CM) return;
+  const n = CM.zoomNext(); cfg.zoom = CM.zoom; saveCfg(); toast('ซูม: ' + n);
+  const s = document.querySelector('#r3Pads .zm small'); if (s) s.textContent = n;
+}
+window.__r3zoom = nextZoom;
 /* clock (hours) -> environment time: 06..18 h = keyframes 0..1, dusk 18..19:30, night otherwise (23:00 = the "ดึก" preset) */
 function clockToT(h) { h = ((h % 24) + 24) % 24; if (h >= 6 && h <= 18) return (h - 6) / 12; if (h > 18 && h < 19.5) return 1 + (h - 18) / 1.5 * .12; if (h >= 5.5 && h < 6) return 0; return 1.2; }
 function syncParts() {
@@ -8075,17 +8352,24 @@ function goStart() {
 function resize() {
   if (!R || !cv) return;
   const w = scene.clientWidth, h = scene.clientHeight; if (w < 2 || h < 2) return;
-  const dpr = window.devicePixelRatio || 1, short = Math.max(200, Math.min(window.innerWidth || w, window.innerHeight || h));
-  let k = RES_H ? RES_H / short : Math.min(dpr, 2);
-  k = Math.min(k, dpr >= 2 ? dpr : 2.5) * scale;
-  let bw = w * k, bh = h * k; const px = bw * bh; if (px > MAX_PX) { const f = Math.sqrt(MAX_PX / px); bw *= f; bh *= f; }
+  const dpr = window.devicePixelRatio || 1, viewShort = Math.min(w, h);
+  let bw, bh;
+  if (R.detail >= 1) {                                                                 /* กลาง = 720p, สูง = 1080p on the short side of the 3D view */
+    const target = R.detail >= 2 ? 1080 : 720, k = target / viewShort, cap = R.detail >= 2 ? 4800000 : 2200000;
+    bw = w * k; bh = h * k; const px = bw * bh; if (px > cap) { const f = Math.sqrt(cap / px); bw *= f; bh *= f; }
+  } else {
+    const short = Math.max(200, Math.min(window.innerWidth || w, window.innerHeight || h)), dprCap = PERF.dprCap || dpr;
+    let k = RES_H ? RES_H / short : Math.min(dpr, 2);
+    k = Math.min(k, dpr >= 2 ? Math.min(dpr, dprCap) : 2.5) * scale * 0.68;
+    bw = w * k; bh = h * k; const px = bw * bh; if (px > MAX_PX) { const f = Math.sqrt(MAX_PX / px); bw *= f; bh *= f; }
+  }
   bw = Math.max(2, Math.round(bw)); bh = Math.max(2, Math.round(bh));
   if (bw !== R.W || bh !== R.H) R.resize(bw, bh);
-  G3.bw = R.W; G3.bh = R.H; G3.k = +k.toFixed(3);
+  G3.bw = R.W; G3.bh = R.H; G3.k = +(bw / w).toFixed(3);
 }
 /* a canvas resize wipes the drawing buffer, so it is only ever done right before a frame is drawn (never after it: that would show one blank frame) */
 function onWinResize() { needResize = true; }
-function setQuality(q) { q = Math.max(0, Math.min(2, q)); R.setQuality(q); W.setQuality(q); if (dash) dash.setSize(dashSize(q)); G3.q = q; }
+function setQuality(q) { gfxCap = Math.max(0, Math.min(2, q)); applyGfx(); }
 const tick = ms => new Promise(r => setTimeout(r, ms));
 const errMsg = e => String(e && e.message || e).replace(/\s+/g, ' ').slice(0, 110);
 
@@ -8114,19 +8398,20 @@ async function boot3D() {
   const wd = setTimeout(() => { if (G3.state === 'loading') pill('โหลดฉาก 3D นานผิดปกติ (ติดที่ขั้น: ' + step + ') — ถ้ายังไม่ขึ้น ลองรีเฟรชหน้า'); }, 20000);
   try {
     c = document.createElement('canvas'); c.id = 'gl3d'; c.setAttribute('aria-hidden', 'true');
-    const q0 = QS.get('q') !== null ? Math.max(0, Math.min(2, +QS.get('q'))) : (MOBILE ? 1 : 2);
-    r = createRenderer(c, { aa: AA, keep: QS.get('keep') === '1', vao: QS.get('vao') !== '0', quality: q0 });
+    const q0 = GFX.detail;
+    r = createRenderer(c, { aa: AA, keep: QS.get('keep') === '1', vao: QS.get('vao') !== '0', quality: q0, aniso: PERF.aniso, fastSky: !!PERF.fastSky, noise: PERF.noise, hairCut: PERF.hairCut || 0, tier: PERF.tier });
     if (!r) { const why = createRenderer.err || 'ไม่ทราบสาเหตุ'; G3.errors.push(why); G3.state = 'lost'; G3.reason = 'no-renderer'; showScene(false); pill('เริ่มระบบ 3D ไม่สำเร็จ: ' + errMsg(why) + ' — แตะ “โหลดฉาก 3D ใหม่”'); toast('เริ่มระบบ 3D ไม่สำเร็จ'); syncUI(); return; }
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (G3.state === 'on' || G3.state === 'loading') leave3D('context-lost'); });
-    step = 'asset'; await tick(20);
-    const A = await r6DecodeAsset(JSON.parse(byId('r6asset').textContent));
+    step = 'asset'; pill('กำลังโหลดโมเดลรถ…'); await tick(20);
+    const A = await r6DecodeAsset(await takeJson('r6asset'));
     if (G3.state !== 'loading') { try { r.dispose(); } catch (_) { } return; }
     step = 'bike'; await tick(20);
     r.lite(true); const g = createR6GLB(r, A), b = buildR6(r); r.lite(false);
     step = 'rider'; await tick(10); try { MIKU = await createMiku(r); G3.miku = MIKU; } catch (e) { MIKU = null; G3.errors.push('rider: ' + errMsg(e)); try { console.error('[rider]', e); } catch (_) { } }
     const d = createDash(r, { size: dashSize(r.q) }); d.redraw(0);
     step = 'world'; await tick(10);
-    const w = createWorld(r, { quality: r.q, seed: 1 }); w.reset(1);
+    r.setLook(Math.min(GFX.detail, gfxCap), Math.min(GFX.light, gfxCap));
+    const w = createWorld(r, { quality: r.detail, seed: 1 }); w.reset(1);
     step = 'ride'; const rd = createRide(w); rd.reset({ s: QS.get('s') !== null ? +QS.get('s') : START_S, d: -1.5 });
     const cm = createCam(b, K);
     if (G3.state !== 'loading') { try { r.dispose(); } catch (_) { } return; }
@@ -8134,12 +8419,15 @@ async function boot3D() {
     const accept = e => { const t = e.target; if (!t || !t.closest || t.closest('#r3dTools,.r3ov,button,a,input,select,textarea,label')) return false; return (window.VM && VM.hud) ? true : !!t.closest('.povScene'); };
     I = createInput({ el: cluster, range: 90, accept }); I.onOrbit = (dx, dy) => CM.drag(dx, dy); I.assist = cfg.assist !== false; lastAssist = I.assist;
     CM.set(QS.get('cam') !== null ? +QS.get('cam') : cfg.cam | 0); I.orbit = CM.mode === 2;
+    let zi = 2;
+    if (cfg.zoom !== undefined) { zi = cfg.zoom | 0; if (!cfg.z4) { zi = zi === 0 ? 1 : zi === 2 ? 3 : 2; cfg.z4 = 1; cfg.zoom = zi; saveCfg(); } }
+    { const n = CM.setZoom(zi); const s = document.querySelector('#r3Pads .zm small'); if (s) s.textContent = n; }
     if (QS.get('oy') !== null) CM.orbYaw = +QS.get('oy'); if (QS.get('op') !== null) CM.orbPit = +QS.get('op'); if (QS.get('od')) CM.orbD = +QS.get('od');
     if (QS.get('t') !== null) { tod = +QS.get('t'); } if (QS.get('hh') !== null) tod = clockToT(+QS.get('hh'));
     if (QS.get('hl') === '0') window.__r3hl = false; if (QS.get('plate') === '0') cfg.plate = false; if (QS.get('mir') === '0') cfg.mir = false; syncParts();
     K.grip = [0.27, 0.85, -0.356]; K.eye = [0, 1.25, -0.02];
     if (window.R6PHYS && R6PHYS.applyPose) R6PHYS.applyPose(K);
-    scale = QS.get('scale') ? +QS.get('scale') : 1; G3.scale = scale; G3.q = R.q;
+    scale = QS.get('scale') ? +QS.get('scale') : (PERF.scale0 || 1); G3.scale = scale; G3.q = R.q; G3.detail = R.detail; G3.light = R.light;
     scene.appendChild(cv); showScene(true); resize();
     RD.pose(P); for (let i = 0; i < 40; i++) W.update(RD.s, [P.pos[0], P.pos[1] + 1.3, P.pos[2]]);
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => { needResize = true; }); ro.observe(scene); }
@@ -8174,17 +8462,18 @@ function frame3D(now, dt) {
   const cam = CM.update(dt, RD, W, R.W / R.H); mark('cam');
   W.tick(dt); W.update(RD.s, cam.pos); mark('world');
   const env = W.env(tod, S.surf === 1 ? 1 : 0); env.time = now / 1000;
-  const keyOn = !!S.key, bl = sstep(16, 44, S.v), lod = CM.mode === 0 ? 1 : (R.q >= 2 ? 0 : 1);
+  const keyOn = !!S.key, bl = PERF.noBlur ? 0 : sstep(16, 44, S.v), lod = 0;
   const hlOn = keyOn && window.__r3hl !== false, dark = Math.max(env.night || 0, 1 - sstep(.02, .26, env.sunW[1]));      /* headlight switch (pads button) x how dark the scene is */
   const lampWv = keyOn ? (hlOn ? 1.7 + 1.5 * dark : .22) : .12, lampRv = keyOn ? (.28 + 3.8 * U.brake) * (1 + .6 * dark) : .1;
   const st = { steer: RD.steerVis, spinF: S.rotF, spinR: S.rotR, blurF: bl, blurR: bl, brake: U.brake, clutch: U.clutch, tps: U.tps, rider: true, hideHead: CM.st.hideHead, hideTorso: CM.st.hideTorso, dashTex: dash.tex, lod, lampW: lampWv, lampR: lampRv, mirrors: cfg.mir !== false, plate: cfg.plate !== false };
-  dash.setRate(CM.mode === 0 ? 30 : 12); dash.draw(now); mark('dash');
+  dash.setRate(CM.mode === 0 ? Math.max(12, Math.round(30 * (PERF.dash || 1))) : Math.max(8, Math.round(12 * (PERF.dash || 1)))); dash.draw(now); mark('dash');
   R.begin({ x: 0, y: 0, w: R.W, h: R.H }, cam, env);
   R.setBeam(hlOn && dark > .01, Mb, HL.lamps, HL.I * dark, HL.pitch);
-  if (R.q > 0) { R.shadowBegin([P.pos[0], P.pos[1] + .6, P.pos[2]], 3.2, env.sunW); drawBikeGLB(R, B, G, { ...st, lod: 1 }, Mb, null); R.shadowEnd(); } mark('shadow');
+  if (R.light > 0) { R.shadowBegin([P.pos[0], P.pos[1] + .6, P.pos[2]], 3.2, env.sunW); drawBikeGLB(R, B, G, { ...st, lod: 1 }, Mb, null); R.shadowEnd(); } mark('shadow');
   R.sky(); W.draw(R, cam, env); mark('worldDraw');
-  R.useMain(cam.near, cam.far); R.pass('opaque'); M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
+  R.useMain(CM.mode === 0 ? cam.near : .12, 1200); R.pass('opaque'); M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
   drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh); if (window.GX && GX.draw3d) { try { GX.draw3d(R, Mb); } catch (e) { } } mark('bike');
+  if (R.present) R.present();
   G3.frames++; G3.draws = R.draws; G3.tris = Math.round(R.tris);
   /* key off: the scene is dimmed like the original cluster; key on: it fades in over 0.85 s */
   const op = keyOn ? .62 + .38 * Math.max(0, Math.min(1, (now - POV.fadeAt) / 850)) : .62;
@@ -8199,9 +8488,9 @@ function frame3D(now, dt) {
   if (QS.get('adaptive') !== '1' && !FPSG.cfg.adapt) { slowT = fastT = 0; } else if (frameMs > tgt * 1.3 + 1) { slowT += dt; fastT = 0; } else if (frameMs < tgt * 1.12 + .5) { fastT += dt; slowT = 0; } else { slowT = fastT = 0; }
   if (slowT > .8) {
     slowT = 0; if (sinceUp < 8) upWait = Math.min(60, upWait * 2);
-    if (scale > .55) { scale = Math.max(.5, scale - (frameMs > 40 ? .2 : .1)); needResize = true; } else if (R.q > 0) setQuality(R.q - 1);
+    if (scale > .55) { scale = Math.max(.5, scale - (frameMs > 40 ? .2 : .1)); needResize = true; } else if (gfxCap > 0) { gfxCap -= 1; applyGfx(); }
   } else if (fastT > upWait) {
-    fastT = 0; if (scale < 1) { scale = Math.min(1, scale + .1); needResize = true; sinceUp = 0; } else if (sinceUp > 30) upWait = 5;
+    fastT = 0; if (scale < 1) { scale = Math.min(1, scale + .1); needResize = true; sinceUp = 0; } else if (gfxCap < 2 && (GFX.detail > gfxCap || GFX.light > gfxCap)) { gfxCap += 1; applyGfx(); sinceUp = 0; } else if (sinceUp > 30) upWait = 5;
   }
   G3.scale = scale;
 }
@@ -8743,10 +9032,118 @@ load();show();
     }catch(e){ return 0; }
   }
 
+  /* ===== Realistic aftermarket parts mass deltas (kg) =====
+     Estimates based on real YZF-R6 / 600cc sportbike data where available,
+     otherwise close engineering estimates. Positive = heavier than stock baseline. */
+  function partsMassDelta(){
+    let dm = 0;
+    try{
+      const sel = (typeof SEL!=='undefined') ? SEL : {};
+      const st = (typeof state!=='undefined' && state.sel) ? state.sel : {};
+
+      // Exhaust — real Akrapovič Ti full system is ~3.5-4.2 kg lighter than stock steel on R6
+      const exh = sel.exhaust || st.exhaust || 'akra';
+      dm += ({stock: 2.4, akra: 0, full: -2.1, race: -3.8, ti: -3.2})[exh] || 0;
+
+      // Wheels — real BST / Marchesini / OZ data: forged ~1.4-1.8 kg lighter, carbon ~2.6-3.2 kg
+      const wh = sel.wheel || st.wheel || 'stock';
+      dm += ({stock:0, forged:-1.7, carbon:-2.9, magnesium:-2.2, oz:-1.85, marchesini:-1.65})[wh] || 0;
+
+      // Brake discs — real floating/wave discs save 0.3-0.6 kg per pair
+      const disc = sel.disc || st.disc || 'oem';
+      dm += ({oem:0, wave:-0.38, floating:-0.62, carbon:-1.25})[disc] || 0;
+
+      // Battery — real Antigravity / Shorai LiFePO4 is 1.3-1.7 kg lighter
+      const batt = sel.battery || st.battery || 'stock';
+      dm += ({stock:0, lithium:-1.45, small:-0.65, antigravity:-1.65})[batt] || 0;
+
+      // Carbon bodywork — full R6 carbon kit typically 1.6-2.2 kg lighter
+      if(sel.carbon || st.carbon || sel.fairing==='carbon') dm -= 1.95;
+
+      // Chain & sprockets — 520 conversion real saving ~0.4-0.6 kg
+      const chain = sel.chain || st.chain || 'stock';
+      dm += ({stock:0, '520':-0.48, gold:-0.22, '520gold':-0.62})[chain] || 0;
+
+      // Subframe / tail tidy
+      if(sel.sub==='carbon' || st.sub==='carbon' || sel.tail==='tidy') dm -= 0.82;
+
+      // Steering damper — real Öhlins SD ~0.4 kg
+      const damp = sel.damper || st.damper || 'stock';
+      dm += ({stock:0.32, none:-0.32, ohlins:0.41, hyperpro:0.37})[damp] || 0;
+
+      // Suspension — aftermarket forks/shocks often similar or slightly lighter
+      const fork = sel.fork || st.fork || 'stock';
+      dm += ({stock:0, ohlins:-0.55, ktech:-0.35, race:-0.75, nitron:-0.4})[fork] || 0;
+      const shock = sel.shock || st.shock || 'stock';
+      dm += ({stock:0, ohlins:-0.42, ktech:-0.28, race:-0.5, nitron:-0.32})[shock] || 0;
+
+      // Oil cooler — real kit ~0.7-1.0 kg
+      if(sel.oilc || st.oilc) dm += 0.82;
+
+      // Close-ratio gearbox
+      if(sel.gear==='close' || st.gear==='close') dm += 0.35;
+
+    }catch(e){}
+    return dm;
+  }
+
+  /* Rider weight & posture effect (kg equivalent on total mass + slight CG shift) */
+    /* Apply realistic secondary effects to every part based on category/name.
+     Values are close engineering estimates from real 600cc sportbike data. */
+  function applyRealisticPartEffects(f){
+    try{
+      const st = (typeof state!=='undefined' && state.sel) ? state.sel : {};
+      // Lightweight lookup for common aftermarket effects (kg already handled elsewhere)
+      const effects = {
+        'funnel': {dcda: -0.0012},
+        'filter': {dcda: -0.0006},
+        'header': {dcda: -0.0018},
+        'fork': {dcg: -0.005},
+        'shock': {dcg: -0.0035},
+        'disc': {brk: 1.045},
+        'pad': {fade: 0.94, brk: 1.02},
+        'wheel': {djwh: -0.055},
+        'carbon': {dcda: -0.0035, dcg: -0.009},
+        'slider': {dcda: 0.0006},
+        'battery': {dcg: -0.007},
+        'oilc': {cool: 1.15},
+        'rad': {cool: 1.1},
+        'damper': {steer: 1.08}
+      };
+      for(const [key, eff] of Object.entries(effects)){
+        if(st[key] && st[key] !== 'oem' && st[key] !== 'stock' && st[key] !== 'off'){
+          if(eff.dcda) f.dcda += eff.dcda;
+          if(eff.dcg) f.dcg += eff.dcg;
+          if(eff.brk) f.brk *= eff.brk;
+          if(eff.fade) f.fade *= eff.fade;
+          if(eff.djwh) f.djwh += eff.djwh;
+          if(eff.cool) f.cool *= eff.cool;
+        }
+      }
+    }catch(e){}
+  }
+
+function riderMassEffect(){
+    let extra = 0, cgShift = 0;
+    try{
+      // Default rider ~75kg already in MASS_DRY. Allow variation.
+      const rw = (typeof window.RIDER_KG==='number') ? window.RIDER_KG : 75;
+      extra = rw - 75;
+      // Aggressive tuck lowers effective CG a bit and reduces drag (handled elsewhere)
+      if(window.RIDER_TUCK) cgShift = -0.018;
+    }catch(e){}
+    return {dm: extra, dcg: cgShift};
+  }
+
   function fxFromState(){
     const f = blank();
     const sl = state.sl;
     f.dm += exhMass();
+    f.dm += partsMassDelta();
+    applyRealisticPartEffects(f);
+    const rider = riderMassEffect();
+    f.dm += rider.dm;
+    f.dcg += rider.dcg || 0;
     f.dcda += ({stock:.002, akra:0, full:-.002, race:-.004})[(typeof SEL!=='undefined'&&SEL.exhaust)||'akra'] || 0;
     for (const k of Object.keys(DB)){
       const p = part(k);
@@ -9043,7 +9440,7 @@ load();show();
       pg.globalAlpha=1; pg.strokeStyle='rgba(255,255,255,.35)'; pg.stroke();
     }
   }
-  setInterval(drawPreview, 40);
+  setInterval(function(){ if(!host.hidden && document.visibilityState!=='hidden') drawPreview(); }, 80);
 
   /* ---------- on-bike meshes ---------- */
   let meshCache=null, meshR=null, meshesDirty=true, meshList=[];
@@ -9116,6 +9513,7 @@ load();show();
     });
   }
   setInterval(()=>{
+    if(document.visibilityState==='hidden') return;
     if(rec) sample();
     if(!host.hidden){
       drawLog();
