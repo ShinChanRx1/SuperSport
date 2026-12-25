@@ -989,22 +989,11 @@ html.hud .povMeta b{color:#fff;font:600 inherit}
 </style>
 
 
-<style id="portrait-opacity-base">.portraitOpacity{display:none}</style>
 <style id="portrait-m1000rr-reference-layout">
 /* Portrait mobile layout follows the supplied reference: TFT stays in the road/dashboard area;
    all driving controls sit together in a separate fixed hardware-style deck. */
 @media (max-width:900px) and (orientation:portrait), (pointer:coarse) and (max-width:600px) and (orientation:portrait){
   :root{--portraitDeckH:clamp(214px,27svh,244px)}
-  html:not(.hud) .portraitOpacity{
-    display:flex!important;flex-direction:column;gap:1px;min-width:132px;width:min(176px,48vw);
-    padding:4px 9px 5px;border:1px solid var(--line2);border-radius:9px;
-    background:rgba(17,22,27,.96);box-shadow:0 3px 12px rgba(0,0,0,.22)
-  }
-  .portraitOpacity label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mute);font-size:10px;line-height:1.3;white-space:nowrap}
-  .portraitOpacity output{color:var(--accent);font:500 11px var(--f-mono)}
-  .portraitOpacity input[type=range]{height:22px!important;min-height:22px!important;margin:0;accent-color:var(--accent)}
-  html:not(.hud) .deck{opacity:var(--portraitDeckOpacity,1);transition:opacity .12s linear}
-  html.portraitDeckHidden:not(.hud) #deck,html.portraitDeckHidden:not(.hud) #deck *{pointer-events:none!important}
   body{padding-top:10px!important;padding-bottom:calc(var(--portraitDeckH) + 22px + env(safe-area-inset-bottom,0px))!important}
   .wrap{gap:10px!important}
   .top{align-items:flex-start!important;gap:10px!important}
@@ -1377,10 +1366,6 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <button id="startBtn" class="start deskOnly">สตาร์ท (กดค้าง)</button>
     <button id="killBtn" class="kill deskOnly">ดับเครื่อง</button>
     <button id="vmBtn" class="vmBtn" aria-pressed="false" aria-label="เล่นแนวนอนเต็มจอ" title="สลับแนวตั้ง / แนวนอน"><svg class="icoL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="2.2"/><path d="M18.2 12h.01"/></svg><svg class="icoP" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M12 18.2h.01"/></svg><span>แนวนอน</span></button>
-    <div class="portraitOpacity" id="portraitOpacityControl">
-      <label for="portraitDeckOpacity"><span>ความทึบแผงแนวตั้ง</span><output id="portraitDeckOpacityValue">100%</output></label>
-      <input id="portraitDeckOpacity" type="range" min="0" max="100" step="1" value="100" aria-label="ความทึบแผงควบคุมแนวตั้ง">
-    </div>
     <button id="menuClose" class="landClose">✕ ปิดเมนู</button>
   </div>
 </header>
@@ -1525,6 +1510,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <button role="tab" data-tab="log" aria-pressed="false">กราฟและไดโน</button>
     <button role="tab" data-tab="gear" aria-pressed="false">อัตราทดเกียร์</button>
     <button role="tab" data-tab="build" aria-pressed="false">แต่งรถ: เกียร์ · ลูกสูบ · น้ำมัน · ยาง</button>
+    <button role="tab" data-tab="shop" aria-pressed="false">อู่ 11 หมวด</button>
     <button role="tab" data-tab="chk" aria-pressed="false">สมการและการตรวจสอบ</button>
   </div>
 
@@ -1651,8 +1637,9 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <p class="note" id="bldMsg" aria-live="polite" style="margin:0 0 10px;min-height:1.4em"></p>
     <div class="bldGrid" id="bldCards"></div>
     <div class="toggles" style="margin-top:12px"><button id="bldReset">คืนชุดโรงงานทั้งหมด (ยาง · ลูกสูบ · น้ำมัน · เกียร์ · สเตอร์)</button></div>
-    <p class="note">ป้าย <span class="abTag ref">REF</span> = สเปกอ้างอิง · <span class="abTag calc">CALC</span> = คำนวณจากสูตร · <span class="abTag est">EST</span> = ค่าประมาณตามหลักวิศวกรรมของชั้นผลิตภัณฑ์ (ไม่ใช่สเปกของแบรนด์ใด) · ยังไม่มีการเปลี่ยนรูปทรงของโมเดล 3D ตามชิ้นส่วนที่เลือก</p>
+    <p class="note">ป้าย <span class="abTag ref">REF</span> = สเปกอ้างอิง · <span class="abTag calc">CALC</span> = คำนวณจากสูตร · <span class="abTag est">EST</span> = ค่าประมาณตามหลักวิศวกรรมของชั้นผลิตภัณฑ์ (ไม่ใช่สเปกของแบรนด์ใด) · ชิ้นที่เปลี่ยนในแท็บอู่ 11 หมวดโผล่บนโมเดล 3D</p>
   </div>
+  <div id="tab-shop" hidden></div>
 
   <div id="tab-dtc" hidden>
     <div class="two">
@@ -1735,7 +1722,20 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
 /* PX - chassis hook: parts taken off in the 3D scene (licence plate, mirrors) change the bike's mass and drag; the parts engine plugs in here later */
 window.PX = window.PX || {};
 PX.applyChassis = function () {
-  try { const S6 = window.R6SCENE; if (!S6) return; MASS_DRY -= S6.removedMassKg(); CDA = CDA0 - S6.removedCdA(); } catch (e) { }
+  try {
+    const S6 = window.R6SCENE;
+    if (S6) { MASS_DRY -= S6.removedMassKg(); CDA = CDA0 - S6.removedCdA(); }
+  } catch (e) { }
+  const g = window.R6PHYS;
+  if (!g || !g.fx) return;
+  const f = g.fx;
+  MASS_DRY += f.dm || 0;
+  CDA = Math.max(.2, CDA + (f.dcda || 0));
+  CGH += f.dcg || 0;
+  JE = JE0 * (f.je || 1);
+  JWH += f.djwh || 0;
+  MV_EXTRA += f.dmvf || 0;
+  bldLift += f.ride || 0;
 };
 </script>
 <script>
@@ -2892,14 +2892,16 @@ function step(dt){
   const rho=101325/(287.05*(amb+273.15)), M=MASS_DRY+S.fuel*FUEL_RHO, grav=M*G0;
 
   /* launch control */
-  S.lcOn=opts.lc&&S.run&&S.gear===1&&kmh<10&&U.tps>.85;
+  S.lcOn=opts.lc&&(!(window.R6PHYS&&R6PHYS.fx)||R6PHYS.fx.lc!==0)&&S.run&&S.gear===1&&kmh<10&&U.tps>.85;
   S.limRpm=S.lcOn?9000:S.prot===2?Math.min(LIMIT,9500):LIMIT;   /* engine protection mode caps the revs */
   if(rpm>S.limRpm)S.lim=true; else if(rpm<S.limRpm-300)S.lim=false;
 
   /* traction + wheelie control */
   let cT=1,cW=1;
+  if(window.R6PHYS&&R6PHYS.tick)R6PHYS.tick(dt);
+  const _fx=(window.R6PHYS&&R6PHYS.fx)||null;
   /* TC works on the real slip ratio of the rear tyre (peak grip is ~10%): level 1 lets it slide, level 5 holds it just under the peak */
-  if(opts.tc>0){const thr=[0,.30,.20,.13,.09,.06][opts.tc]; if(S.sTC>thr)cT=clamp(1-(S.sTC-thr)*5,.4,1);}
+  if(opts.tc>0&&(!_fx||_fx.tc!==0)){const tsc=_fx?(_fx.tc||1):1; const thr=[0,.30,.20,.13,.09,.06][opts.tc]/tsc; if(S.sTC>thr)cT=clamp(1-(S.sTC-thr)*5,.4,1);}
   /* WC: ระดับ 1 ปล่อยให้ล้อหน้ายกได้มาก (เริ่มตัดที่ 15°), ระดับ 2 เริ่มตัดที่ 10° แล้วค่อย ๆ ลดแรง (ลดแรงบิด 3% ต่อองศา), ระดับ 3 คุมแน่นที่ 1.5°
      ระดับ 2 เดิมเริ่มตัดที่ 5° ชัน 4%/° ทำให้ออกตัว 0–100 ช้ากว่าปิดระบบ ~11% (ผลจริงในรถสปอร์ตอยู่ราว 3–6%) → ปรับเหลือ ~5% */
   if(opts.wc>0){const thr=[0,15,10,1.5][opts.wc], gain=[0,.03,.03,.04][opts.wc]; if(S.th>thr)cW=clamp(1-(S.th-thr)*gain,.35,1);}
@@ -2908,7 +2910,7 @@ function step(dt){
   /* overheat derate and shutdown */
   S.derate=S.ect>112?clamp(1-(S.ect-112)*.08,.3,1):1;
   /* engine stress: only builds while the tuned power is past what the internals can take */
-  if(S.run&&SETUP.stressK>0&&S.sh>.6&&rpm>6000)S.stress=Math.min(100,S.stress+dt*SETUP.stressK*S.sh*Math.pow(clamp(rpm/16000,0,1.2),2));
+  if(S.run&&SETUP.stressK>0&&S.sh>.6&&rpm>6000)S.stress=Math.min(100,S.stress+dt*SETUP.stressK*(_fx?_fx.life:1)*S.sh*Math.pow(clamp(rpm/16000,0,1.2),2));
   else S.stress=Math.max(0,S.stress-dt*1.5);
   if(S.stress>80)S.derate*=1-clamp((S.stress-80)/20,0,1)*.45;
   if(S.prot===2)S.derate*=.75;   /* protection mode: ECU also pulls 25% of the torque */
@@ -2933,6 +2935,7 @@ function step(dt){
     }
     if(F.miss)Te+=(Math.random()-.5)*16;
   }
+  if(S.run&&!S.lim&&window.R6PHYS)Te*=R6PHYS.pwr(rpm);
   S.Te=Te;
 
   /* resistive forces: air drag (density from the weather, bigger frontal area when the rider is sat up in a wheelie),
@@ -2952,10 +2955,12 @@ function step(dt){
 
   /* brakes: the lever sends 80% to the front caliper and 20% to the rear. Each end can only use the grip its own tyre has
      (the front gains load under braking, the rear loses it), ABS keeps each just under its limit, without ABS the front locks */
-  const dem=U.brake*1.45*grav, demF=dem*.8;
-  let Fbf=demF, Tbr=dem*.2*R; S.absAct=0;S.lockAct=0;
+  const _fade=window.R6PHYS&&R6PHYS.fade?R6PHYS.fade():1;
+  const _brk=_fx?_fx.brk:1, _bias=_fx?_fx.bias:.8, _abs=_fx?_fx.abs:.97;
+  const dem=U.brake*1.45*grav*_brk*_fade, demF=dem*_bias;
+  let Fbf=demF, Tbr=dem*(1-_bias)*R; S.absAct=0;S.lockAct=0;
   const limF=muF*Nf, limR=muR*Nr*R;
-  if(demF>limF*.97){ if(opts.abs){Fbf=limF*.97;S.absAct=1;} else {Fbf=limF*.72;S.lockAct=1;} }
+  if(demF>limF*_abs){ if(opts.abs){Fbf=limF*_abs;S.absAct=1;} else {Fbf=limF*.72;S.lockAct=1;} }
   if(opts.abs&&Tbr>limR*.9){Tbr=limR*.9;S.absAct=1;}
 
   /* engine - clutch - rear wheel - bike, solved together (semi-implicit, stable at any step):
@@ -2964,7 +2969,7 @@ function step(dt){
        bike        Mv dv/dt   = Fx - Fres - Fbrake_front
      Fx comes from the tyre curve at slip k = (ww*R - v) / max(v, VMIN), so wheelspin and TC act on real slip */
   const G=S.gear>0?gearRatios[S.gear-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT):0, Mv=M+MV_EXTRA;
-  const e=clamp(1-U.clutch,0,1), cap=G>0?150*SETUP.oil.clutch*Math.pow(clamp((e-.12)/.7,0,1),1.5):0;   /* คลัตช์เปียก: ความจุแรงบิดขึ้นกับสารลดเสียดทานในน้ำมัน (JASO MA2 = 1) */
+  const e=clamp(1-U.clutch,0,1), cap=G>0?150*SETUP.oil.clutch*(_fx?_fx.clutch:1)*Math.pow(clamp((e-.12)/.7,0,1),1.5):0;   /* คลัตช์เปียก: ความจุแรงบิดขึ้นกับสารลดเสียดทานในน้ำมัน (JASO MA2 = 1) × ชุดคลัตช์ */
   const Kt=G>0?G*(S.Tcp>=0?ETA:1/ETA):0;
   const vs=Math.max(S.v,VMIN), k0=(S.ww*R-S.v)/vs, Fz=Math.max(muR*Nr,1);
   const F0=Fz*tyreF(k0), Cs=Math.max(Fz*tyreK(k0),Fz*.8), bF=F0-Cs*k0, qs=Cs/vs;
@@ -3023,15 +3028,15 @@ function step(dt){
 
   /* thermal model: coolant temperature (hot-weather idle can trip the fan or overheat) */
   const Psh=Math.max(0,S.Te*S.w/1000), dPf=S.run?dTf*S.w/1000:0, q=S.run?2.5+QK*Psh+2*QK*dPf:0;   /* เสียดทานที่เพิ่ม = ความร้อนที่เพิ่ม (กำลังเพลาลดลง dPf จึงต้องบวกกลับ 2 เท่า) */
-  const therm=clamp((S.ect-87)/14,.12,1);   /* thermostat: starts opening at 87 °C and is fully open by ~101 °C, so the coolant settles ~90 °C when cruising and ~100 °C under hard riding */
-  const kcRun=.028+.0032*kmh+(S.fan?.055:0), kc=S.run?kcRun*therm:.0045+.0006*kmh;   /* engine off: no pump flow, thermostat shut -> slow cool-down (tens of minutes) */
+  const therm=clamp((S.ect-(_fx?_fx.tstat:87))/14,.12,1);   /* thermostat: stock opens at 87 °C; the shop can lower it */
+  const kcRun=(.028*(_fx?_fx.cool:1))+.0032*kmh+(S.fan?(.055*(_fx?_fx.fan:1)):0), kc=S.run?kcRun*therm:.0045+.0006*kmh;
   S.ect+=dt*(q-kc*(S.ect-amb))/7;      /* engine + coolant thermal mass: a cold engine needs minutes, not seconds, to warm up */
   S.iat=amb+(S.ect-amb)*.18*(1-clamp(kmh/70,0,1));
 
   /* Phase 5: oil circuit, cooling capacity, thermal stress, engine protection. The ECU reacts to the SENSED coolant temperature (ecuEct), so a dead ECT sensor leaves it blind while the real engine still overheats. */
   const rp=RPMW(S.w),ldF=S.run?clamp((S.map-30)/70,0,1):0,rpF=clamp(rp/16000,0,1.1);
   S.load=ldF*100;
-  S.eot+=dt*((S.run?S.ect+4+26*ldF*(.4+.6*rpF)+3.2*dPf:S.ect)-S.eot)/(S.run?28:60);   /* +3.2 °C ต่อ kW ของความร้อนเสียดทานที่เพิ่ม (EST) */   /* oil runs hotter than coolant under load, slow thermal mass */
+  S.eot+=dt*((S.run?S.ect+4+26*ldF*(.4+.6*rpF)+3.2*dPf-(_fx?_fx.oilP:0):S.ect)-S.eot)/(S.run?28:60);
   /* permanent damage: coolant past ~115 °C (or oil past ~140 °C) while running cooks the head gasket / pistons and the damage does not heal.
      Rate 0.35 %/s at 122 °C coolant (the shutdown point): a single overheat stall costs roughly 15-30 % of the power, ~5 min of that (or restarting again and again) ends in a blown engine. Uses the REAL temperatures: a dead ECT sensor leaves the ECU blind but not the engine */
   {const cook=Math.max(0,S.ect-115)/7+Math.max(0,S.eot-SETUP.oil.tmax)/20;
@@ -3414,7 +3419,7 @@ function clutchlessShift(g){
   if(opts.qs||!S.run||U.clutch>=SHIFT_CLUTCH)return false;
   const Gg=g>0?gearRatios[g-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT):0;
   const mis=Math.abs(RPMW(S.w)-RPMW(S.ww*Gg));   /* engine rpm vs the rpm the wheel would force in the target gear */
-  const amp=clamp(.3+mis/6000,.3,1.2);
+  const amp=clamp(.3+mis/6000,.3,1.2)*((window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.slip:1);
   S.shockA=amp;S.shockT=0;S.shockMsgT=2.5;S.sus+=2.5*amp;
   buzz(45);
   return true;
@@ -3422,12 +3427,12 @@ function clutchlessShift(g){
 function shiftUp(){
   if(S.gear>=6||S.pendT>0)return;const g=S.gear+1;
   if(clutchlessShift(g))return;
-  if(opts.qs&&S.run&&S.gear>=1&&U.clutch<.3&&U.tps>.25){S.qsT=.075*bldQsK();S.pendGear=g;S.pendT=.03;}else S.gear=g;
+  const _qs=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.qs:1; if(opts.qs&&_qs>0&&S.run&&S.gear>=1&&U.clutch<.3&&U.tps>.25){S.qsT=.075*bldQsK()*_qs;S.pendGear=g;S.pendT=.03;}else S.gear=g;
 }
 function shiftDn(){
   if(S.gear<=0||S.pendT>0)return;const g=S.gear-1;
   if(clutchlessShift(g))return;
-  if(opts.qs&&S.run&&g>=1&&U.clutch<.3)S.blipT=.18;
+  if(opts.qs&&S.run&&g>=1&&U.clutch<.3){const _bl=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.blip:1; if(_bl>0)S.blipT=.18*_bl;}
   S.gear=g;
 }
 $('#gUp').addEventListener('click',shiftUp);$('#gDn').addEventListener('click',shiftDn);$('#gN').addEventListener('click',()=>{S.gear=0;});
@@ -5009,7 +5014,7 @@ function frameBody(now){
   {let mk=0;for(let i=0;i<fxShiftKids.length;i++)if(S.key&&shown>=SHL[i])mk|=1<<i;
    if(mk!==fxShiftMask){fxShiftMask=mk;for(let i=0;i<fxShiftKids.length;i++)fxShiftKids[i].className=(mk>>i&1)?'on '+fxShiftKids[i].dataset.c:'';}}
   /* suspension: the rear squats on the gas (front rises a little), the fork dives on the brakes (up to ~4 degrees), plus real wheelie angle */
-  const gx=clamp(S.accS/G0,-1.3,1.2); S.sus+=((gx>0?gx*1.6:gx*3.2)-S.sus)*Math.min(1,sdt*12);
+  const gx=clamp(S.accS/G0,-1.3,1.2); const _sq=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.squat:1, _rb=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.reb:1; S.sus+=((gx>0?gx*1.6*_sq:gx*3.2*_sq)-S.sus)*Math.min(1,sdt*12*_rb);
   if(!fxBG){fxBG=$('#bikeG');fxSF=$('#spkF');fxSR=$('#spkR');}
   {const a='rotate('+(-(S.th+S.sus)+S.stp).toFixed(1)+' 26 61)';if(a!==fxBGt){fxBGt=a;fxBG.setAttribute('transform',a);}
    const b='rotate('+(S.rotF*57.3%360).toFixed(1)+' 104 47)';if(b!==fxSFt){fxSFt=b;fxSF.setAttribute('transform',b);}
@@ -6880,14 +6885,14 @@ async function createMiku(R) {
     BT[i * 4] = op[i * 3] - k * (d[0] * x + d[1] * y + d[2] * z); BT[i * 4 + 1] = op[i * 3 + 1] - k * (d[3] * x + d[4] * y + d[5] * z); BT[i * 4 + 2] = op[i * 3 + 2] - k * (d[6] * x + d[7] * y + d[8] * z); BT[i * 4 + 3] = k;
   };
   const pose = (st, Ms, step) => {
-    const P = MKP, g = K.grip, tw = (st.tps || 0) * .9, now = performance.now();
+    const P = MKP, _gp = window.GXPOSE || {}, g = K.grip, tw = (st.tps || 0) * .9, now = performance.now();
     let dt = Math.min(.05, Math.max(0, (now - tPrev) / 1000)); if (step) { tPrev = now; clock += dt; } else dt = 0;
     const wind = P.wind !== undefined ? P.wind : clampf(st.blurF || 0, 0, 1);
     ARM.forEach(a => { sc[I(a + 'R')] = sc[I(a + 'L')] = P.armK; });
     /* torso: world forward-lean of every spine bone, pelvis placed so that the hip joints sit on the seat */
     const T = ['PEL', 'SPN', 'CHS', 'NCK', 'HED'];
     T.forEach((n, k) => m3.rotX(D[I(n)], -P.lean[k] * Math.PI / 180));
-    const hipT = [0, RIDER.hipJ[1], RIDER.hipJ[2] + P.dz], iP = I('PEL'), iTR = I('THI_R'), iTL = I('THI_L'), Dp = D[iP];
+    const hipT = [0, RIDER.hipJ[1] + (_gp.seat || 0), RIDER.hipJ[2] + P.dz], iP = I('PEL'), iTR = I('THI_R'), iTL = I('THI_L'), Dp = D[iP];
     const mx = (ob[iTR * 3] + ob[iTL * 3]) / 2 - ob[iP * 3], my = (ob[iTR * 3 + 1] + ob[iTL * 3 + 1]) / 2 - ob[iP * 3 + 1], mz = (ob[iTR * 3 + 2] + ob[iTL * 3 + 2]) / 2 - ob[iP * 3 + 2];
     op[iP * 3] = hipT[0] - (Dp[0] * mx + Dp[1] * my + Dp[2] * mz); op[iP * 3 + 1] = hipT[1] - (Dp[3] * mx + Dp[4] * my + Dp[5] * mz); op[iP * 3 + 2] = hipT[2] - (Dp[6] * mx + Dp[7] * my + Dp[8] * mz);
     for (let k = 1; k < 5; k++) fk(I(T[k]));
@@ -6973,7 +6978,7 @@ function poseRider(R, B, st, Mb, Ms) {
     M4.mul(_MA, Mb, limbFrame(_MB, sh, el)); R.draw(Rd.armU[si], _MA, null, null, 1);
     M4.mul(_MA, Mb, limbFrame(_MB, el, wrist)); R.draw(Rd.armF[si], _MA, null, null, 1);
     /* legs: hip - knee - ankle, ankle on the peg */
-    const hip = [s * RIDER.hipJ[0], RIDER.hipJ[1], RIDER.hipJ[2]], ank = [s * .205, K.pegY + RIDER.ankle[1], K.pegZ + RIDER.ankle[2]];
+    const _seat = (window.GXPOSE && GXPOSE.seat) || 0, hip = [s * RIDER.hipJ[0], RIDER.hipJ[1] + _seat, RIDER.hipJ[2]], ank = [s * .205, K.pegY + RIDER.ankle[1], K.pegZ + RIDER.ankle[2]];
     const kn = ik2(hip, ank, .42, .42, [s * RIDER.legPole[0], RIDER.legPole[1], RIDER.legPole[2]]);
     M4.mul(_MA, Mb, limbFrame(_MB, hip, kn)); R.draw(Rd.thigh[si], _MA, null, null, 1);
     M4.mul(_MA, Mb, limbFrame(_MB, kn, ank)); R.draw(Rd.shin[si], _MA, null, null, 1);
@@ -7488,19 +7493,49 @@ function createRide(W) {
     if (RD.crash) {
       cmd = (RD.crashDir || 1) * 1.45; RD.om = 0;                                /* lying on the side, sliding straight on */
     } else if (assist) {
-      const dT = clampr(LANE + steer * 2.8, lim.dmin + .9, lim.dmax - .9), dErr = RD.d - dT;
+      const reach = 1.35 + Math.min(1.7, tanMax * 1.5);
+      const dT = clampr(LANE + steer * reach, lim.dmin + .9, lim.dmax - .9), dErr = RD.d - dT;
       const dDes = clampr(-.7 * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
       const omDes = k * ds0 + 3.6 * (eDes - RD.e);
       const tanNeed = omDes * (v * v + V0 * V0) / (G * Math.max(v, .5));
       need = Math.abs(tanNeed) * fv; cmd = Math.atan(tanNeed) * fv;
       RD.ratio = need / tanMax; cmd = clampr(cmd, -phiGrip * .985, phiGrip * .985);
     } else {
-      cmd = steer * PHI_USER * fv; need = Math.tan(Math.abs(cmd)); RD.ratio = need / tanMax; if (need > tanMax) cmd = Math.sign(cmd) * phiGrip;
+      const _f = (window.R6PHYS && R6PHYS.fx) || null;
+      const auth = _f ? _f.steer * _f.clear : 1;
+      const gripLean = phiGrip * auth;
+      const speedGain = fv * (0.55 + 0.45 * (1 - Math.exp(-v / 12)));
+      cmd = steer * gripLean * speedGain;
+      need = Math.tan(Math.abs(cmd)); RD.ratio = need / Math.max(.05, tanMax);
+      if (need > tanMax) cmd = (steer === 0 ? 0 : Math.sign(steer)) * phiGrip;
     }
-    /* grip budget exceeded for too long -> the tyre lets go: lowside */
-    if (!RD.crash) { if (RD.ratio > 1.04 && v > 6) RD.over += h; else RD.over = Math.max(0, RD.over - h * 1.5); if (RD.over > .55) doCrash('lowside', RD.phi >= 0 ? 1 : -1); }
+    /* lowside: time over the grip circle, faster when the tyre is cold/wet or the brake is buried — not a fixed timer */
+    if (!RD.crash) {
+      const edge = RD.ratio > 1.02 && v > 6;
+      const sens = 1 + (mu < 1 ? .4 : 0) + ((typeof U !== 'undefined' && U.brake > .65) ? .3 : 0);
+      if (edge) RD.over += h * sens; else RD.over = Math.max(0, RD.over - h * 1.5);
+      if (RD.over > (.42 + .18 * Math.min(mu, 1.4))) doCrash('lowside', RD.phi >= 0 ? 1 : -1);
+    }
     /* lean dynamics */
     const acc = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD; RD.phiD += acc * h; RD.phi += RD.phiD * h;
+    /* weave / wobble: damped oscillator. Stock damper keeps it quiet. Hard braking, a snapped bar,
+       cold tyres or a removed damper let it grow; if it runs away the bike tucks. */
+    if (!RD.crash && v > 8) {
+      const _f = (window.R6PHYS && R6PHYS.fx) || { damper: 1, gyro: 1, vibe: 1 };
+      if (RD.wobV === undefined) { RD.wob = 0; RD.wobV = 0; RD._tw = 0; }
+      const br = (typeof U !== 'undefined' ? U.brake : 0);
+      const excite = (br * br * .5 + Math.abs(steer) * .2 + (mu < .95 ? (.95 - mu) * .45 : 0)) * (v / 30) * (_f.vibe || 1);
+      const wn = 2 * Math.PI * (v > 24 ? 2.3 : 7.2);
+      const zeta = (0.16 + 0.55 * _f.damper) * (0.65 + 0.35 * _f.gyro) * (0.65 + 0.35 * Math.min(mu, 1.3));
+      RD._tw += h * wn;
+      const drive = excite * 1.1 * Math.sin(RD._tw);
+      const accW = drive * wn - 2 * zeta * wn * RD.wobV - wn * wn * RD.wob;
+      RD.wobV += accW * h; RD.wob += RD.wobV * h;
+      if (RD.wob > .5) RD.wob = .5; else if (RD.wob < -.5) RD.wob = -.5;
+      RD.phi += RD.wobV * h; RD.e += RD.wobV * h * .35;
+      if (Math.abs(RD.wob) > .38 && v > 16 && zeta < .32) RD.over += h * 2.2;
+      if (RD.over > .7 && Math.abs(RD.wob) > .38) doCrash('weave', RD.wob >= 0 ? 1 : -1);
+    } else if (RD.wob) { RD.wob *= Math.exp(-h * 6); RD.wobV *= Math.exp(-h * 6); }
     if (!RD.crash) RD.om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0);
     /* kinematics */
     RD.s += ds0 * h; RD.d += v * Math.sin(RD.e) * h; RD.e += (RD.om - k * ds0) * h;
@@ -7911,7 +7946,7 @@ const R6SCENE = window.R6SCENE = {
   getHeadlight() { return window.__r3hl !== false; }, setHeadlight(v) { window.__r3hl = !!v; },
   removedMassKg() { return (cfg.plate === false ? SCENE_PARTS.plate.kg : 0) + (cfg.mir === false ? SCENE_PARTS.mirrors.kg : 0); },
   removedCdA() { return (cfg.plate === false ? SCENE_PARTS.plate.cda : 0) + (cfg.mir === false ? SCENE_PARTS.mirrors.cda : 0); },
-  setClock(h) { tod = clockToT(+h); }, getClock() { return tod; }
+  setClock(h) { tod = clockToT(+h); const i = TODS.findIndex(x => Math.abs(x - tod) < .03); if (i >= 0) { todI = i; cfg.tod = i; saveCfg(); } if (typeof syncUI === 'function') syncUI(); }, getClock() { return tod; }
 };
 setTimeout(() => { if (cfg.plate === false || cfg.mir === false) sceneApply(); }, 300);
 
@@ -8103,6 +8138,7 @@ async function boot3D() {
     if (QS.get('t') !== null) { tod = +QS.get('t'); } if (QS.get('hh') !== null) tod = clockToT(+QS.get('hh'));
     if (QS.get('hl') === '0') window.__r3hl = false; if (QS.get('plate') === '0') cfg.plate = false; if (QS.get('mir') === '0') cfg.mir = false; syncParts();
     K.grip = [0.27, 0.85, -0.356]; K.eye = [0, 1.25, -0.02];
+    if (window.R6PHYS && R6PHYS.applyPose) R6PHYS.applyPose(K);
     scale = QS.get('scale') ? +QS.get('scale') : 1; G3.scale = scale; G3.q = R.q;
     scene.appendChild(cv); showScene(true); resize();
     RD.pose(P); for (let i = 0; i < 40; i++) W.update(RD.s, [P.pos[0], P.pos[1] + 1.3, P.pos[2]]);
@@ -8126,7 +8162,7 @@ function frame3D(now, dt) {
   if (I.assist !== lastAssist) { lastAssist = I.assist; cfg.assist = I.assist; saveCfg(); syncUI(); toast(I.assist ? 'ช่วยเลน: เปิด' : 'ช่วยเลน: ปิด (บังคับเอง)'); }
   RD.update(dt, { steer: I.steer, assist: I.assist });
   if (RD.evt) {
-    if (RD.evt === 'crash') { ui.banner.textContent = RD.kind === 'rail' ? 'ชนราวกั้น! — กำลังตั้งรถใหม่…' : 'ล้ม! ยางเสียการยึดเกาะ (lowside) — กำลังตั้งรถใหม่…'; ui.banner.classList.add('on'); }
+    if (RD.evt === 'crash') { ui.banner.textContent = RD.kind === 'rail' ? 'ชนราวกั้น! — กำลังตั้งรถใหม่…' : RD.kind === 'weave' ? 'สะบัดจนล้ม — กันสะบัดไม่พอหรือเบรกกระชากที่ความเร็วสูง กำลังตั้งรถใหม่…' : 'ล้ม! ยางเสียการยึดเกาะ (lowside) — กำลังตั้งรถใหม่…'; ui.banner.classList.add('on'); }
     else if (RD.evt === 'respawn') { ui.banner.classList.remove('on'); toast('ตั้งรถใหม่แล้ว — เครื่องดับ กดสตาร์ทใหม่'); }
     RD.evt = '';
   }
@@ -8148,7 +8184,7 @@ function frame3D(now, dt) {
   if (R.q > 0) { R.shadowBegin([P.pos[0], P.pos[1] + .6, P.pos[2]], 3.2, env.sunW); drawBikeGLB(R, B, G, { ...st, lod: 1 }, Mb, null); R.shadowEnd(); } mark('shadow');
   R.sky(); W.draw(R, cam, env); mark('worldDraw');
   R.useMain(cam.near, cam.far); R.pass('opaque'); M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
-  drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh); mark('bike');
+  drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh); if (window.GX && GX.draw3d) { try { GX.draw3d(R, Mb); } catch (e) { } } mark('bike');
   G3.frames++; G3.draws = R.draws; G3.tris = Math.round(R.tris);
   /* key off: the scene is dimmed like the original cluster; key on: it fades in over 0.85 s */
   const op = keyOn ? .62 + .38 * Math.max(0, Math.min(1, (now - POV.fadeAt) / 850)) : .62;
@@ -8181,7 +8217,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* start (after v0's first frame so the page is interactive at once) */
 setTimeout(boot3D, 60);
-
+window.R6GL = { MB, M4, hex, K, R: () => R, mesh: mb => R.mesh(mb) };
 })();
 </script>
 <script id="no-text-select-js">
@@ -8249,7 +8285,7 @@ html.hud #pxBgBtn{display:none!important}
 <script>
 /* PXBG — custom background (picture or animated GIF) behind the tuning pages; stored in IndexedDB, settings in localStorage */
 (function(){'use strict';
-const KEY='ecuLab.r6.pxbg.v1',TABS={parts:1,gear:1,build:1};
+const KEY='ecuLab.r6.pxbg.v1',TABS={parts:1,gear:1,build:1,shop:1};
 const cfg={on:false,dim:.5,fit:'cover',blur:0,name:''};try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
 const B=document.body,bg=document.createElement('div');bg.id='pxBg';bg.setAttribute('aria-hidden','true');B.appendChild(bg);
@@ -8298,31 +8334,858 @@ window.PXBG={open(){dlgSync();dlg.hidden=false;},force(v){force=!!v;show();},app
 load();show();
 })();
 </script>
-
-<script id="portrait-deck-opacity-js">
-/* Portrait control-deck opacity. Only #deck is faded; image and scene layers remain untouched. */
-(function(){
+<script>
+/* อู่ 11 หมวด — น้ำหนักและผลฟิสิกส์ที่เกมเดิมยังไม่มี
+   ของเดิม (ไอดี/ไอเสีย/วาล์ว/ลูกสูบ/น้ำมัน/ยาง/เกียร์/ECU/QS/ABS/TC/LC/ล็อก FPS/พื้นหลัง GIF) ไม่ถูกทำซ้ำ
+   แหล่ง: Yamaha EU Tech Specs R6, Akrapovič/MCN ที่ข้อความเกมเดิม cites, Motul/Michelin ที่ชั้น build cites
+   ป้าย EST = ประมาณจากเรขาคณิต/แคตตาล็อกชั้นผลิตภัณฑ์ ไม่ใช่ใบชั่งของแบรนด์ใดแบรนด์หนึ่ง */
+(function () {
   'use strict';
-  const KEY='ecuLab.r6.portraitDeckOpacity.v1';
-  const slider=document.getElementById('portraitDeckOpacity');
-  const value=document.getElementById('portraitDeckOpacityValue');
-  if(!slider||!value)return;
-  let initial=100;
-  try{
-    const saved=localStorage.getItem(KEY);
-    if(saved!==null){const parsed=Number(saved);if(Number.isFinite(parsed))initial=Math.max(0,Math.min(100,parsed));}
-  }catch(e){}
-  function apply(raw,persist){
-    const n=Math.max(0,Math.min(100,Number(raw)||0));
-    document.documentElement.style.setProperty('--portraitDeckOpacity',String(n/100));
-    document.documentElement.classList.toggle('portraitDeckHidden',n===0);
-    slider.value=String(n);
-    value.textContent=n+'%';
-    slider.setAttribute('aria-valuetext',n+' เปอร์เซ็นต์');
-    if(persist){try{localStorage.setItem(KEY,String(n));}catch(e){}}
+  const KEY = 'ecuLab.r6.shop11.v2';
+  const $=s=>document.querySelector(s);
+  const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+
+  const OEM = (n,d)=> ({id:'oem', n, kg:0, src:'REF ชุดโรงงาน R6', d, w:false});
+
+  const DB = {
+    head:[
+      OEM('ฝาสูบเดิม','ฝาเดิม 4 วาล์ว/สูบ ไม่มีพอร์ตเพิ่ม กำลังอยู่ในตารางชิ้นส่วนเดิม'),
+      {id:'port', n:'พอร์ตถนน', kg:-0.04, src:'EST flowbench ฝา 600', pwr:r=>r<6500?0.996:r<10000?1.012:1.026, life:1.05,
+        d:'ขยายและเก็บผิวพอร์ตไอดี/ไอเสีย เพิ่มการไหลรอบกลาง-สูงเล็กน้อย แลกแรงบิดรอบต่ำนิดหน่อย',
+        prim:[{t:'box',s:[.28,.07,.18],p:[0,.62,-.08],c:'#c5ccd3',m:2},{t:'cyl',r:.016,rb:.02,h:.05,p:[-.06,.66,-.12],c:'#d7dee6',m:2,rx:1.1},{t:'cyl',r:.016,rb:.02,h:.05,p:[.06,.66,-.12],c:'#d7dee6',m:2,rx:1.1}]},
+      {id:'race', n:'พอร์ตสนาม', kg:-0.07, src:'EST พอร์ตแข่งไฮเรฟ', pwr:r=>r<8000?0.988:r<12000?1.02:1.042, life:1.12,
+        d:'พอร์ตสั้นตรง เน้นรอบสูงมาก รอบต่ำบางลง ต้องมีหัวฉีด/ปั๊มที่แท็บชิ้นส่วนรองรับ',
+        prim:[{t:'box',s:[.3,.075,.2],p:[0,.63,-.07],c:'#e7edf2',m:2},{t:'cyl',r:.02,rb:.026,h:.055,p:[-.07,.68,-.1],c:'#f2c14e',m:2,rx:1.15},{t:'cyl',r:.02,rb:.026,h:.055,p:[.07,.68,-.1],c:'#f2c14e',m:2,rx:1.15}]}],
+    ret:[
+      OEM('รีเทนเนอร์เดิม','วาล์วไทเทเนียมเป็นของโรงงานอยู่แล้ว (เกมเดิมระบุไว้) รีเทนเนอร์เดิมเป็นเหล็ก'),
+      {id:'ti', n:'รีเทนเนอร์ไทเทเนียม', kg:-0.04, src:'EST ~5 g × 16 ตัว', pwr:r=>r>14500?1.008:1, life:.92,
+        d:'มวลชุดวาล์วลด วาล์วลอยช้าลงนิดที่รอบปลาย ไม่เพิ่มกำลังช่วงใช้งานปกติ',
+        prim:[{t:'cyl',r:.018,rb:.018,h:.008,p:[-.05,.7,-.02],c:'#d8dde3',m:2},{t:'cyl',r:.018,rb:.018,h:.008,p:[.05,.7,-.02],c:'#d8dde3',m:2},{t:'cyl',r:.016,rb:.016,h:.008,p:[-.05,.7,.02],c:'#e8c56b',m:2},{t:'cyl',r:.016,rb:.016,h:.008,p:[.05,.7,.02],c:'#e8c56b',m:2}]}],
+    rod:[
+      OEM('ก้านสูบเดิม','ก้านเดิมของเครื่อง 599 ซีซี'),
+      {id:'forged', n:'ก้านฟอร์จ', kg:-0.16, src:'EST เบาลงราว 30–40 g × 4', life:.7, je:.985,
+        d:'ทนแรงเฉื่อยที่รอบสูงกว่าก้านเดิม ลดความเครียดสะสมของท่อนล่าง ไม่ได้บวกแรงม้าทับตารางลูกสูบ',
+        prim:[{t:'box',s:[.012,.09,.012],p:[-.04,.48,.02],c:'#b9c0c7',m:2},{t:'box',s:[.012,.09,.012],p:[-.015,.48,.02],c:'#b9c0c7',m:2},{t:'box',s:[.012,.09,.012],p:[.015,.48,.02],c:'#b9c0c7',m:2},{t:'box',s:[.012,.09,.012],p:[.04,.48,.02],c:'#b9c0c7',m:2}]},
+      {id:'ti', n:'ก้านไทเทเนียม', kg:-0.32, src:'EST ก้านไทเทเนียมรถแข่ง', life:.62, je:.97,
+        d:'เบากว่าก้านฟอร์จเหล็ก เครื่องขึ้นรอบไวขึ้น (ความเฉื่อยเพลาลด) ราคาและความเสี่ยงสูงถ้าวาล์วลอย',
+        prim:[{t:'box',s:[.01,.09,.01],p:[-.04,.48,.02],c:'#d5dbe2',m:2},{t:'box',s:[.01,.09,.01],p:[-.015,.48,.02],c:'#d5dbe2',m:2},{t:'box',s:[.01,.09,.01],p:[.015,.48,.02],c:'#d5dbe2',m:2},{t:'box',s:[.01,.09,.01],p:[.04,.48,.02],c:'#d5dbe2',m:2}]}],
+    crank:[
+      OEM('ข้อเหวี่ยงเดิม','มวลและสมดุลโรงงาน'),
+      {id:'light', n:'ข้อเหวี่ยงเบา', kg:-0.85, src:'EST เจาะบาลานซ์ ~0.8–1.0 kg', je:.93, vibe:1.12,
+        d:'ความเฉื่อยเครื่องลด ตอบสนองเร็วขึ้น สะบัดจากแรงกระตุ้นของเครื่องเพิ่มขึ้นนิดถ้าถอดบาลานเซอร์',
+        prim:[{t:'cyl',r:.07,rb:.07,h:.16,p:[0,.42,.04],c:'#9aa3ad',m:2,rz:1.5708}]},
+      {id:'knife', n:'ข้อ Knife-edge', kg:-1.15, src:'EST มีดขอบข้อเหวี่ยงแข่ง', je:.88, vibe:1.28, life:1.18,
+        d:'เฉื่อยต่ำสุด ขึ้นรอบไวมาก แต่สั่นกว่า และท่อนล่างเครียดกว่าถ้าสปริงวาล์วยังเดิม',
+        prim:[{t:'cyl',r:.062,rb:.062,h:.15,p:[0,.42,.04],c:'#d7dee6',m:2,rz:1.5708}]}],
+    bal:[
+      OEM('บาลานเซอร์เดิม','ถ่วงสมดุลรองของเครื่องเดิม ลดแรงสั่นเข้าเฟรม'),
+      {id:'heavy', n:'บาลานเซอร์ถ่วงเพิ่ม', kg:.45, src:'EST มวลถ่วงเพิ่ม', vibe:.62,
+        d:'เครื่องนุ่มขึ้น สะบัดจากความถี่เครื่องลด น้ำหนักเพิ่มนิดและเครื่องหนืดขึ้นเล็กน้อย',
+        prim:[{t:'cyl',r:.04,rb:.04,h:.06,p:[.02,.4,.1],c:'#8b949e',m:2,rz:1.5708}]},
+      {id:'off', n:'ถอดบาลานเซอร์', kg:-.7, src:'EST ชุดแข่งบางชุดถอดได้', vibe:1.55, je:.97,
+        d:'เบาและหมุนคล่องขึ้น แต่แรงสั่นเข้าแฮนด์ชัด โดยเฉพาะคู่กับข้อเหวี่ยงเบาและกันสะบัดอ่อน',
+        prim:[{t:'box',s:[.05,.02,.04],p:[.08,.4,.1],c:'#5c656e',m:2}]}],
+    gasket:[
+      {id:'080', n:'ปะเก็นหนา 0.80 mm', kg:0.02, src:'EST ปริมาตรห้องเผาไหม้', pwr:.992, life:.9,
+        d:'ห้องเผาไหม้โต กำลังอัดลด น็อคยากลง แรงบิดลดราว 0.8%',
+        prim:[{t:'box',s:[.3,.008,.16],p:[0,.575,-.02],c:'#8d6b45',m:0}]},
+      {id:'oem', n:'ปะเก็นเดิม 0.60 mm', kg:0, src:'REF ความหนาชุดโรงงานโดยประมาณ', d:'ความหนาอ้างอิง กำลังอัด 13.1:1 ตามสเปก', w:false,
+        prim:[{t:'box',s:[.3,.006,.16],p:[0,.575,-.02],c:'#a67c52',m:0}]},
+      {id:'045', n:'ปะเก็นบาง 0.45 mm', kg:0, src:'CALC ΔV ≈ πr²Δh → CR +~0.2', pwr:1.008, life:1.12,
+        d:'กำลังอัดสูงขึ้นเล็กน้อย ได้แรงบิดเพิ่มราว 0.8% ต้องใช้น้ำมันออกเทนตามที่แท็บเชื้อเพลิงตั้ง',
+        prim:[{t:'box',s:[.3,.004,.16],p:[0,.575,-.02],c:'#c9a27a',m:0}]},
+      {id:'030', n:'ปะเก็นบางมาก 0.30 mm', kg:0, src:'CALC บางกว่าเดิม 0.30 mm', pwr:1.014, life:1.28,
+        d:'กำลังอัดสูงขึ้นอีก น็อคง่ายถ้า맵จุดระเบิดยังดุ ใช้คู่เกรดน้ำมันสูง',
+        prim:[{t:'box',s:[.3,.003,.16],p:[0,.575,-.02],c:'#e6d2b5',m:0}]}],
+    funnel:[
+      OEM('ปากแตรความยาวเดิม','ชุดปากแตรก้อนใหญ่เลือกที่แท็บชิ้นส่วนเครื่อง (สแตกไฮเรฟ) อันนี้คือความยาวที่เหลือ'),
+      {id:'short', n:'ปากแตรสั้น', kg:-0.08, src:'EST ความยาวคลื่นรอบสูง', pwr:r=>r>11500?1.012:r<7000?0.994:1,
+        d:'จูนความถี่ไอดีไปรอบสูง ผลน้อยกว่าการเปลี่ยนทั้งแอร์บ็อกซ์ในแท็บชิ้นส่วน',
+        prim:[{t:'cyl',r:.02,rb:.034,h:.04,p:[-.04,.78,-.12],c:'#e8eef3',m:2},{t:'cyl',r:.02,rb:.034,h:.04,p:[.04,.78,-.12],c:'#e8eef3',m:2}]},
+      {id:'long', n:'ปากแตรยาว', kg:.06, src:'EST ความยาวคลื่นรอบกลาง', pwr:r=>r<8000?1.01:r>12000?0.994:1,
+        d:'เน้นแรงบิดรอบกลาง รอบปลายลดนิด',
+        prim:[{t:'cyl',r:.02,rb:.034,h:.07,p:[-.04,.8,-.12],c:'#d5dce3',m:2},{t:'cyl',r:.02,rb:.034,h:.07,p:[.04,.8,-.12],c:'#d5dce3',m:2}]}],
+    fpr:[
+      OEM('เรกูเลเตอร์แรงดันเดิม','แรงดันรางอ้างอิง 3.0 bar ตามชั้นฟิสิกส์ของเกม'),
+      {id:'rise', n:'เรกูเลเตอร์คงที่ 3.5 bar', kg:.12, src:'CALC Q ∝ √(P/3) เกมคำนวณเอง', pset:3.5,
+        d:'เขียนแรงดันรางใน Manual override ตัวเกมจะคิด duty หัวฉีดใหม่ ไม่บวกแรงม้าเอง',
+        prim:[{t:'cyl',r:.02,rb:.02,h:.04,p:[.12,.62,-.02],c:'#c0c7ce',m:2}]},
+      {id:'adj', n:'เรกูเลเตอร์ปรับได้ 4.0 bar', kg:.16, src:'CALC สมการ orifice ในเกม', pset:4.0,
+        d:'ใช้เมื่อหัวฉีดเดิมเริ่มไม่พอ น้ำมันพ่นละเอียดขึ้นถึงจุดหนึ่ง เกิน 4.5 bar เกมจะเริ่มหักละออง',
+        prim:[{t:'box',s:[.04,.04,.03],p:[.14,.62,-.02],c:'#f0c14a',m:2}]}],
+    rail:[
+      OEM('รางหัวฉีดเดิม','รางพลาสติก/เหล็กโรงงาน'),
+      {id:'billet', n:'รางอลูมิเนียมแต่ง', kg:.22, src:'EST รางบิลเล็ต + ข้อต่อ', 
+        d:'ปริมาตรรางนิ่งขึ้น แรงดันแกว่งน้อยลงตอนเปิดหัวฉีดพร้อมกัน ไม่ได้เพิ่มซีซีหัวฉีด',
+        prim:[{t:'box',s:[.22,.025,.025],p:[0,.64,-.04],c:'#d5dbe2',m:2}]}],
+    header:[
+      OEM('เฮดเดอร์เดิม','ขนาดท่อร่วมอ้างอิง 34 mm ในชั้นเรขาคณิต ท่อทั้งระบบเลือกที่แท็บชิ้นส่วน'),
+      {id:'ss', n:'เฮดเดอร์สเตนเลส', kg:-0.35, src:'EST สเตนเลสบางเท่าความยาว', pwr:r=>r>8500?1.008:1, hdr:36,
+        d:'คอ 36 mm เบาลงนิด กำลังก้อนใหญ่ยังอยู่ที่ท่อที่เลือกไว้แล้ว',
+        prim:[{t:'cyl',r:.018,rb:.018,h:.42,p:[.16,.28,.15],c:'#c5ccd4',m:2,rx:1.05}]},
+      {id:'ti', n:'เฮดเดอร์ไทเทเนียม', kg:-0.9, src:'EST ไทเทเนียมเบากว่าสตีล ~40%', pwr:r=>r>9000?1.012:0.998, hdr:38,
+        d:'คอ 38 mm น้ำหนักลดชัด ผลกำลังหลักของท่อเต็มระบบยังมาจากตัวเลือกไอเสียเดิม (เช่น MCN −4.2 kg ของท่อแข่ง)',
+        prim:[{t:'cyl',r:.019,rb:.019,h:.46,p:[.17,.3,.12],c:'#e1b15a',m:2,rx:1.02}]}],
+    exup:[
+      OEM('วาล์วไอเสีย EXUP เดิม','R6 มีวาล์วไอเสียจากโรงงาน เปิดตามรอบ'),
+      {id:'open', n:'วาล์วเปิดค้าง (สนาม)', kg:-0.05, src:'EST เซอร์โวถูกถอด', pwr:r=>r>11000?1.008:r<7000?0.994:1,
+        d:'ไม่มีการปิดบางที่รอบต่ำ รอบสูงโล่งขึ้นนิด รอบต่ำบางลง',
+        prim:[{t:'cyl',r:.03,rb:.03,h:.02,p:[.2,.32,.35],c:'#9aa3ac',m:2,rx:1.57}]},
+      {id:'del', n:'ถอดวาล์วทิ้ง', kg:-.42, src:'EST เซอร์โว+ฝา', pwr:r=>r<8000?0.972:r>12000?1.012:1, vibe:1.08,
+        d:'เบาขึ้นและรอบสูงดีขึ้น แรงบิดรอบต่ำหายราว 3% เพราะไม่มี EXUP ช่วยจูนคลื่น',
+        prim:[{t:'box',s:[.04,.03,.03],p:[.2,.34,.32],c:'#6a727b',m:2}]}],
+    o2:[
+      OEM('O2 narrowband เดิม','เซนเซอร์หน้าแคตของรถถนน'),
+      {id:'wide', n:'Wideband', kg:.18, src:'EST เซนเซอร์ + บูส', life:1,
+        d:'บันทึก AFR ละเอียดขึ้นในดาต้าล็อก ไม่ได้เปลี่ยนตารางแรงบิด (ตารางวัดมาแล้ว)',
+        prim:[{t:'cyl',r:.012,rb:.012,h:.06,p:[.22,.38,.22],c:'#e8eef4',m:2,rx:.4}]}],
+    clutch:[
+      OEM('ชุดคลัตช์เดิม','ความจุแรงบิดอ้างอิงของเกม = 1 คูณกับค่าคลัตช์ของน้ำมัน'),
+      {id:'extra', n:'คลัตช์แผ่นเพิ่ม', kg:.18, src:'EST ชุดแผ่นเพิ่ม', clutch:1.22,
+        d:'รับแรงบิดได้มากขึ้นก่อนลื่น เหมาะกับเครื่องที่จูนกำลังเกิน',
+        prim:[{t:'cyl',r:.09,rb:.09,h:.03,p:[.12,.48,.02],c:'#2a2e33',m:5}]},
+      {id:'kev', n:'แผ่นเคฟลาร์', kg:.02, src:'EST วัสดุฝืดลื่นนุ่ม', clutch:1.08,
+        d:'จับนุ่มกว่าซินเทอร์ ทนความร้อนปานกลาง',
+        prim:[{t:'cyl',r:.09,rb:.09,h:.025,p:[.12,.48,.02],c:'#c2a05a',m:0}]},
+      {id:'sin', n:'แผ่นซินเทอร์', kg:.06, src:'EST ซินเทอร์แข่ง', clutch:1.2,
+        d:'กัดจัด ทนความร้อนสูง ตอนเย็นอาจกระชากกว่า',
+        prim:[{t:'cyl',r:.09,rb:.09,h:.025,p:[.12,.48,.02],c:'#8a929a',m:2}]}],
+    cspr:[
+      OEM('สปริงคลัตช์เดิม','แรงกดโรงงาน'),
+      {id:'stiff', n:'สปริงแข็ง', kg:.03, src:'EST +~15% แรงกด', clutch:1.12,
+        d:'คลัตช์ลื่นยากขึ้น มือซ้ายหนักขึ้นเล็กน้อย',
+        prim:[{t:'cyl',r:.012,rb:.012,h:.03,p:[.16,.5,.04],c:'#d0d6dc',m:2}]},
+      {id:'x', n:'สปริงแข่ง', kg:.04, src:'EST +~25% แรงกด', clutch:1.22,
+        d:'สำหรับเครื่องแรงมาก เลเวอร์หนักชัด',
+        prim:[{t:'cyl',r:.013,rb:.013,h:.032,p:[.16,.5,.04],c:'#f0c14a',m:2}]}],
+    slip:[
+      {id:'oem', n:'สลิปเปอร์โรงงาน', kg:0, src:'REF R6 มี Assist & Slipper จากโรงงาน', slip:1, d:'ลดอาการล้อหลังล็อกตอนลงเกียร์ เท่ากับพฤติกรรมเกมเดิม', w:false},
+      {id:'race', n:'สลิปเปอร์แข่ง', kg:.12, src:'EST แคมสลิปแรงขึ้น', slip:.45,
+        d:'ตอนไม่กำคลัตช์แล้วเกียร์กระชาก แรงกระแทกเพลาขับเหลือน้อยลงมาก',
+        prim:[{t:'cyl',r:.07,rb:.07,h:.02,p:[.14,.5,0],c:'#d7dde4',m:2}]},
+      {id:'none', n:'ไม่มีสลิปเปอร์', kg:-.2, src:'EST ล็อกแคม', slip:1.45,
+        d:'ลงเกียร์แบบไม่บลิบจะกระชากกว่าเดิม ล้อหลังเสียการยึดได้ง่ายขึ้น',
+        prim:[{t:'box',s:[.06,.02,.06],p:[.14,.5,0],c:'#5e666e',m:2}]}],
+    chain:[
+      OEM('โซ่ 525 เดิม','ระยะพิทช์ 15.875 mm ตามโมเดลเกม'),
+      {id:'520', n:'โซ่ 520', kg:-.48, src:'EST 525→520 ทั้งเส้น', 
+        d:'เบาลง แรงเสียดทานชุดขับลดนิด แต่รับแรงบิดเครื่องแรงจัดได้น้อยกว่า 525',
+        prim:[{t:'box',s:[.02,.015,.55],p:[.16,.22,.35],c:'#8a7040',m:2}]},
+      {id:'gold', n:'โซ่ 520 ชุบ', kg:-.4, src:'EST', 
+        d:'น้ำหนักใกล้ชุด 520 ผิวลื่นกว่าเล็กน้อย',
+        prim:[{t:'box',s:[.02,.015,.55],p:[.16,.22,.35],c:'#e1b15a',m:2}]}],
+    fork:[
+      OEM('โช้คหน้าเดิม','ค่ายุบอ้างอิงของภาพเกม'),
+      {id:'cart', n:'Cartridge kit', kg:.35, src:'EST ไส้โช้ค', squat:.9, reb:1.15,
+        d:'คุมการยุบ-คืนตัวได้แยกจากกันกว่าโช้คเดิม หน้าไม่โคลงตอนเบรกหนัก',
+        prim:[{t:'cyl',r:.028,rb:.028,h:.55,p:[-.08,.55,-.55],c:'#c5ccd4',m:2},{t:'cyl',r:.028,rb:.028,h:.55,p:[.08,.55,-.55],c:'#c5ccd4',m:2}]},
+      {id:'ohl', n:'โช้คหน้าแข่ง', kg:.2, src:'EST ชั้นโช้คแข่ง (ไม่ใช่สเปก Öhlins รายตัว)', squat:.8, reb:1.3, dmNote:1,
+        d:'ยุบน้อยลงเมื่อเบรก กลับตัวเร็ว ตั้งสปริงแยกด้านล่าง',
+        prim:[{t:'cyl',r:.03,rb:.03,h:.58,p:[-.08,.56,-.55],c:'#f2c14e',m:2},{t:'cyl',r:.03,rb:.03,h:.58,p:[.08,.56,-.55],c:'#f2c14e',m:2}]}],
+    shock:[
+      OEM('โช้คหลังเดิม',''),
+      {id:'ya', n:'โช้คหลังแต่ง', kg:-.15, src:'EST', squat:.9, reb:1.12,
+        d:'พรีโหลดและรีบาวด์ชัดกว่าเดิม',
+        prim:[{t:'cyl',r:.03,rb:.022,h:.28,p:[0,.48,.42],c:'#b7c0c8',m:2,rx:.5}]},
+      {id:'ohl', n:'โช้คหลังแข่ง', kg:-.35, src:'EST', squat:.82, reb:1.28,
+        d:'น้ำหนักลด ยุบตัวถูกคุม ไม่ทรุดก้นตอนออกโค้ง',
+        prim:[{t:'cyl',r:.028,rb:.02,h:.3,p:[0,.5,.4],c:'#f2c14e',m:2,rx:.45}]}],
+    damper:[
+      {id:'none', n:'ถอดกันสะบัด', kg:-.32, src:'EST ตัวกันสะบัดพวงมาลัย ~300 g', damper:.28,
+        d:'แฮนด์ไหวตามรอยถนนและตอนเบรกหนักที่ความเร็วสูง ถ้าสะบัดเกินยางรับ รถล้มได้',
+        prim:[{t:'box',s:[.02,.02,.02],p:[0,.86,-.25],c:'#666',m:2}], w:true},
+      {id:'oem', n:'กันสะบัดเดิม', kg:0, src:'REF รถสปอร์ตมีสเตียริงแดมเปอร์', damper:1, d:'ความหน่วงอ้างอิง รถสะบัดยากในการขับปกติ', w:false},
+      {id:'race', n:'กันสะบัดปรับได้', kg:.18, src:'EST แดมเปอร์แข่ง', damper:1.75,
+        d:'หน่วงการสะบัดสูง แฮนด์นิ่งตอนเบรกปลายสปีดและตอนยางยังเย็น',
+        prim:[{t:'cyl',r:.014,rb:.014,h:.22,p:[0,.84,-.28],c:'#111',m:2,rz:1.5708}]}],
+    disc:[
+      OEM('จานเหล็กเดิม','จานคู่หน้า ~320 mm ของ R6'),
+      {id:'float', n:'จานลอย', kg:-.34, src:'EST ใบลอยเบากว่าใบยึดตาย ~150 g/ใบ', djwh:-.012, dmvf:-.22, brk:1.03, fade:.82,
+        d:'ระบายความร้อนดีขึ้น เบรกจางช้าลง น้ำหนักใต้สปริงลด',
+        prim:[{t:'cyl',r:.16,rb:.16,h:.008,p:[0,.3,-.69],c:'#d5dbe2',m:2,rz:1.5708,wheel:'f'},{t:'cyl',r:.11,rb:.11,h:.006,p:[0,.31,.69],c:'#c5ccd4',m:2,rz:1.5708,wheel:'r'}]},
+      {id:'race', n:'จานแข่งเต็มลอย', kg:-.5, src:'EST', djwh:-.02, dmvf:-.32, brk:1.06, fade:.68,
+        d:'เบากว่าและทนความร้อนสูงกว่า ต้องคู่ผ้าเบรกที่รับอุณหภูมิได้',
+        prim:[{t:'cyl',r:.162,rb:.162,h:.007,p:[0,.3,-.69],c:'#e8eef4',m:2,wheel:'f'},{t:'cyl',r:.145,rb:.145,h:.01,p:[.08,.32,-.62],c:'#9aa3ac',m:2}]}],
+    cal:[
+      OEM('คาลิเปอร์เดิม','คาลิเปอร์หน้าคู่ของรถ'),
+      {id:'mono', n:'คาลิเปอร์โมโนบล็อก', kg:.32, src:'EST เรเดียลโมโนบล็อก', brk:1.07, bias:.03,
+        d:'ความแข็งตัวคาลิเปอร์สูง ระยะฟรีคันเบรกลด แรงเบรกหน้าเพิ่ม',
+        prim:[{t:'box',s:[.045,.08,.07],p:[-.16,.34,-.62],c:'#f2c14e',m:2},{t:'box',s:[.045,.08,.07],p:[.16,.34,-.62],c:'#f2c14e',m:2}]}],
+    master:[
+      OEM('ปั๊มบนเรเดียลเดิม','R6 ใช้ปั๊มเรเดียลจากโรงงาน จึงไม่นับเป็นอัปเกรดฟรี'),
+      {id:'rcs', n:'ปั๊มบนปรับอัตราทด', kg:.05, src:'EST ระยะกระทุ้งปรับได้', brk:1.05, bias:.02,
+        d:'เลือกช่วงชักสั้นได้ แรงที่ผ้าเบรกขึ้นเร็วขึ้น',
+        prim:[{t:'box',s:[.03,.04,.05],p:[.28,.9,-.32],c:'#111',m:2}]},
+      {id:'rear', n:'ปั๊มล่างใหญ่ขึ้น', kg:.08, src:'EST', brk:1.02, bias:-.03,
+        d:'เบรกหลังมีส่วนมากขึ้น ช่วยตรึงรถตอนเข้าโค้ง แต่ล็อกหลังง่ายถ้าไม่มี ABS',
+        prim:[{t:'box',s:[.03,.035,.04],p:[.1,.32,.15],c:'#222',m:2}]}],
+    pad:[
+      {id:'street', n:'ผ้าถนน', kg:0, src:'EST μ ต่ำแต่เย็นไม่กินจาน', brk:.92, fade:1.15, d:'เบรกระยะยาวกว่าผ้าเดิมเล็กน้อย จางช้า', w:true,
+        prim:[{t:'box',s:[.03,.02,.04],p:[.15,.32,-.6],c:'#6a5a48',m:0}]},
+      {id:'oem', n:'ผ้าเดิม', kg:0, src:'REF', brk:1, fade:1, d:'ค่าเบรกอ้างอิงของเกม', w:false},
+      {id:'race', n:'ผ้าแข่ง', kg:0.02, src:'EST ซินเทอร์สนาม', brk:1.12, fade:.7,
+        d:'แรงสูงตอนร้อน ตอนผ้ายังเย็นระยะเบรกยาวกว่า — อย่ากระแทกเบรกทันทีที่ออกจากพิท',
+        prim:[{t:'box',s:[.03,.02,.045],p:[.15,.32,-.6],c:'#e36a2c',m:0}]}],
+    line:[
+      OEM('สายยางเดิม','สายยางขยายตัวนิดตอนร้อน'),
+      {id:'braid', n:'สายถัก', kg:-.06, src:'EST สายถักสเตนเลส', brk:1.04,
+        d:'คันเบรกไม่ยุบเพิ่มตอนกดค้าง แรงถึงผ้าสม่ำเสมอขึ้น',
+        prim:[{t:'cyl',r:.006,rb:.006,h:.35,p:[.2,.6,-.4],c:'#c5ccd4',m:2,rx:.9}]}],
+    fluid:[
+      OEM('น้ำมัน DOT 4 เดิม','จุดเดือดแห้งมาตรฐาน DOT 4'),
+      {id:'51', n:'DOT 5.1', kg:0, src:'REF จุดเดือดสูงกว่า DOT 4', fade:.82,
+        d:'ทนความร้อนก่อนเบรกจางได้มากกว่า',
+        prim:[{t:'box',s:[.04,.06,.03],p:[.05,.42,.2],c:'#3a7bd5',m:1}]},
+      {id:'race', n:'น้ำมันแข่ง', kg:0, src:'EST จุดเดือดแห้ง >300 °C', fade:.6,
+        d:'จางช้ามากในการเบรกซ้ำ แต่ดูดความชื้นแล้วต้องเปลี่ยนตามรอบ',
+        prim:[{t:'box',s:[.04,.06,.03],p:[.05,.42,.2],c:'#e23b3b',m:1}]}],
+    wheel:[
+      OEM('ล้อหล่อเดิม','มวลล้อรวมอยู่ใน JWH / MV_EXTRA ของเกมแล้ว'),
+      {id:'forged', n:'ล้อฟอร์จ', kg:-1.7, src:'EST เบากว่าหล่อประมาณ 15–20% ทั้งคู่', djwh:-.07, dmvf:-.8, gyro:.9,
+        d:'มวลหมุนลด รถเปลี่ยนทิศและขึ้นรอบไวขึ้น ไจโรสโคปน้อยลงนิดจึงต้องพึ่งกันสะบัดมากขึ้น',
+        prim:[{t:'cyl',r:.18,rb:.18,h:.03,p:[0,.3,-.69],c:'#dfe6ee',m:2,rz:1.5708,wheel:'f'},{t:'cyl',r:.19,rb:.19,h:.04,p:[0,.31,.69],c:'#dfe6ee',m:2,rz:1.5708,wheel:'r'}]},
+      {id:'mag', n:'ล้อแมกนีเซียม', kg:-2.8, src:'EST ~25–30% เบากว่าหล่อ (ชั้นแมกนีเซียมรถแข่ง)', djwh:-.12, dmvf:-1.4, gyro:.8,
+        d:'เบาสุด พวงมาลัยไวมาก ถนนขรุขระหรือเบรกปลายสปีดโดยไม่มีกันสะบัดจะสะบัดง่าย',
+        prim:[{t:'cyl',r:.18,rb:.18,h:.025,p:[0,.3,-.69],c:'#f4f7fb',m:2,rz:1.5708,wheel:'f'},{t:'cyl',r:.19,rb:.19,h:.03,p:[0,.31,.69],c:'#f4f7fb',m:2,rz:1.5708,wheel:'r'}]}],
+    rad:[
+      OEM('หม้อน้ำเดิม','ความจุระบายความร้อนอ้างอิงในสมการน้ำหล่อเย็น'),
+      {id:'big', n:'หม้อน้ำความจุสูง', kg:.48, src:'EST แกนหนาขึ้น', cool:1.18,
+        d:'น้ำร้อนช้าลงตอนจ่อและการจราจร น้ำหนักเพิ่มด้านหน้า',
+        prim:[{t:'box',s:[.32,.22,.06],p:[0,.48,-.42],c:'#1c1c1c',m:2}]}],
+    fan:[
+      OEM('พัดลมเดิม','ทำงานตามเกณฑ์ ECT ของเกม'),
+      {id:'hi', n:'พัดลมแรงสูง', kg:.14, src:'EST ลมมากขึ้น ~60%', fan:1.65,
+        d:'ตอนรถช้าหรือติด ไฟพัดลมดึงอุณหภูมิลงเร็วขึ้น',
+        prim:[{t:'cyl',r:.08,rb:.08,h:.03,p:[0,.46,-.36],c:'#222',m:2}]}],
+    hose:[
+      OEM('ท่อน้ำยางเดิม',''),
+      {id:'sil', n:'ท่อซิลิโคน', kg:-.1, src:'EST', cool:1.02,
+        d:'ทนแรงดันและความร้อนรอบนอกได้สูง ไม่ระเบิดง่ายตอนน้ำเดือด ผลต่ออุณหภูมิเล็ก',
+        prim:[{t:'cyl',r:.012,rb:.012,h:.2,p:[.1,.55,-.2],c:'#2f6fed',m:5,rx:.6}]}],
+    therm:[
+      {id:'oem', n:'เทอร์โมสตัท 87 °C', kg:0, src:'REF เปิดเริ่ม 87 °C ในโมเดลเกม', tstat:87, d:'พฤติกรรมอุ่นเครื่องเดิม', w:false},
+      {id:'low', n:'เทอร์โมสตัท 82 °C', kg:0, src:'EST', tstat:82, cool:1.04,
+        d:'น้ำเริ่มไหลผ่านหม้อน้ำเร็วขึ้น อุณหภูมิใช้งานต่ำลงนิด',
+        prim:[{t:'cyl',r:.025,rb:.025,h:.02,p:[.08,.5,-.15],c:'#d0d6dc',m:2}]},
+      {id:'del', n:'ถอดเทอร์โมสตัท', kg:-.08, src:'EST', tstat:70, cool:.9,
+        d:'น้ำไหลตลอด เครื่องอุ่นช้าและในเมืองอาจเย็นเกินจนละอองน้ำมันไม่ดี ระบายตอนวิ่งเร็วน้อยลงเพราะไม่มีแรงดันจังหวะ',
+        prim:[{t:'box',s:[.03,.02,.03],p:[.08,.5,-.15],c:'#888',m:2}]}],
+    oilc:[
+      {id:'oem', n:'ไม่มีออยล์คูลเลอร์เสริม', kg:0, src:'REF', oilP:0, d:'น้ำมันระบายผ่านเครื่องอย่างเดียว', w:false},
+      {id:'on', n:'ออยล์คูลเลอร์', kg:.78, src:'EST ชุดแผง+ท่อ+น้ำมันในคูลเลอร์', oilP:8,
+        d:'น้ำมันเครื่องร้อนช้าลงตอนลากรอบต่อเนื่อง ช่วยไม่ให้ฟิล์มน้ำมันบางก่อน',
+        prim:[{t:'box',s:[.16,.1,.03],p:[.02,.42,-.48],c:'#222',m:2}]}],
+    pump:[
+      OEM('ปั๊มน้ำเดิม',''),
+      {id:'hi', n:'ปั๊มน้ำใบแรง', kg:.06, src:'EST อัตราไหล +', cool:1.08,
+        d:'น้ำหมุนเวียนเร็วขึ้นตอนรอบสูง',
+        prim:[{t:'cyl',r:.035,rb:.035,h:.03,p:[-.08,.4,.05],c:'#9aa3ac',m:2}]}],
+    cool:[
+      OEM('น้ำยาหล่อเย็นเดิม','ไกลคอลผสม ตามระบบปิด'),
+      {id:'ww', n:'น้ำยาเสริมการถ่ายเท', kg:0, src:'EST สารลดแรงตึงผิว', cool:1.06,
+        d:'ดึงความร้อนจากเสื้อสูบได้ดีขึ้นนิด โดยยังมีสารกันสนิม',
+        prim:[{t:'box',s:[.05,.08,.04],p:[-.2,.35,.1],c:'#3ecf8e',m:1}]},
+      {id:'water', n:'น้ำเปล่า (สนาม)', kg:-.1, src:'EST ความจุความร้อนสูงสุด', cool:1.12, life:1.1,
+        d:'ระบายความร้อนดีสุดแต่ไม่มีสารกันสนิม/กันเยือก ใช้เฉพาะวันแข่งแล้วถ่ายทิ้ง',
+        prim:[{t:'box',s:[.05,.08,.04],p:[-.2,.35,.1],c:'#9fd4ff',m:1}]}],
+    arm:[
+      OEM('สวิงอาร์มเดิม','อลูมิเนียมโรงงาน'),
+      {id:'brace', n:'สวิงอาร์มเสริมความแข็ง', kg:.3, src:'EST ขายึดเสริม', steer:1.04,
+        d:'บิดตัวน้อยลงตอนออกโค้ง น้ำหนักเพิ่มนิด',
+        prim:[{t:'box',s:[.28,.03,.04],p:[0,.34,.45],c:'#c5ccd4',m:2}]},
+      {id:'mag', n:'สวิงอาร์มแมกนีเซียม', kg:-1.1, src:'EST ~20% เบากว่าอลูมิเนียม', steer:1.02, dcg:-.004,
+        d:'มวลใต้สปริงหลังลด รถเปลี่ยนทิศไวขึ้น',
+        prim:[{t:'box',s:[.32,.025,.05],p:[0,.34,.48],c:'#f4f7fb',m:2}]}],
+    frame:[
+      OEM('เฟรมเดิม','เดลต้าบ็อกซ์โรงงาน'),
+      {id:'brace', n:'ขายึดเฟรมเสริม', kg:.38, src:'EST', steer:1.03,
+        d:'เฟรมบิดน้อยลง ความนิ่งตอนเลนจัดเพิ่มขึ้นนิด',
+        prim:[{t:'box',s:[.04,.04,.2],p:[0,.5,.05],c:'#8b939c',m:2}]}],
+    sub:[
+      OEM('ซับเฟรมเดิม','เหล็กโรงงาน'),
+      {id:'carbon', n:'ซับเฟรมคาร์บอน', kg:-1.2, src:'EST เหล็ก ~2.2 kg → คาร์บอน ~1.0 kg', dcg:-.012,
+        d:'ท้ายรถเบา จุดศูนย์ถ่วงต่ำลงและไปข้างหน้าเล็กน้อย',
+        prim:[{t:'box',s:[.16,.04,.22],p:[0,.62,.55],c:'#1a1a1a',m:1}]}],
+    slider:[
+      {id:'off', n:'ไม่มีเฟรมสไลเดอร์', kg:0, src:'REF', d:'ไม่เพิ่มจุดกันกระแทก', w:false},
+      {id:'on', n:'เฟรมสไลเดอร์', kg:.46, src:'EST คู่ละ ~200–250 g รวมน็อต', life:.85,
+        d:'กันแฟริ่งกับเฟรมตอนลื่นไถล ความเสียหายจากล้มในเกมสะสมช้าลงนิด (กันของจริงได้ระดับหนึ่ง ไม่กันเครื่องพังจากรอบเกิน)',
+        prim:[{t:'cyl',r:.03,rb:.03,h:.04,p:[-.2,.4,.05],c:'#f2c14e',m:0,rz:1.57},{t:'cyl',r:.03,rb:.03,h:.04,p:[.2,.4,.05],c:'#f2c14e',m:0,rz:1.57}]}],
+    guard:[
+      {id:'off', n:'ไม่มีการ์ดเครื่อง', kg:0, src:'REF', d:'ฝาคลัตช์เดิม', w:false},
+      {id:'on', n:'การ์ดเครื่อง', kg:.36, src:'EST ฝาครอบสไลเดอร์', life:.9,
+        d:'กันฝาคลัตช์แตกตอนลื่นไถล',
+        prim:[{t:'box',s:[.02,.12,.14],p:[.2,.42,.02],c:'#222',m:2}]}],
+    carbon:[
+      {id:'off', n:'แฟริ่งเดิม', kg:0, src:'REF', d:'พลาสติกโรงงาน', w:false},
+      {id:'on', n:'ชุดคาร์บอน (กันดีด/บังโคลน/เบาะครอบ)', kg:-.3, src:'EST', dcda:-.004, dcg:-.004,
+        d:'เบาลงนิดและแรงต้านลดเล็กน้อย',
+        prim:[{t:'box',s:[.2,.02,.16],p:[0,.7,.35],c:'#111',m:1},{t:'box',s:[.18,.015,.1],p:[0,.28,-.55],c:'#111',m:1}]}],
+    bolt:[
+      {id:'off', n:'น็อตเดิม', kg:0, src:'REF', d:'เหล็กโรงงาน', w:false},
+      {id:'ti', n:'น็อตไทเทเนียมทั้งคัน', kg:-.55, src:'EST ชุดน็อตแต่งทั้งคัน ~0.5–0.7 kg', 
+        d:'เบาลงกระจายทั้งคัน ไม่เปลี่ยนความแข็งเฟรม',
+        prim:[{t:'cyl',r:.006,rb:.006,h:.02,p:[.1,.55,.1],c:'#e6e6ea',m:2},{t:'cyl',r:.006,rb:.006,h:.02,p:[-.1,.55,.2],c:'#e6e6ea',m:2},{t:'cyl',r:.006,rb:.006,h:.02,p:[.05,.35,.4],c:'#e6e6ea',m:2}]}],
+    diet:[
+      {id:'off', n:'ไม่ลดน้ำหนักเพิ่ม', kg:0, src:'REF', d:'ป้ายและกระจกถอดได้ที่เมนู 3D อยู่แล้ว และหักมวล/แรงต้านจริง', w:false},
+      {id:'track', n:'ชุดสนาม (ถอดของถนนที่เหลือ)', kg:-3.6, src:'EST แบตลิเทียม −2.0, พักเท้าคนซ้อน, กล่องเล็ก ๆ', dcg:-.01, dcda:-.006,
+        d:'น้ำหนักรถลดชัด ความเร่งดีขึ้นเพราะมวล ไม่ใช่เพราะบวกแรงม้า ป้าย/กระจกแยกต่างหาก',
+        prim:[{t:'box',s:[.12,.08,.06],p:[0,.42,.25],c:'#9fd4ff',m:2}]}],
+    clip:[
+      OEM('แฮนด์คลิปออนเดิม','ตำแหน่งมืออ้างอิงของโมเดลคนขับ'),
+      {id:'low', n:'คลิปออนเตี้ย', kg:-.05, src:'EST ลด ~15 mm', gy:-.016, gz:-.01, dcda:-.004, steer:1.03,
+        d:'ท่านั่งหมอบลง แรงต้านลด คนขับขยับมือตามตำแหน่งแฮนด์ใหม่',
+        prim:[{t:'cyl',r:.012,rb:.012,h:.18,p:[.22,.8,-.34],c:'#111',m:2,rz:.4},{t:'cyl',r:.012,rb:.012,h:.18,p:[-.22,.8,-.34],c:'#111',m:2,rz:-.4}]},
+      {id:'race', n:'คลิปออนสนาม', kg:-.08, src:'EST เตี้ยและโน้มไปข้าง ~30 mm', gy:-.03, gz:-.02, dcda:-.008, steer:1.06, dcg:-.006,
+        d:'หมอบมาก เลี้ยวไวขึ้นนิดเพราะน้ำหนักกดหน้า และแรงต้านลด',
+        prim:[{t:'cyl',r:.011,rb:.011,h:.2,p:[.24,.76,-.38],c:'#f2c14e',m:2,rz:.7},{t:'cyl',r:.011,rb:.011,h:.2,p:[-.24,.76,-.38],c:'#f2c14e',m:2,rz:-.7}]}],
+    rearset:[
+      OEM('พักเท้าเดิม','ตำแหน่งสเต็ปของ IK คนขับ'),
+      {id:'sport', n:'พักเท้าถอยขึ้น', kg:.05, src:'EST +20 mm ขึ้น / +25 mm ถอย', py:.02, pz:.028, clear:1.05,
+        d:'พื้นรองเท้าพ้นแอสฟัลต์ตอนเอียงได้มากขึ้น มุมลีนที่ปลอดภัยขึ้นนิด คนขับขยับเท้าตาม',
+        prim:[{t:'box',s:[.07,.03,.04],p:[.2,.4,.38],c:'#222',m:2},{t:'box',s:[.07,.03,.04],p:[-.2,.4,.38],c:'#222',m:2}]},
+      {id:'race', n:'พักเท้าแข่ง', kg:-.12, src:'EST +38 mm ขึ้น / +40 mm ถอย', py:.038, pz:.045, clear:1.09, dcg:-.003,
+        d:'เคลียร์เลนสุดในชุดนี้ เท้าสูงขึ้นชัดบนคนขับ',
+        prim:[{t:'box',s:[.06,.025,.035],p:[.2,.46,.42],c:'#c5ccd4',m:2},{t:'box',s:[.06,.025,.035],p:[-.2,.46,.42],c:'#c5ccd4',m:2}]}],
+    seat:[
+      OEM('เบาะเดิม','ความสูงสะโพกโรงงาน'),
+      {id:'race', n:'เบาะแข่งเตี้ย', kg:-.38, src:'EST โฟมบาง + ครอบ', seat:-.028, dcg:-.01,
+        d:'จุดศูนย์ถ่วงคนขับต่ำลง ตัวโมเดลนั่งเตี้ยลง',
+        prim:[{t:'box',s:[.22,.03,.28],p:[0,.58,.18],c:'#c3202e',m:0}]}],
+    lever:[
+      OEM('ก้านเบรก/คลัตช์เดิม','ระยะโรงงาน'),
+      {id:'adj', n:'ก้านปรับระดับ', kg:.02, src:'EST', brk:1.025,
+        d:'จัดระยะให้เข้ากับมือ ควบคุมแรงเบรกช่วงต้นได้ละเอียดขึ้นนิด',
+        prim:[{t:'box',s:[.012,.05,.02],p:[.3,.9,-.36],c:'#ddd',m:2},{t:'box',s:[.012,.05,.02],p:[-.3,.9,-.36],c:'#ddd',m:2}]}],
+    grip:[
+      OEM('ปลอกแฮนด์เดิม',''),
+      {id:'foam', n:'ปลอกบาง', kg:-.02, src:'EST', steer:1.01,
+        d:'สัมผัสคันเร่งตรงขึ้น ไม่มีผลกำลัง',
+        prim:[{t:'cyl',r:.016,rb:.016,h:.1,p:[.33,.85,-.32],c:'#111',m:5,rz:1.57},{t:'cyl',r:.016,rb:.016,h:.1,p:[-.33,.85,-.32],c:'#111',m:5,rz:1.57}]}],
+    ecu:[
+      OEM('ECU เดิม','แผนที่และทริมอยู่ในแท็บจูน ECU แล้ว'),
+      {id:'flash', n:'แฟลช ECU', kg:0, src:'REF ไม่มีแรงม้าฟรี — ต้องจูนในตาราง', 
+        d:'ปลดล็อกให้ใช้ดาต้าล็อกเต็มและโมดูล QS/LC/TC ได้เต็มที่ กำลังยังมาจากแผนที่กับชิ้นส่วนที่วัดไว้ ไม่บวกม้าซ้ำ',
+        prim:[{t:'box',s:[.12,.03,.08],p:[0,.4,.22],c:'#143d7a',m:1}]}],
+    piggy:[
+      {id:'off', n:'ไม่มีพิกกี้แบ็ก', kg:0, src:'REF', d:'น้ำมันและจุดระเบิดมาจาก ECU เดิม', w:false},
+      {id:'pc', n:'กล่องพิกกี้แบ็ก', kg:.32, src:'EST +0.5% เฉพาะส่วนที่ทริม ECU ยังไม่ครอบ', pwr:1.005,
+        d:'ขยับน้ำมันนิดเดียว ถ้าคุณบวกทริมในแท็บ ECU ซ้ำ กำลังจะซ้อน — ใช้ได้อย่างใดอย่างหนึ่งเป็นหลัก',
+        prim:[{t:'box',s:[.1,.025,.06],p:[-.08,.4,.24],c:'#222',m:2}]}],
+    logger:[
+      {id:'off', n:'ล็อกพื้นฐานของเกม', kg:0, src:'REF กราฟ 30 วินาทีเดิม', d:'แท็บกราฟและไดโนยังทำงานเหมือนเดิม', w:false},
+      {id:'on', n:'ดาต้าล็อกเกอร์', kg:.14, src:'EST', log:1,
+        d:'บันทึก 60 วินาที: รอบ ความเร็ว คันเร่ง เบรก น้ำ น้ำมัน AFR สลิป มุมเอียง เกียร์ แล้วส่งออก CSV',
+        prim:[{t:'box',s:[.08,.02,.05],p:[.1,.72,-.15],c:'#111',m:2}]},
+      {id:'pro', n:'ล็อกเกอร์เต็ม + เซนเซอร์เสริม', kg:.28, src:'EST', log:2,
+        d:'เพิ่มแรงดันน้ำมัน อุณหภูมิเบรก โหลด และมุมเลน ลงในไฟล์เดียวกัน',
+        prim:[{t:'box',s:[.1,.025,.06],p:[.1,.74,-.12],c:'#f2c14e',m:2}]}],
+    gps:[
+      {id:'off', n:'ไม่มีแลปไทม์เมอร์', kg:0, src:'REF', d:'ใช้ตัวจับ 0–100 เดิมได้', w:false},
+      {id:'on', n:'GPS แลปไทม์เมอร์', kg:.09, src:'EST', gps:1,
+        d:'มาร์คระยะทุก 1.000 km จากโอโดมิเตอร์ของรถ (ถนนในฉากไม่ใช่สนามปิด) เก็บเบสต์สปลิต',
+        prim:[{t:'box',s:[.05,.012,.03],p:[0,.95,-.15],c:'#222',m:2}]}],
+    qsmod:[
+      {id:'oem', n:'ควิกชิฟต์เดิม', kg:0, src:'REF ปุ่ม QS ในเกม', qs:1, blip:1, d:'ตัดไฟขึ้นเกียร์และบลิบลงเกียร์เท่าเกมเดิม', w:false},
+      {id:'race', n:'โมดูลแข่ง', kg:.11, src:'EST ตัดสั้นลง', qs:.7, blip:.65,
+        d:'เวลาตัดไฟสั้นลง ลงเกียร์บลิบสั้นและคมขึ้น',
+        prim:[{t:'box',s:[.06,.02,.03],p:[.05,.55,.15],c:'#f2c14e',m:2}]},
+      {id:'none', n:'ถอดโมดูล', kg:-.08, src:'EST', qs:0, blip:0,
+        d:'ขึ้นเกียร์ไม่ตัดไฟอัตโนมัติ ลงเกียร์ไม่บลิบ ต้องใช้คลัตช์เอง ไม่งั้นกระชาก',
+        prim:[{t:'box',s:[.04,.015,.03],p:[.05,.55,.15],c:'#666',m:2}]}],
+    lcmod:[
+      {id:'oem', n:'ลอนช์คอนโทรลเดิม', kg:0, src:'REF ปุ่ม LC', lc:1, d:'ทำงานเมื่อเปิดปุ่ม LC อยู่', w:false},
+      {id:'race', n:'โมดูลลอนช์สนาม', kg:.08, src:'EST', lc:1,
+        d:'ยังใช้ปุ่ม LC เดิม โมดูลนี้แค่ติดบนรถให้เห็นและคงระบบไว้',
+        prim:[{t:'box',s:[.05,.018,.03],p:[-.06,.55,.16],c:'#3ecf8e',m:2}]},
+      {id:'none', n:'ไม่มีลอนช์', kg:0, src:'REF', lc:0, d:'ปุ่ม LC จะไม่ตัดรอบแม้กดเปิด', w:true,
+        prim:[{t:'box',s:[.03,.012,.02],p:[-.06,.55,.16],c:'#555',m:2}]}],
+    tcmod:[
+      {id:'oem', n:'TC เดิม', kg:0, src:'REF สลิปยางจริงในเกม', tc:1, d:'ระดับ 0–5 เท่าเดิม', w:false},
+      {id:'race', n:'TC ตัดไว', kg:.1, src:'EST', tc:1.2,
+        d:'เริ่มตัดที่สลิปต่ำกว่าเดิมหนึ่งขั้น โดยยังใช้ระดับที่คุณตั้ง',
+        prim:[{t:'box',s:[.05,.018,.03],p:[-.02,.42,.2],c:'#52c4ff',m:2}]},
+      {id:'none', n:'ถอด TC', kg:-.05, src:'EST', tc:0, d:'ไม่มีการตัดแรงแม้เปิดระดับ TC — ล้อหมุนจนยางไถลเอง', w:true,
+        prim:[{t:'box',s:[.03,.012,.02],p:[-.02,.42,.2],c:'#555',m:2}]}]
+  };
+
+  const CATS = [
+    {id:'eng', t:'1 เครื่องยนต์', keys:['head','ret','rod','crank','bal','gasket'], note:'ลูกสูบหลายอัตรากำลังอัดและแคมหลายสเปกอยู่ในแท็บชิ้นส่วน / แต่งรถแล้ว จึงไม่ใส่ซ้ำ'},
+    {id:'in', t:'2 ไอดีและเชื้อเพลิง', keys:['funnel','fpr','rail'], note:'กรองอากาศ แอร์บ็อกซ์ ลิ้นเร่งใหญ่ หัวฉีด และปั๊ม อยู่ในแท็บชิ้นส่วนเครื่อง'},
+    {id:'ex', t:'3 ไอเสีย', keys:['header','exup','o2'], note:'สลิปออน / ฟูลระบบ / ไทเทเนียมแข่ง เลือกที่แท็บชิ้นส่วน น้ำหนักท่อชุดนั้นถูกหักที่นี่ตามที่เกมระบุไว้'},
+    {id:'cl', t:'4 คลัตช์และเกียร์', keys:['clutch','cspr','slip','chain','qsmod'], note:'อัตราทด เกียร์ใกล้ และสเตอร์ อยู่ในแท็บแต่งรถ'},
+    {id:'su', t:'5 ช่วงล่าง', keys:['fork','shock','damper'], note:'ปรับพรีโหลด คอมเพรสชัน รีบาวด์ และความสูง อยู่ใต้การ์ด'},
+    {id:'br', t:'6 เบรก', keys:['disc','cal','master','pad','line','fluid'], note:'ABS ยังเปิดปิดที่ปุ่มเดิม ส่วนชุดผ้า/น้ำมันเปลี่ยนจังหวะที่ระบบเริ่มแทรก'},
+    {id:'wh', t:'7 ล้อและยาง', keys:['wheel'], note:'ชนิดยาง ลม และอุณหภูมิ อยู่ในแท็บแต่งรถ และถูกใช้ในวงลื่นไถลจริง'},
+    {id:'co', t:'8 ระบายความร้อน', keys:['rad','fan','hose','therm','oilc','pump','cool']},
+    {id:'ch', t:'9 โครงสร้าง', keys:['arm','frame','sub','slider','guard','carbon','bolt','diet']},
+    {id:'er', t:'10 ท่านั่ง', keys:['clip','rearset','seat','lever','grip'], note:'มือและเท้าของคนขับขยับตามคลิปออนกับพักเท้า'},
+    {id:'el', t:'11 ไฟฟ้ารถ', keys:['ecu','piggy','logger','gps','lcmod','tcmod'], note:'แผนที่ ECU, ไดโน และกราฟ 30 วินาทีเดิมยังอยู่ครบ'}
+  ];
+
+  const state = { cat:'eng', sel:{}, sl:{pre:0, comp:0, reb:0, hf:0, hr:0} };
+  for (const k of Object.keys(DB)) state.sel[k] = (DB[k].find(p=>p.id==='oem')||DB[k][0]).id;
+
+  let fx = blank();
+  function blank(){
+    return {dm:0,dcda:0,dcg:0,je:1,djwh:0,dmvf:0,ride:0,brk:1,bias:.8,abs:.97,fade:1,clutch:1,slip:1,qs:1,blip:1,lc:1,tc:1,
+      cool:1,fan:1,tstat:87,oilP:0,damper:1,steer:1,clear:1,gyro:1,squat:1,reb:1,life:1,vibe:1,log:0,gps:0,
+      ergo:{gy:0,gz:0,py:0,pz:0,seat:0}, prims:[], pw:[], hdr:null, pset:null};
   }
-  slider.addEventListener('input',function(){apply(slider.value,true);});
-  apply(initial,false);
+  function part(k){ return DB[k].find(p=>p.id===state.sel[k]) || DB[k][0]; }
+
+  function exhMass(){
+    /* รถในเกมติด Akrapovič อยู่แล้ว และมวลชุดนั้นถูกนับในตัวเลขเดิม
+       เลยคิดเฉพาะส่วนต่างจากท่อนั้น: สต็อกหนักขึ้น, ฟูล/แข่งเบาลง (MCN ระบุท่อแข่ง −4.2 kg จากของโรงงาน) */
+    try{
+      const id = (typeof SEL!=='undefined' && SEL.exhaust) || 'akra';
+      return ({stock:1.6, akra:0, full:-1.6, race:-2.6})[id] || 0;
+    }catch(e){ return 0; }
+  }
+
+  function fxFromState(){
+    const f = blank();
+    const sl = state.sl;
+    f.dm += exhMass();
+    f.dcda += ({stock:.002, akra:0, full:-.002, race:-.004})[(typeof SEL!=='undefined'&&SEL.exhaust)||'akra'] || 0;
+    for (const k of Object.keys(DB)){
+      const p = part(k);
+      if (p.kg) f.dm += p.kg;
+      if (p.dcda) f.dcda += p.dcda;
+      if (p.dcg) f.dcg += p.dcg;
+      if (p.je) f.je *= p.je;
+      if (p.djwh) f.djwh += p.djwh;
+      if (p.dmvf) f.dmvf += p.dmvf;
+      if (p.brk) f.brk *= p.brk;
+      if (p.bias) f.bias += p.bias;
+      if (p.fade) f.fade *= p.fade;
+      if (p.clutch) f.clutch *= p.clutch;
+      if (p.slip) f.slip *= p.slip;
+      if (p.qs!==undefined) f.qs *= p.qs;
+      if (p.blip!==undefined) f.blip *= p.blip;
+      if (p.lc!==undefined) f.lc = p.lc;
+      if (p.tc!==undefined) f.tc = p.tc;
+      if (p.cool) f.cool *= p.cool;
+      if (p.fan) f.fan *= p.fan;
+      if (p.tstat) f.tstat = p.tstat;
+      if (p.oilP) f.oilP += p.oilP;
+      if (p.damper) f.damper *= p.damper;
+      if (p.steer) f.steer *= p.steer;
+      if (p.clear) f.clear *= p.clear;
+      if (p.gyro) f.gyro *= p.gyro;
+      if (p.squat) f.squat *= p.squat;
+      if (p.reb) f.reb *= p.reb;
+      if (p.life) f.life *= p.life;
+      if (p.vibe) f.vibe *= p.vibe;
+      if (p.log) f.log = Math.max(f.log, p.log);
+      if (p.gps) f.gps = 1;
+      if (p.gy) f.ergo.gy += p.gy;
+      if (p.gz) f.ergo.gz += p.gz;
+      if (p.py) f.ergo.py += p.py;
+      if (p.pz) f.ergo.pz += p.pz;
+      if (p.seat) f.ergo.seat += p.seat;
+      if (p.hdr) f.hdr = p.hdr;
+      if (p.pset) f.pset = p.pset;
+      if (typeof p.pwr==='function') f.pw.push(p.pwr);
+      else if (typeof p.pwr==='number') f.pw.push(()=>p.pwr);
+      if (p.w!==false && p.prim) for (const pr of p.prim) f.prims.push(pr);
+    }
+    /* สไลเดอร์ช่วงล่าง: พรีโหลด / คอมพ์ / รีบาวด์ / ความสูง (mm) */
+    f.ride += (-sl.pre*0.00035) + (-(sl.hf+sl.hr)*0.0005);
+    f.dcg += (-sl.pre*0.00012) + (-(sl.hf+sl.hr)*0.0002);
+    f.squat *= clamp(1 - sl.comp*0.12, .55, 1.6);
+    f.reb *= clamp(1 + sl.reb*0.18, .6, 1.8);
+    f.steer *= clamp(1 + (sl.hr-sl.hf)*0.004, .9, 1.1);
+    f.bias = clamp(f.bias, .7, .9);
+    /* ABS: ผ้าแข่งปล่อยให้อั้นใกล้ลิมิตมากขึ้น, ผ้าถนนแทรกเร็วขึ้น */
+    f.abs = clamp(.97 + (f.brk-1)*0.12, .9, .995);
+    fx = f;
+    window.GXPOSE = { seat: f.ergo.seat||0 };
+    return f;
+  }
+  function writeOwned(){
+    try{
+      if (typeof OV==='undefined') return;
+      const h = part('header'), r = part('fpr');
+      if (h.hdr) OV.exhaust.hdr = h.hdr; else if (state.sel.header==='oem') OV.exhaust.hdr = null;
+      if (r.pset) OV.fuel.p = r.pset; else if (state.sel.fpr==='oem') OV.fuel.p = null;
+    }catch(e){}
+  }
+
+  function pwrAt(rpm){
+    let m = 1;
+    for (const fn of fx.pw) m *= fn(rpm);
+    return clamp(m, .85, 1.2);
+  }
+
+  const R6 = window.R6PHYS = {
+    fx, pwr:pwrAt,
+    tick(dt){
+      const u = (typeof U!=='undefined' && U.brake) || 0;
+      const v = (typeof S!=='undefined' && S.v) || 0;
+      const amb = (typeof S!=='undefined' && S.amb) || 30;
+      R6.brkT = (R6.brkT||amb) + dt * (u * v * 0.45 - (0.55 + v*0.025) * ((R6.brkT||amb) - amb));
+      R6.brkT = clamp(R6.brkT, amb, 520);
+    },
+    fade(){
+      const hot = Math.max(0, (R6.brkT||40) - 230);
+      return clamp(1 - hot * 0.00115 * (fx.fade||1), .5, 1);
+    },
+    applyPose(K){
+      if (!K || !K.grip) return;
+      if (!K.__base || K.__base.ref !== K.grip) K.__base = { ref:K.grip, g:K.grip.slice(), py:K.pegY, pz:K.pegZ };
+      const e = fx.ergo;
+      K.grip[1] = K.__base.g[1] + (e.gy||0);
+      K.grip[2] = K.__base.g[2] + (e.gz||0);
+      K.pegY = K.__base.py + (e.py||0);
+      K.pegZ = K.__base.pz + (e.pz||0);
+      window.GXPOSE = { seat: e.seat||0 };
+    }
+  };
+
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify({sel:state.sel, sl:state.sl})); }catch(e){} }
+  function load(){
+    try{
+      const o = JSON.parse(localStorage.getItem(KEY)||'null'); if(!o) return;
+      if (o.sel) for (const k of Object.keys(DB)) if (DB[k].some(p=>p.id===o.sel[k])) state.sel[k]=o.sel[k];
+      if (o.sl) Object.assign(state.sl, o.sl);
+    }catch(e){}
+  }
+
+  /* ---------- UI ---------- */
+  const css = document.createElement('style');
+  css.textContent = `
+  #tab-shop{display:flex;flex-direction:column;gap:10px}
+  .gxChips{display:flex;gap:6px;overflow:auto;padding-bottom:4px}
+  .gxChips button{white-space:nowrap;border-radius:999px;padding:8px 12px;min-height:40px}
+  .gxNote{color:var(--mute);font-size:12px;margin:0}
+  .gxGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+  .gxCard{text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;min-height:44px}
+  .gxCard b{font-weight:600}
+  .gxCard small{color:var(--mute);font-size:11px;line-height:1.35}
+  .gxCard.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .gxTop{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px}
+  @media(max-width:800px){.gxTop{grid-template-columns:minmax(0,1fr)}}
+  .gxPv{background:#070a0e;border:1px solid var(--line);border-radius:12px;position:relative;min-height:180px}
+  .gxPv canvas{width:100%;height:180px;background:transparent;border:0}
+  .gxPv span{position:absolute;left:8px;bottom:6px;font-size:11px;color:var(--mute)}
+  .gxSum{display:flex;flex-wrap:wrap;gap:6px}
+  .gxSum i{font-style:normal;font:500 12px var(--f-mono);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+  .gxSl{display:grid;grid-template-columns:92px 1fr 48px;gap:8px;align-items:center}
+  .gxSl output{font:500 12px var(--f-mono);text-align:right}
+  .gxLog{display:flex;flex-direction:column;gap:6px}
+  .gxRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  #gxLogC{height:160px}
+  `;
+  document.head.appendChild(css);
+
+  const host = document.getElementById('tab-shop');
+  if (!host) return;
+  host.innerHTML = `
+    <div class="gxChips" id="gxChips"></div>
+    <p class="gxNote" id="gxNote"></p>
+    <div class="gxTop">
+      <div>
+        <div class="gxGrid" id="gxGrid"></div>
+        <div id="gxSliders" style="margin-top:10px"></div>
+        <div class="gxRow" style="margin-top:8px"><button type="button" id="gxReset">คืนอู่ทั้งหมดเป็นของเดิม</button>
+          <button type="button" id="gxGoParts">ไปแท็บชิ้นส่วนเดิม</button>
+          <button type="button" id="gxBg">รูปพื้นหลัง / GIF</button></div>
+      </div>
+      <div class="gxPv"><canvas id="gxPv" width="560" height="360"></canvas><span id="gxPvCap">ชิ้น 3D ที่เลือก — ของเดิมอยู่บนโมเดลรถแล้ว</span></div>
+    </div>
+    <div class="gxSum" id="gxSum"></div>
+    <p class="gxNote">ไฟหน้าตามรูปโคมคู่ (ลำตัดพร้อมเตะฝั่งซ้าย เพราะไทยขับเลนซ้าย), ถอดป้ายทะเบียน, ถอดกระจก และเวลา 23:00 อยู่ในเมนู ⋯ ของฉากขับ ปุ่มด้านล่างสั่งงานชุดเดียวกัน และมีผลกับมวลกับแรงต้าน</p>
+    <div class="gxRow">
+      <button type="button" id="gxHl">ไฟหน้า</button>
+      <button type="button" id="gxPlate">ป้ายทะเบียน</button>
+      <button type="button" id="gxMir">กระจกมองข้าง</button>
+      <button type="button" id="gxNight">ดึก 23:00</button>
+      <button type="button" id="gxFps">ล็อก FPS</button>
+    </div>
+    <div class="gxLog">
+      <h2 style="margin:8px 0 0">ดาต้าล็อกเกอร์เครื่องยนต์</h2>
+      <canvas id="gxLogC" height="160"></canvas>
+      <div class="gxRow">
+        <button type="button" id="gxRec">เริ่มบันทึก</button>
+        <button type="button" id="gxCsv">ส่งออก CSV</button>
+        <button type="button" id="gxLap">มาร์คระยะ 1 km</button>
+        <span class="gxNote" id="gxLapT"></span>
+      </div>
+      <p class="gxNote" id="gxLive"></p>
+    </div>`;
+
+  const chips = $('#gxChips'), grid=$('#gxGrid'), note=$('#gxNote');
+  CATS.forEach(c=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=c.t; b.dataset.cat=c.id;
+    b.onclick=()=>{ state.cat=c.id; paint(); };
+    chips.appendChild(b);
+  });
+
+  function paint(){
+    const c = CATS.find(x=>x.id===state.cat);
+    chips.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.cat===c.id));
+    note.textContent = c.note || 'ทุกชิ้นมีน้ำหนัก (kg) และส่งเข้ามวล จุดศูนย์ถ่วง แรงเบรก ความร้อน หรือการเลี้ยวตามป้าย';
+    grid.innerHTML='';
+    for (const k of c.keys){
+      for (const p of DB[k]){
+        const b=document.createElement('button'); b.type='button'; b.className='gxCard'+(state.sel[k]===p.id?' on':'');
+        const kg = p.kg? (p.kg>0?'+':'')+p.kg.toFixed(2)+' kg':'น้ำหนักเท่าเดิม';
+        b.innerHTML=`<b>${p.n}</b><small>${kg} · ${p.src||''}</small><small>${p.d||''}</small>`;
+        b.onclick=()=>{ state.sel[k]=p.id; commit(); };
+        grid.appendChild(b);
+      }
+    }
+    const slBox=$('#gxSliders');
+    if (c.id==='su'){
+      slBox.innerHTML = [
+        ['pre','พรีโหลด',-8,8,1,'mm'],
+        ['comp','คอมเพรสชัน',-3,3,1,''],
+        ['reb','รีบาวด์',-3,3,1,''],
+        ['hf','ความสูงหน้า',-10,10,1,'mm'],
+        ['hr','ความสูงหลัง',-10,10,1,'mm']
+      ].map(([k,lab,a,b,st,u])=>`<label class="gxSl"><span>${lab}</span><input data-k="${k}" type="range" min="${a}" max="${b}" step="${st}" value="${state.sl[k]}"><output>${state.sl[k]}${u}</output></label>`).join('');
+      slBox.querySelectorAll('input').forEach(inp=>{
+        inp.oninput=()=>{ state.sl[inp.dataset.k]=+inp.value; const u=(inp.dataset.k==='comp'||inp.dataset.k==='reb')?'':' mm'; inp.parentElement.querySelector('output').textContent=inp.value+u; commit(false); };
+      });
+    } else slBox.innerHTML='';
+    const mass = (typeof MASS_DRY==='number'?MASS_DRY:0);
+    const fuel = (typeof S!=='undefined'?S.fuel:0)*(typeof FUEL_RHO==='number'?FUEL_RHO:.74);
+    $('#gxSum').innerHTML = [
+      `มวลแห้ง ${mass.toFixed(1)} kg`,
+      `พร้อมน้ำมัน ${(mass+fuel).toFixed(1)} kg`,
+      `Δ มวลอู่ ${fx.dm>=0?'+':''}${fx.dm.toFixed(2)} kg`,
+      `ตัวคูณกำลัง ${pwrAt(12000).toFixed(3)} @12k`,
+      `เบรก ×${fx.brk.toFixed(2)}`,
+      `กันสะบัด ×${fx.damper.toFixed(2)}`,
+      `เย็น ×${fx.cool.toFixed(2)}`,
+      `คลัตช์ ×${fx.clutch.toFixed(2)}`
+    ].map(t=>`<i>${t}</i>`).join('');
+    const links=[];
+    try{
+      if (typeof SEL!=='undefined'){
+        links.push('ไอดี '+SEL.intake,'น้ำมันเชื้อเพลิง '+SEL.fuel,'ท่อ '+SEL.exhaust,'วาล์ว '+SEL.valve,'ลูกสูบ '+SEL.piston,'ยาง '+SEL.tyre);
+      }
+    }catch(e){}
+    $('#gxPvCap').textContent = (links.join(' · ')||'ชิ้น 3D') + ' — ชิ้นที่เปลี่ยนจะโผล่บนรถ';
+    syncSceneBtns();
+  }
+
+  let origApply=null, busy=0;
+  function commit(doPaint){
+    fxFromState();
+    writeOwned();
+    R6.fx = fx;
+    save();
+    busy=1;
+    try{ if(origApply) origApply(); else if(typeof applySetup==='function') applySetup(); }catch(e){}
+    busy=0;
+    try{ if(window.R6GL&&R6GL.K) R6.applyPose(R6GL.K); }catch(e){}
+    if(doPaint!==false) paint();
+    else updateSum();
+    meshesDirty=true;
+  }
+  function updateSum(){
+    const mass = (typeof MASS_DRY==='number'?MASS_DRY:0);
+    const fuel = (typeof S!=='undefined'?S.fuel:0)*(typeof FUEL_RHO==='number'?FUEL_RHO:.74);
+    const el=$('#gxSum'); if(!el) return;
+    el.innerHTML = [
+      `มวลแห้ง ${mass.toFixed(1)} kg`,
+      `พร้อมน้ำมัน ${(mass+fuel).toFixed(1)} kg`,
+      `Δ มวลอู่ ${fx.dm>=0?'+':''}${fx.dm.toFixed(2)} kg`,
+      `ตัวคูณกำลัง ${pwrAt(12000).toFixed(3)} @12k`,
+      `เบรก ×${fx.brk.toFixed(2)}`,
+      `กันสะบัด ×${fx.damper.toFixed(2)}`,
+      `เย็น ×${fx.cool.toFixed(2)}`,
+      `คลัตช์ ×${fx.clutch.toFixed(2)}`
+    ].map(t=>`<i>${t}</i>`).join('');
+  }
+
+  /* ---------- preview canvas ---------- */
+  const pv=$('#gxPv'), pg=pv.getContext('2d');
+  let ang=0;
+  function previewPrims(){
+    const c=CATS.find(x=>x.id===state.cat);
+    const out=[];
+    for(const k of c.keys){ const p=part(k); if(p.prim) out.push(...p.prim); }
+    if(!out.length) out.push({t:'box',s:[.2,.12,.3],p:[0,0,0],c:'#52c4ff',m:1});
+    return out;
+  }
+  function drawPreview(){
+    if(host.hidden) return;
+    ang+=0.012;
+    const w=pv.width,h=pv.height;
+    pg.clearRect(0,0,w,h);
+    pg.fillStyle='#070a0e'; pg.fillRect(0,0,w,h);
+    const cx=w/2, cy=h/2+10, sc=520, cya=Math.cos(ang), sy=Math.sin(ang);
+    const proj=p=>{
+      const x=p[0]*cya-p[2]*sy, z=p[0]*sy+p[2]*cya, y=p[1];
+      const d=2.4+z;
+      return [cx+x/d*sc, cy-y/d*sc, d];
+    };
+    const prims=previewPrims();
+    const order=[];
+    prims.forEach(pr=>{
+      const p=pr.p||[0,0,0];
+      const s=pr.s||[pr.r*2,pr.h,pr.r*2];
+      const z=proj(p)[2];
+      order.push({pr,p,s,z});
+    });
+    order.sort((a,b)=>b.z-a.z);
+    for(const o of order){
+      const p=o.p, s=o.s;
+      const a=proj([p[0]-s[0]/2,p[1]-s[1]/2,p[2]]), b=proj([p[0]+s[0]/2,p[1]+s[1]/2,p[2]]);
+      const x=Math.min(a[0],b[0]), y=Math.min(a[1],b[1]), ww=Math.max(8,Math.abs(b[0]-a[0])), hh=Math.max(8,Math.abs(b[1]-a[1]));
+      pg.fillStyle=o.pr.c||'#9ab';
+      pg.globalAlpha=.95;
+      if(o.pr.t==='cyl'){ pg.beginPath(); pg.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,ww/2,hh/2,0,0,6.28); pg.fill(); }
+      else { pg.fillRect(x,y,ww,hh); }
+      pg.globalAlpha=1; pg.strokeStyle='rgba(255,255,255,.35)'; pg.stroke();
+    }
+  }
+  setInterval(drawPreview, 40);
+
+  /* ---------- on-bike meshes ---------- */
+  let meshCache=null, meshR=null, meshesDirty=true, meshList=[];
+  const Mw=new Float64Array(16), Mf=new Float64Array(16);
+  function bake(gl){
+    const R=gl.R(); if(!R) return;
+    if(meshR!==R||meshesDirty){
+      if(meshList.length&&meshR===R){ for(const m of meshList){ try{m.mesh.free&&m.mesh.free();}catch(e){} } }
+      meshList=[];
+      meshR=R; meshesDirty=false;
+      const seen=new Map();
+      fx.prims.forEach((pr,i)=>{
+        const mb=new gl.MB();
+        mb.c(pr.c||'#ccc').mt(pr.m==null?2:pr.m);
+        if(pr.rx) mb.rx(pr.rx); if(pr.ry) mb.ry(pr.ry); if(pr.rz) mb.rz(pr.rz);
+        if(pr.t==='box') mb.box(pr.s[0],pr.s[1],pr.s[2]);
+        else mb.cyl(pr.r, pr.rb||pr.r, pr.h, pr.seg||10);
+        mb.flush();
+        const mesh=gl.mesh(mb);
+        meshList.push({mesh, pr});
+        seen.set(i,1);
+      });
+    }
+  }
+  window.GX={
+    draw3d(R, Mb){
+      const gl=window.R6GL; if(!gl||!R) return;
+      bake(gl);
+      const M4=gl.M4;
+      const K=gl.K||{};
+      const axF=K.axleF||[0,.30,-.69], axR=K.axleR||[0,.31,.69];
+      for(const it of meshList){
+        const pr=it.pr, p=pr.p||[0,0,0];
+        let M=Mb;
+        if(pr.wheel){
+          const ax=pr.wheel==='f'?axF:axR;
+          const spin=pr.wheel==='f'?(typeof S!=='undefined'?S.rotF:0):(typeof S!=='undefined'?S.rotR:0);
+          M4.copy(Mw, Mb);
+          M4.trans(Mw, ax[0],ax[1],ax[2]);
+          M4.rotX(Mw, -(spin||0));
+          M4.trans(Mw, p[0]-ax[0], p[1]-ax[1], p[2]-ax[2]);
+          M=Mw;
+        } else {
+          M4.copy(Mf, Mb);
+          M4.trans(Mf, p[0],p[1],p[2]);
+          M=Mf;
+        }
+        R.draw(it.mesh, M);
+      }
+    }
+  };
+
+  /* ---------- logger ---------- */
+  const LOGN=1200; const log=[]; let rec=false, acc=0, lastKm=0, best=null, splits=[];
+  const lc=$('#gxLogC'), lg=lc.getContext('2d');
+  function sample(){
+    if(typeof S==='undefined') return;
+    log.push([S.time||0, (typeof RPMW==='function'?RPMW(S.w):0), S.v*3.6, U.tps||0, U.brake||0, S.ect||0, S.eot||0, S.afr||0, (S.s||0)*100, (typeof RDPHI==='function'?0:(window.__r3d&&__r3d.RD?__r3d.RD.phi*57.3:0)), S.gear||0, S.eop||0, R6.brkT||0, S.tyT||0]);
+    if(log.length>LOGN) log.shift();
+  }
+  function drawLog(){
+    const w=lc.width=lc.clientWidth*2||600, h=lc.height;
+    lg.clearRect(0,0,w,h); lg.fillStyle='#10161b'; lg.fillRect(0,0,w,h);
+    if(log.length<2){ lg.fillStyle='#8b97a3'; lg.font='12px sans-serif'; lg.fillText('กดเริ่มบันทึก แล้วขับ — เส้นฟ้าคือรอบ, เหลืองคือความเร็ว', 12, 28); return; }
+    const series=[[1,18000,'#52c4ff'],[2,280,'#ffb21f'],[5,130,'#ff4f4f'],[7,18,'#45d27c']];
+    series.forEach(([idx,max,col])=>{
+      lg.beginPath(); lg.strokeStyle=col; lg.lineWidth=1.5;
+      log.forEach((row,i)=>{ const x=i/(log.length-1)*w, y=h-(row[idx]/max)* (h-8)-4; if(i)lg.lineTo(x,y); else lg.moveTo(x,y); });
+      lg.stroke();
+    });
+  }
+  setInterval(()=>{
+    if(rec) sample();
+    if(!host.hidden){
+      drawLog();
+      if(typeof S!=='undefined'){
+        const lean=window.__r3d&&__r3d.RD?(__r3d.RD.phi*57.3).toFixed(1):'-';
+        const extra = fx.log>=2 ? ` · น้ำมันเครื่อง ${S.eop.toFixed(2)} bar · เบรก ${(R6.brkT||0).toFixed(0)}°C · ยาง ${S.tyT.toFixed(0)}°C` : '';
+        $('#gxLive').textContent = `สด: ${Math.round((typeof RPMW==='function'?RPMW(S.w):0))} rpm · ${(S.v*3.6).toFixed(0)} km/h · น้ำ ${S.ect.toFixed(0)}°C · AFR ${S.afr.toFixed(1)} · เอียง ${lean}° · เกียร์ ${S.gear}${extra}`;
+      }
+    }
+    if(fx.gps && typeof S!=='undefined'){
+      const km=S.odo||0;
+      if(km-lastKm>=1 && lastKm>0){
+        const t=S.time;
+        splits.push(t);
+        const lap=splits.length>=2?splits[splits.length-1]-splits[splits.length-2]:null;
+        if(lap && (best==null||lap<best)) best=lap;
+        $('#gxLapT').textContent = `สปลิต ${(lap||0).toFixed(2)} s · เบสต์ ${best?best.toFixed(2):'-'} s · ${splits.length} ช่วง`;
+      }
+      lastKm=km;
+    }
+  }, 50);
+  $('#gxRec').onclick=()=>{ rec=!rec; $('#gxRec').textContent=rec?'หยุดบันทึก':'เริ่มบันทึก'; };
+  $('#gxCsv').onclick=()=>{
+    const head='t,rpm,kmh,tps,brake,ect,eot,afr,slip,lean,gear,eop,brakeT,tyreT';
+    const body=log.map(r=>r.map(x=>typeof x==='number'?x.toFixed(3):x).join(',')).join('\n');
+    const blob=new Blob([head+'\n'+body],{type:'text/csv'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='r6-log.csv'; a.click();
+  };
+  $('#gxLap').onclick=()=>{ lastKm=(typeof S!=='undefined'?S.odo:0)-1; };
+  $('#gxReset').onclick=()=>{
+    for(const k of Object.keys(DB)) state.sel[k]=(DB[k].find(p=>p.id==='oem')||DB[k][0]).id;
+    state.sl={pre:0,comp:0,reb:0,hf:0,hr:0};
+    try{ if(typeof OV!=='undefined'){ OV.fuel.p=null; OV.exhaust.hdr=null; } }catch(e){}
+    commit();
+  };
+  $('#gxGoParts').onclick=()=>{ const b=document.querySelector('#tabs button[data-tab="parts"]'); if(b) b.click(); };
+  $('#gxBg').onclick=()=>{ if(window.PXBG) PXBG.open(); };
+  function syncSceneBtns(){
+    const sc=window.R6SCENE;
+    const hl=window.__r3hl!==false;
+    $('#gxHl').textContent='ไฟหน้า: '+(hl?'เปิด ตามโคมคู่':'ปิด');
+    if(sc){
+      const p=sc.getParts();
+      $('#gxPlate').textContent='ป้าย: '+(p.plate?'ติดอยู่':'ถอดแล้ว');
+      $('#gxMir').textContent='กระจก: '+(p.mirrors?'ติดอยู่':'ถอดแล้ว');
+    }
+  }
+  $('#gxHl').onclick=()=>{ const sc=window.R6SCENE; if(sc) sc.setHeadlight(!sc.getHeadlight()); syncSceneBtns(); };
+  $('#gxPlate').onclick=()=>{ const sc=window.R6SCENE; if(!sc) return; const on=sc.getParts().plate; sc.setPlate(!on); syncSceneBtns(); };
+  $('#gxMir').onclick=()=>{ const sc=window.R6SCENE; if(!sc) return; const on=sc.getParts().mirrors; sc.setMirrors(!on); syncSceneBtns(); };
+  $('#gxNight').onclick=()=>{ const sc=window.R6SCENE; if(sc&&sc.setClock) sc.setClock(23); };
+  $('#gxFps').onclick=()=>{ const b=document.getElementById('r3Fps'); if(b) b.click(); else alert('เปิดฉากขับก่อน แล้วกด ⋯ เพื่อล็อก FPS'); };
+
+  load();
+  fxFromState();
+  writeOwned();
+  R6.fx=fx;
+  if(typeof applySetup==='function'){
+    origApply=applySetup;
+    applySetup=function(){
+      if(!busy) fxFromState();
+      R6.fx=fx;
+      origApply();
+      if(!busy){ try{ if(window.R6GL&&R6GL.K) R6.applyPose(R6GL.K);}catch(e){} if(!host.hidden) paint(); }
+    };
+    busy=1; try{ origApply(); }catch(e){} busy=0;
+  }
+  paint();
+  setInterval(()=>{ try{ if(window.R6GL&&R6GL.K) R6.applyPose(R6GL.K);}catch(e){} }, 1000);
 })();
+
 </script>
 </body></html>
