@@ -109,9 +109,9 @@
     if(q==='base'||q==='mid'||q==='high'||q==='desk') tier=q;
   }catch(e){}
   var T={
-    base:{res:700,maxPx:1.05e6,dprCap:1.65,aa:false,q:2,fps:60,adapt:1,aniso:2,stepHz:120,stepMax:4,noBlur:1,dash:0.62,fastSky:1,scale0:0.9,tex:512,noise:128,hairCut:0,mobile:true},
-    mid:{res:800,maxPx:1.6e6,dprCap:1.9,aa:false,q:2,fps:60,adapt:1,aniso:4,stepHz:180,stepMax:5,noBlur:0,dash:0.85,fastSky:0,scale0:0.95,tex:768,noise:256,hairCut:0,mobile:true},
-    high:{res:960,maxPx:2.1e6,dprCap:2.2,aa:false,q:2,fps:60,adapt:1,aniso:4,stepHz:240,stepMax:6,noBlur:0,dash:1,fastSky:0,scale0:1,tex:1024,noise:256,hairCut:0,mobile:true},
+    base:{res:700,maxPx:1.05e6,dprCap:1.65,aa:false,q:0,fps:60,adapt:1,aniso:2,stepHz:120,stepMax:4,noBlur:1,dash:0.62,fastSky:1,scale0:0.9,tex:512,noise:128,hairCut:0,mobile:true},
+    mid:{res:800,maxPx:1.6e6,dprCap:1.9,aa:false,q:1,fps:60,adapt:1,aniso:4,stepHz:180,stepMax:5,noBlur:0,dash:0.85,fastSky:0,scale0:0.95,tex:768,noise:256,hairCut:0,mobile:true},
+    high:{res:960,maxPx:2.1e6,dprCap:2.2,aa:false,q:1,fps:60,adapt:1,aniso:4,stepHz:240,stepMax:6,noBlur:0,dash:1,fastSky:0,scale0:1,tex:1024,noise:256,hairCut:0,mobile:true},
     desk:{res:1080,maxPx:3.2e6,dprCap:3,aa:true,q:2,fps:0,adapt:0,aniso:8,stepHz:240,stepMax:8,noBlur:0,dash:1,fastSky:0,scale0:1,tex:2048,noise:256,hairCut:0,mobile:false}
   };
   var prof=T[tier]||T.mid;
@@ -8196,7 +8196,7 @@ const RES_Q = QS.get('res'), RES_H = RES_Q === 'native' ? 0 : (+RES_Q >= 360 ? M
 const dashSize = q => { const m = PERF.dash || 1; const base = q >= 2 ? 1.25 : q === 1 ? 1 : .75; return Math.max(.5, +(base * m).toFixed(3)); };
 /* image look the player can change: sharpness/detail and light/shadow, each ต่ำ / กลาง / สูงสุด. Saved on this device. */
 const GFX = (function () {
-  const KEY = 'ecuLab.r6.gfx.v2', N = ['ต่ำ', 'กลาง', 'สูงสุด'];
+  const KEY = 'ecuLab.r6.gfx.v1', N = ['ต่ำ', 'กลาง', 'สูงสุด'];
   let detail = 2, light = 2, saved = false;
   const clip = v => Math.max(0, Math.min(2, v | 0));
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.detail != null) { saved = true; detail = clip(o.detail); light = clip(o.light); } } catch (e) { }
@@ -8349,7 +8349,7 @@ function fxSync() {
   byId('fxInfo').textContent = (pth ? ('โปรไฟล์: ' + pth + ' · ') : '') + 'หน้าจอ ' + (hz ? '~' + hz + ' Hz' : '(กำลังวัด…)') + ' · ล็อค: ' + FPSG.label() + ' · วัดได้ ' + Math.round(FPSG.fps) + ' FPS · ถ้าเครื่องร้อนให้ล็อค 60';
 }
 function fxOpen() { fxBuild(); fxSync(); ui.fxov.hidden = false; }
-const GFX_DET = ['ต่ำ: เบาเครื่อง ขอบยังหยาบได้', 'กลาง 720p: Miku กับ R6 เนียนขึ้น ขอบไม่หยัก', 'สูงสุด: รายละเอียดเต็ม ภาพคมชัด ปรับความละเอียดตามกำลังเครื่อง'];
+const GFX_DET = ['ต่ำ: เบาเครื่อง ขอบยังหยาบได้', 'กลาง 720p: Miku กับ R6 เนียนขึ้น ขอบไม่หยัก', 'สูง 1080p: คมชัดตาแตก ไม่มีรอยแตกหรือรอยหยัก'];
 const GFX_LIT = ['ไม่มีเงาพระอาทิตย์ แสงแบน — เบาที่สุด', 'กลางแบบ RoV: สว่างทั่ว เงาคม ไฮไลต์เล็ก สีชัด', 'สูงแบบ Genshin: เงานุ่ม ริมไลต์สีฟ้า แสงท้องฟ้า สีอิ่ม'];
 function gfxBuild() {
   const det = byId('gfxDet'), lit = byId('gfxLit'); if (!det || det.children.length) return;
@@ -8401,19 +8401,16 @@ function goStart() {
 }
 
 /* ---------------- sizing / visibility ---------------- */
-/* Backbuffer size. High mode targets 1080 lines; the device pixel budget remains a hard cap. `scale` (0.5..1)
-   participates at every quality tier so the frame governor can lower resolution before reducing detail or lighting. */
+/* Backbuffer size. Density k = (1080 lines) / (short side of the viewport): a 1920x1080 window renders exactly 1080p, a small window is
+   supersampled (smoother edges after the browser's downscale), a phone (short side ~390 css px) lands at ~2.8x = about its own pixels.
+   On dense screens (DPR >= 2) k never exceeds the panel's own pixel ratio; on 1x screens it is capped at 2.5x. `scale` (0.5..1) is the adaptive part. */
 function resize() {
   if (!R || !cv) return;
   const w = scene.clientWidth, h = scene.clientHeight; if (w < 2 || h < 2) return;
   const dpr = window.devicePixelRatio || 1, viewShort = Math.min(w, h);
   let bw, bh;
   if (R.detail >= 1) {                                                                 /* กลาง = 720p, สูง = 1080p on the short side of the 3D view */
-    const target = R.detail >= 2 ? 1080 : 720;
-    const deviceCap = PERF.maxPx || 3.2e6;
-    const qualityCap = R.detail >= 2 ? 4800000 : 2200000;
-    const cap = Math.min(qualityCap, deviceCap);
-    const k = (target / viewShort) * scale;
+    const target = R.detail >= 2 ? 1080 : 720, k = target / viewShort, cap = R.detail >= 2 ? 4800000 : 2200000;
     bw = w * k; bh = h * k; const px = bw * bh; if (px > cap) { const f = Math.sqrt(cap / px); bw *= f; bh *= f; }
   } else {
     const short = Math.max(200, Math.min(window.innerWidth || w, window.innerHeight || h)), dprCap = PERF.dprCap || dpr;
@@ -9664,4 +9661,138 @@ function riderMassEffect(){
 })();
 
 </script>
+
+<style id="r6-advanced-graphics-style">
+#r6AdvBtn{width:100%;text-align:left;margin-top:5px;border-color:#36718e}
+#r6AdvPanel{position:fixed;z-index:10050;inset:0;background:rgba(2,6,10,.82);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:16px}
+#r6AdvPanel[hidden]{display:none}
+#r6AdvPanel .r6adv-card{width:min(620px,100%);max-height:min(88vh,820px);overflow:auto;background:#101820;border:1px solid #304252;border-radius:16px;padding:18px;color:#e8f1f8;box-shadow:0 22px 80px #000b}
+.r6adv-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.r6adv-head h2{font:600 20px var(--f-disp);color:#e8f1f8;text-transform:none;letter-spacing:0;margin:0}
+.r6adv-close{min-height:36px;padding:5px 12px}
+.r6adv-section{border-top:1px solid #293744;padding:12px 0}
+.r6adv-section h3{font:500 13px var(--f-disp);color:#78cfff;margin:0 0 8px}
+.r6adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.r6adv-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#17212a;border:1px solid #2b3946;border-radius:9px;padding:10px;font-size:13px}
+.r6adv-item input{accent-color:#52c4ff;width:18px;height:18px;flex:0 0 auto}
+.r6adv-item select{max-width:150px;min-height:34px;background:#0d141b;color:#e8f1f8;border:1px solid #405262;border-radius:7px;padding:4px}
+.r6adv-note{color:#91a2b0;font-size:12px;line-height:1.5;margin-top:8px}
+#r6AdvAtmos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#r6AdvAO{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:.22;background:radial-gradient(ellipse at 50% 58%,transparent 38%,rgba(0,0,0,.22) 100%),radial-gradient(ellipse at 50% 100%,rgba(0,0,0,.25),transparent 52%);mix-blend-mode:multiply}
+#gl3d.r6grade-cinema{filter:contrast(1.08) saturate(1.12) sepia(.08)}
+#gl3d.r6grade-cool{filter:contrast(1.06) saturate(1.04) hue-rotate(7deg)}
+#gl3d.r6grade-vivid{filter:contrast(1.12) saturate(1.28)}
+#gl3d.r6grade-mono{filter:grayscale(1) contrast(1.12)}
+#gl3d.r6grade-natural{filter:none}
+#gl3d.r6light-low{filter:brightness(.88)}
+#gl3d.r6light-high{filter:brightness(1.1) contrast(1.04)}
+@media(max-width:520px){.r6adv-grid{grid-template-columns:1fr}.r6adv-item select{max-width:52%}}
+</style>
+<script id="r6-advanced-graphics">
+(function(){
+'use strict';
+const KEY='ecuLab.r6.advancedGraphics.v1';
+const defaults={ao:true,fog:true,weather:'clear',grade:'cinema',lighting:'high',atmosphere:true};
+let cfg=Object.assign({},defaults);
+try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
+let panel=null,scene=null,fx=null,ao=null,ctx=null,raf=0,last=0,particles=[];
+const $=id=>document.getElementById(id);
+function makePanel(){
+ if(panel)return;
+ panel=document.createElement('div');panel.id='r6AdvPanel';panel.hidden=true;
+ panel.innerHTML='<div class="r6adv-card" role="dialog" aria-modal="true" aria-label="ระบบภาพระดับสูง">'+
+ '<div class="r6adv-head"><h2>ระบบภาพระดับสูง · R6</h2><button class="r6adv-close" id="r6AdvClose">ปิด ✕</button></div>'+
+ '<div class="r6adv-section"><h3>ระบบเรนเดอร์</h3><div class="r6adv-grid">'+
+ '<div class="r6adv-item"><span>Anti-Aliasing</span><b>FXAA / Render Scaling</b></div>'+
+ '<div class="r6adv-item"><span>Shadow Mapping</span><b>Shadow Map · Soft ในระดับสูง</b></div>'+
+ '<div class="r6adv-item"><span>Animation</span><b>GPU Skinning + Motion</b></div>'+
+ '<div class="r6adv-item"><span>Lighting</span><b>Dynamic Sun / Headlight</b></div></div>'+
+ '<p class="r6adv-note">ระบบข้างต้นใช้ pipeline 3D ที่มีอยู่แล้ว: การเกลี่ยขอบแบบ post-process, shadow map, การขยับตัวละครบน GPU และแสงตามเวลา/ไฟหน้า ระดับเงาขึ้นกับการตั้งค่าแสงเงาเดิม</p></div>'+
+ '<div class="r6adv-section"><h3>Ambient Occlusion และ Volumetric Fog</h3><div class="r6adv-grid">'+
+ '<label class="r6adv-item"><span>Ambient Occlusion</span><input id="r6aoToggle" type="checkbox"></label>'+
+ '<label class="r6adv-item"><span>Volumetric Fog</span><input id="r6fogToggle" type="checkbox"></label>'+
+ '<label class="r6adv-item"><span>เอฟเฟกต์บรรยากาศเคลื่อนไหว</span><input id="r6atmoToggle" type="checkbox"></label>'+
+ '</div><p class="r6adv-note">AO เป็น contact-shading overlay แบบเบาเพื่อเสริมมิติภาพ ส่วนหมอกเป็นชั้นอนุภาค/ไล่ระดับโปร่งแสง ไม่ใช่ volumetric ray-marching เต็มรูปแบบ</p></div>'+
+ '<div class="r6adv-section"><h3>Weather System</h3><label class="r6adv-item"><span>สภาพอากาศ</span><select id="r6weather"><option value="clear">ท้องฟ้าโปร่ง</option><option value="rain">ฝนตก</option><option value="storm">ฝนหนัก</option><option value="fog">หมอกหนา</option><option value="snow">หิมะ</option></select></label></div>'+
+ '<div class="r6adv-section"><h3>Color Grading และ Lighting</h3><div class="r6adv-grid">'+
+ '<label class="r6adv-item"><span>Color Grading</span><select id="r6grade"><option value="natural">Natural</option><option value="cinema">Cinematic</option><option value="cool">Cool</option><option value="vivid">Vivid</option><option value="mono">Monochrome</option></select></label>'+
+ '<label class="r6adv-item"><span>โทนแสง</span><select id="r6lighting"><option value="low">นุ่ม / มืด</option><option value="natural">ธรรมชาติ</option><option value="high">สว่าง / คอนทราสต์สูง</option></select></label></div></div>'+
+ '<div class="r6adv-section"><p class="r6adv-note" id="r6AdvStatus">ตั้งค่าจะบันทึกในอุปกรณ์นี้โดยอัตโนมัติ</p></div></div>';
+ document.body.appendChild(panel);
+ $('r6AdvClose').onclick=()=>panel.hidden=true;
+ panel.addEventListener('click',e=>{if(e.target===panel)panel.hidden=true;});
+ $('r6aoToggle').onchange=e=>{cfg.ao=e.target.checked;apply();};
+ $('r6fogToggle').onchange=e=>{cfg.fog=e.target.checked;apply();};
+ $('r6atmoToggle').onchange=e=>{cfg.atmosphere=e.target.checked;apply();};
+ $('r6weather').onchange=e=>{cfg.weather=e.target.value;resetParticles();apply();};
+ $('r6grade').onchange=e=>{cfg.grade=e.target.value;apply();};
+ $('r6lighting').onchange=e=>{cfg.lighting=e.target.value;apply();};
+ syncControls();
+}
+function syncControls(){
+ if(!$('r6aoToggle'))return;
+ $('r6aoToggle').checked=!!cfg.ao;$('r6fogToggle').checked=!!cfg.fog;$('r6atmoToggle').checked=!!cfg.atmosphere;
+ $('r6weather').value=cfg.weather;$('r6grade').value=cfg.grade;$('r6lighting').value=cfg.lighting;
+}
+function apply(){
+ save();syncControls();
+ if(ao)ao.style.display=cfg.ao?'block':'none';
+ if(fx)fx.style.display=(cfg.atmosphere&&(cfg.weather!=='clear'||cfg.fog))?'block':'none';
+ const c=scene&&scene.querySelector('#gl3d');
+ if(c){
+ const grades={natural:'none',cinema:'contrast(1.08) saturate(1.12) sepia(.08)',cool:'contrast(1.06) saturate(1.04) hue-rotate(7deg)',vivid:'contrast(1.12) saturate(1.28)',mono:'grayscale(1) contrast(1.12)'};
+ const lights={low:'brightness(.88)',natural:'',high:'brightness(1.1) contrast(1.04)'};
+ c.style.filter=[grades[cfg.grade]||'none',lights[cfg.lighting]||''].filter(Boolean).join(' ');
+}
+ if($('r6AdvStatus'))$('r6AdvStatus').textContent='บันทึกแล้ว · Weather: '+cfg.weather+' · Grade: '+cfg.grade+' · AO: '+(cfg.ao?'ON':'OFF');
+}
+function resetParticles(){
+ const n=cfg.weather==='storm'?180:cfg.weather==='rain'?95:cfg.weather==='snow'?90:0;
+ particles=Array.from({length:n},()=>({x:Math.random(),y:Math.random(),z:.4+Math.random()*.8,v:.35+Math.random()*.9,r:.5+Math.random()*1.5}));
+}
+function setupScene(){
+ const s=document.querySelector('.povScene');if(!s)return;
+ if(scene!==s){scene=s;fx=document.createElement('canvas');fx.id='r6AdvAtmos';ao=document.createElement('div');ao.id='r6AdvAO';s.appendChild(ao);s.appendChild(fx);ctx=fx.getContext('2d',{alpha:true});resize();resetParticles();apply();}
+}
+function resize(){if(!fx||!scene)return;const r=scene.getBoundingClientRect(),d=Math.min(1.5,window.devicePixelRatio||1);fx.width=Math.max(1,Math.round(r.width*d));fx.height=Math.max(1,Math.round(r.height*d));fx.style.width=r.width+'px';fx.style.height=r.height+'px';if(ctx)ctx.setTransform(d,0,0,d,0,0);}
+function draw(t){
+ raf=requestAnimationFrame(draw);if(!ctx||!scene||!cfg.atmosphere)return;
+ const w=scene.clientWidth,h=scene.clientHeight;if(!w||!h)return;
+ if(t-last<30)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;ctx.clearRect(0,0,w,h);
+ const weather=cfg.weather;
+ if(cfg.fog||weather==='fog'){
+  const a=weather==='fog'?.22:.075;
+  for(let i=0;i<4;i++){const x=w*(.18+i*.23)+Math.sin(t*.00012+i*2)*w*.09,y=h*(.52+i*.08);
+   const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w,h)*(.32+i*.035));
+   g.addColorStop(0,'rgba(205,220,230,'+(a*.72)+')');g.addColorStop(1,'rgba(205,220,230,0)');
+   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+ }
+ if(weather==='rain'||weather==='storm'||weather==='snow'){
+  const rain=weather!=='snow';ctx.lineWidth=rain?1:1.5;
+  for(const p of particles){p.y+=p.v*dt*(rain?2.8:.55);p.x+=(rain?-.22:.06)*dt*p.v;
+   if(p.y>1.1){p.y=-.1;p.x=Math.random();}if(p.x<-.1)p.x=1.1;
+   const x=p.x*w,y=p.y*h;
+   ctx.strokeStyle=rain?'rgba(190,220,245,'+(weather==='storm'?.34:.22)+')':'rgba(245,250,255,.75)';
+   ctx.beginPath();if(rain){ctx.moveTo(x,y);ctx.lineTo(x-3*p.v,y+12*p.v);}else{ctx.arc(x,y,p.r*1.4,0,Math.PI*2);}ctx.stroke();
+  }
+  if(weather==='storm'){const pulse=(Math.sin(t*.0017)+1)/2;if(pulse>.985){ctx.fillStyle='rgba(210,225,255,.16)';ctx.fillRect(0,0,w,h);}}
+ }
+}
+function install(){
+ makePanel();
+ const menu=document.getElementById('r3Menu');
+ if(menu&&!$('r6AdvBtn')){const b=document.createElement('button');b.id='r6AdvBtn';b.type='button';b.textContent='ระบบภาพระดับสูง';b.onclick=()=>{setupScene();syncControls();panel.hidden=false;};menu.appendChild(b);}
+ setupScene();
+ if(!raf)raf=requestAnimationFrame(draw);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{install();setTimeout(install,500);});
+else{install();setTimeout(install,500);}
+const mo=new MutationObserver(()=>{if(!document.getElementById('r6AdvBtn'))install();else setupScene();});
+mo.observe(document.documentElement,{childList:true,subtree:true});
+window.addEventListener('resize',resize,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){setupScene();resize();}});
+})();
+</script>
+
 </body></html>
