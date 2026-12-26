@@ -1917,13 +1917,19 @@ const GEO={
 };
 /* ค่าที่ผู้เล่นแก้เอง (null = ใช้ค่าของชิ้นส่วนที่เลือก) — อยู่ในหน่วยความจำของหน้านี้เท่านั้น */
 const OV={intake:{tb:null},fuel:{p:null},exhaust:{hdr:null,pipe:null},valve:{lift:null,dur:null,spring:null}}; // Manual override เก็บไปกับเซฟชุดจูนใน LocalStorage
+// ค่าที่เกิดจากชิ้นส่วนในอู่เป็นคนละชั้นกับ Manual: เมื่อ Manual เป็น null จึงค่อยใช้ค่าจากอู่
+const SHOP_OV={fuel:{p:null},exhaust:{hdr:null}};
 const OVDEF=[['intake','tb','ลิ้นเร่ง (Throttle Body)',30,56,1,'mm'],['fuel','p','แรงดันรางน้ำมัน',1.5,6,.1,'bar'],
  ['exhaust','hdr','ท่อร่วมไอเสีย (Header)',26,44,1,'mm'],['exhaust','pipe','ท่อไอเสียหลัก (Pipe)',36,64,1,'mm'],
  ['valve','lift','ลิฟต์วาล์ว',8,12,.1,'mm'],['valve','dur','ดูเรชัน (องศาแคม)',230,285,1,'°'],['valve','spring','แรงสปริงเกินของเดิม',0,45,1,'%']];
 function geo(su,useOV){
   const g={intake:{...GEO.intake[su.sel.intake]},fuel:{...GEO.fuel[su.sel.fuel]},exhaust:{...GEO.exhaust[su.sel.exhaust]},
     valve:{...GEO.valve[su.sel.valve]},engine:{...GEO.engine[su.sel.engine]}};
-  if(useOV)for(const k in OV)for(const f in OV[k])if(OV[k][f]!==null)g[k][f]=OV[k][f];
+  if(useOV){
+    for(const k in SHOP_OV)for(const f in SHOP_OV[k])if(SHOP_OV[k][f]!==null)g[k][f]=SHOP_OV[k][f];
+    // Manual values have highest priority and are never rewritten by workshop selection.
+    for(const k in OV)for(const f in OV[k])if(OV[k][f]!==null)g[k][f]=OV[k][f];
+  }
   return g;
 }
 /* ===================== v3 · AIR DENSITY + INJECTOR CAPACITY =====================
@@ -2895,7 +2901,7 @@ function setDtc(k,active){
 }
 let dtcDirty=true;
 
-const S={key:false,run:false,starting:false,crankT:0,selfT:0,w:0,v:0,gear:0,s:0,th:0,thv:0,acc:0,accS:0,
+const S={key:false,run:false,starting:false,fallen:false,crankT:0,selfT:0,w:0,v:0,gear:0,s:0,th:0,thv:0,acc:0,accS:0,
   ect:33,iat:33,vb:12.6,fuel:14,odo:0,iscI:0,lim:false,cutT:1,cutW:1,qsT:0,pendT:0,pendGear:0,blipT:0,fan:false,
   sh:0,map:101,afr:14.7,adv:0,sev:0,pw:0,duty:0,ff:0,Te:0,absAct:0,lockAct:0,knockHold:0,ecuEct:33,tpsRead:0,
   mode:2,surf:0,amb:33,tscale:1,time:0,derate:1,stall:false,interlock:false,lcOn:false,limRpm:LIMIT,stress:0,eot:33,eop:0,opT:0,thS:0,prot:0,load:0,cEff:0,lowOil:false,
@@ -3078,7 +3084,7 @@ function step(dt){
 
   /* start / stall logic */
   S.interlock=S.gear>0&&U.clutch<.5;
-  if(S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5&&!S.blown){
+  if(S.key&&!S.run&&S.starting&&!S.interlock&&!S.fallen&&S.vb>8.5&&!S.blown){
     if(S.crankT===0)S.crankNeed=startNeed();   /* a fresh attempt: roll how long this one takes */
     S.crankT+=dt;
     if(S.crankT>S.crankNeed&&S.fuel>.05&&S.ect<122){S.run=true;S.stall=false;S.w=WRPM(900);S.iscI=9;S.crankT=0;}
@@ -3313,7 +3319,7 @@ function audioUpdate(){
   if(!AU)return;
   try{
     const{ctx,api}=AU,t=ctx.currentTime,rpm=RPMW(S.w),rN=rpm/16000;
-    const starting=S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5;
+      const starting=S.key&&!S.run&&S.starting&&!S.interlock&&!S.fallen&&S.vb>8.5;
     const cut=S.run&&(S.lim||S.qsT>0);
     const decel=S.run&&U.tps<.03&&rpm>4200&&S.gear>0&&U.clutch<.5;
     api.update({run:S.run,rpm:S.run?rpm:0,load:S.sh,cut,decel,kmh:S.v*3.6,slip:S.s,lock:S.lockAct,abs:S.absAct,starting},t);
@@ -3439,6 +3445,7 @@ function inputs(dt){
   }
 }
 function setStart(on,pid){
+  if(on&&S.fallen){S.starting=false;S.crankT=0;startPid=null;return;}
   S.starting=on;startPid=on&&pid!==undefined?pid:null;
   $('#startBtn').classList.toggle('held',on);$('#dStart').classList.toggle('held',on);
 }
@@ -4749,6 +4756,7 @@ function message(){
     if(S.ect>120)return['เครื่องดับเพราะร้อนจัด รอให้เย็นลงก่อนสตาร์ท ความร้อนเกินสะสมอาจทำให้เครื่องเสียหายถาวร','crit'];
     if(S.fuel<=0)return['น้ำมันหมด เติมน้ำมันได้ที่แท็บรหัสข้อผิดพลาด','crit'];
     if(S.vb<9.2)return['แบตเตอรี่หมด สตาร์ทไม่ได้','crit'];
+    if(S.fallen)return['รถล้มอยู่ ต้องรอให้ระบบตั้งรถกลับก่อนจึงสตาร์ทได้','warn'];
     if(S.interlock&&S.starting)return['เข้าเกียร์อยู่ กำคลัตช์หรือเข้าเกียร์ว่างก่อนสตาร์ท','warn'];
     if(S.starting&&S.crankT>0&&S.crankNeed>1.2)   /* a hard start is in progress: keep holding */
       return[[lowFuel()?'น้ำมันเหลือน้อย':'',S.dmg>0?'เครื่องเคยเสียหาย':''].filter(Boolean).join(' และ ')+' สตาร์ทติดยาก กำลังหมุนสตาร์ท '+S.crankT.toFixed(0)+' วินาที ค้างปุ่มสตาร์ทไว้ต่อ','warn'];
@@ -6927,7 +6935,8 @@ function limbFrame(o, p0, p1) {
    If anything is missing (asset, WebGL limits) createMiku() returns null and the old procedural rider is used. */
 let MIKU = null;
 const MKP = {
-  dz: -.10,                                   /* pelvis shifted forward on the seat (her arms are short for an R6) */
+  dz: -.055, hipLift: .025, hipOut: .025,      /* lift / move pelvis rearward and clear the thigh roots from the tank */
+  legPole: [.20, .25, -.70],                 /* slightly wider knee path so upper thighs stay outside the chassis */
   lean: [35, 50, 65, 52, 36],                 /* forward lean (deg) of pelvis, spine, chest, neck, head */
   armK: 1.12,                                 /* arm chain scale */
   wrist: [0, .055, .029],                     /* wrist target in the grip frame */
@@ -7037,7 +7046,7 @@ async function createMiku(R) {
     /* torso: world forward-lean of every spine bone, pelvis placed so that the hip joints sit on the seat */
     const T = ['PEL', 'SPN', 'CHS', 'NCK', 'HED'];
     T.forEach((n, k) => m3.rotX(D[I(n)], -P.lean[k] * Math.PI / 180));
-    const hipT = [0, RIDER.hipJ[1] + (_gp.seat || 0), RIDER.hipJ[2] + P.dz], iP = I('PEL'), iTR = I('THI_R'), iTL = I('THI_L'), Dp = D[iP];
+    const hipT = [0, RIDER.hipJ[1] + (_gp.seat || 0) + (P.hipLift || 0), RIDER.hipJ[2] + P.dz], iP = I('PEL'), iTR = I('THI_R'), iTL = I('THI_L'), Dp = D[iP];
     const mx = (ob[iTR * 3] + ob[iTL * 3]) / 2 - ob[iP * 3], my = (ob[iTR * 3 + 1] + ob[iTL * 3 + 1]) / 2 - ob[iP * 3 + 1], mz = (ob[iTR * 3 + 2] + ob[iTL * 3 + 2]) / 2 - ob[iP * 3 + 2];
     op[iP * 3] = hipT[0] - (Dp[0] * mx + Dp[1] * my + Dp[2] * mz); op[iP * 3 + 1] = hipT[1] - (Dp[3] * mx + Dp[4] * my + Dp[5] * mz); op[iP * 3 + 2] = hipT[2] - (Dp[6] * mx + Dp[7] * my + Dp[8] * mz);
     for (let k = 1; k < 5; k++) fk(I(T[k]));
@@ -7045,8 +7054,11 @@ async function createMiku(R) {
     for (const s of [1, -1]) {
       const sd = s > 0 ? 'R' : 'L', th = I('THI_' + sd), sh = I('SHN_' + sd), ft = I('FOT_' + sd);
       fk(th);
-      const hip = O(th), ank = [s * P.pegDx, K.pegY + ankH, K.pegZ + RIDER.ankle[2]];
-      const ik = two(hip, ank, len[th], len[sh], [s * RIDER.legPole[0], RIDER.legPole[1], RIDER.legPole[2]]);
+      const hip = O(th);
+      if(P.hipOut){hip[0]+=s*P.hipOut;op[th*3]=hip[0];}
+      const ank = [s * P.pegDx, K.pegY + ankH, K.pegZ + RIDER.ankle[2]];
+      const lp=P.legPole||RIDER.legPole;
+      const ik = two(hip, ank, len[th], len[sh], [s * lp[0], lp[1], lp[2]]);
       limbD(th, v3.sub(ik.mid, hip), ik.n); limbD(sh, v3.sub(ik.end, ik.mid), ik.n);
       op[sh * 3] = ik.mid[0]; op[sh * 3 + 1] = ik.mid[1]; op[sh * 3 + 2] = ik.mid[2]; op[ft * 3] = ik.end[0]; op[ft * 3 + 1] = ik.end[1]; op[ft * 3 + 2] = ik.end[2];
       m3.rotX(D[ft], P.footPitch);
@@ -7616,12 +7628,12 @@ function createRide(W) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
     RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
-    S.extF = 0; S.steer = 0;
+    S.extF = 0; S.steer = 0; S.fallen = false;
   };
   function doCrash(kind, dir) {
     if (RD.crash) return;
     RD.crash = true; RD.crashT = 0; RD.kind = kind; RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
-    S.run = false; S.stall = false; S.starting = false;                       /* lean-angle / tip-over sensor kills the engine */
+    S.run = false; S.stall = false; S.starting = false; S.fallen = true;       /* lean-angle / tip-over sensor kills the engine and blocks restart */
   }
   /* one substep h (s of game time) */
   function sub(h, steer, assist) {
@@ -8074,7 +8086,7 @@ function drawBikeGLB(R, B, G, st, Mb, Msh) {
   R.pass('opaque');
   R.setLamp(st.lampW === undefined ? (window.__r3hl === false ? .12 : 1) : st.lampW, st.lampR === undefined ? .28 + 3.8 * (st.brake || 0) : st.lampR);     /* tail lamp dim, bright while braking (st.lampW / st.lampR override) */
   D(L.body, Mb); if (st.mirrors !== false) D(L.mirrors, Mb); D(L.manifold, Mb); D(L.muffler, Mb);
-  if (st.plate !== false && G.plate) { R.draw(G.plate.mesh, Mb, null, G.plate.tex, 1); R.draw(G.plate.arm.mesh, Mb, null, null, 1); if (L.tailPlate) D(L.tailPlate, Mb); }
+  if (st.plate !== false && G.plate) { R.draw(G.plate.mesh, Mb, null, G.plate.tex, 1); R.draw(G.plate.arm.mesh, Mb, null, null, 1); }
   M4.copy(_GA, Mb); M4.trans(_GA, P.axleR[0], P.axleR[1], P.axleR[2]); M4.rotX(_GA, -st.spinR); M4.trans(_GA, -P.axleR[0], -P.axleR[1], -P.axleR[2]);
   D(L.wheelR, _GA); D(L.tyreR, _GA);
   /* steering assembly: turn about the fitted steering axis; _GS is the bike-local matrix (the rider's hands ride on it), _GC the world one */
@@ -8082,7 +8094,9 @@ function drawBikeGLB(R, B, G, st, Mb, Msh) {
   M4.mul(_GC, Mb, _GS);
   D(L.front, _GC);
   M4.copy(_GA, _GC); M4.trans(_GA, P.axleF[0], P.axleF[1], P.axleF[2]); M4.rotX(_GA, -st.spinF); M4.trans(_GA, -P.axleF[0], -P.axleF[1], -P.axleF[2]);
-  D(L.wheelF, _GA); D(L.tyreF, _GA);
+  // The source GLB rotor reads as a filled plate; use the procedural ring-rotor/spoke assembly instead.
+  if(B&&B.wF&&B.wF.spin) R.draw(B.wF.spin,_GA); else D(L.wheelF,_GA);
+  D(L.tyreF, _GA);
   if (st.rider && B) poseRider(R, B, st, Mb, _GS);
   if (L.display && L.display.mesh) R.draw(L.display.mesh, Mb, null, st.dashTex || L.display.tex || null, 1);   /* the TFT: the live dash canvas (st.dashTex) is the display part's texture (planar UVs) */
   R.pass('trans');
@@ -8570,6 +8584,13 @@ body.pxbg-tab #pxBgBtn,body.pxbg-force #pxBgBtn{display:block}
 #pxBgDlg .note{color:var(--mute,#8b97a3);font-size:12px;margin:4px 0}
 body.pxbg-on{background:transparent!important}
 html.hud #pxBgBtn{display:none!important}
+@media (max-width:900px) and (orientation:portrait), (pointer:coarse) and (max-width:600px) and (orientation:portrait){
+  #pxBgBtn{
+    right:12px;
+    bottom:calc(var(--portraitDeckH,224px) + env(safe-area-inset-bottom,0px) + 10px);
+    z-index:19;
+  }
+}
 </style>
 <script>
 /* PXBG — custom background (picture or animated GIF) behind the tuning pages; stored in IndexedDB, settings in localStorage */
@@ -9202,10 +9223,9 @@ function riderMassEffect(){
   }
   function writeOwned(){
     try{
-      if (typeof OV==='undefined') return;
       const h = part('header'), r = part('fpr');
-      if (h.hdr) OV.exhaust.hdr = h.hdr; else if (state.sel.header==='oem') OV.exhaust.hdr = null;
-      if (r.pset) OV.fuel.p = r.pset; else if (state.sel.fpr==='oem') OV.fuel.p = null;
+      SHOP_OV.exhaust.hdr = (typeof h.hdr==='number' && Number.isFinite(h.hdr)) ? h.hdr : null;
+      SHOP_OV.fuel.p = (typeof r.pset==='number' && Number.isFinite(r.pset)) ? r.pset : null;
     }catch(e){}
   }
 
@@ -9494,7 +9514,19 @@ function riderMassEffect(){
   };
 
   /* ---------- logger ---------- */
-  const LOGN=1200; const log=[]; let rec=false, acc=0, lastKm=0, best=null, splits=[];
+  const LOGN=1200; const log=[]; let rec=false, acc=0;
+  let gpsActive=false, gpsLastOdo=null, gpsStartTime=null, gpsDistance=0, best=null, splits=[];
+  function showGpsStatus(lap){
+    const bestText=best===null?'-':best.toFixed(2);
+    $('#gxLapT').textContent = `สปลิต ${lap===null?'รอครบ 1 km':lap.toFixed(2)+' s'} · เบสต์ ${bestText} s · ${splits.length} ช่วง`;
+  }
+  function addGpsSplit(t){
+    const prev=splits.length?splits[splits.length-1]:gpsStartTime;
+    const lap=Number.isFinite(prev)?Math.max(0,t-prev):null;
+    splits.push(t);
+    if(lap!==null&&lap>0&&(best===null||lap<best))best=lap;
+    showGpsStatus(lap);
+  }
   const lc=$('#gxLogC'), lg=lc.getContext('2d');
   function sample(){
     if(typeof S==='undefined') return;
@@ -9524,15 +9556,23 @@ function riderMassEffect(){
       }
     }
     if(fx.gps && typeof S!=='undefined'){
-      const km=S.odo||0;
-      if(km-lastKm>=1 && lastKm>0){
-        const t=S.time;
-        splits.push(t);
-        const lap=splits.length>=2?splits[splits.length-1]-splits[splits.length-2]:null;
-        if(lap && (best==null||lap<best)) best=lap;
-        $('#gxLapT').textContent = `สปลิต ${(lap||0).toFixed(2)} s · เบสต์ ${best?best.toFixed(2):'-'} s · ${splits.length} ช่วง`;
+      const km=Number.isFinite(S.odo)?S.odo:0, t=Number.isFinite(S.time)?S.time:0;
+      if(!gpsActive){
+        gpsActive=true; gpsLastOdo=km; gpsStartTime=t; gpsDistance=0; best=null; splits=[];
+        showGpsStatus(null);
+      }else if(gpsLastOdo===null || km<gpsLastOdo){
+        // Odometer reset / simulator reset: re-arm from the new origin.
+        gpsLastOdo=km; gpsStartTime=t; gpsDistance=0; splits=[]; best=null; showGpsStatus(null);
+      }else{
+        gpsDistance+=Math.max(0,km-gpsLastOdo);
+        gpsLastOdo=km;
+        while(gpsDistance>=1){
+          gpsDistance-=1;
+          addGpsSplit(t);
+        }
       }
-      lastKm=km;
+    }else if(gpsActive){
+      gpsActive=false; gpsLastOdo=null; gpsStartTime=null; gpsDistance=0;
     }
   }, 50);
   $('#gxRec').onclick=()=>{ rec=!rec; $('#gxRec').textContent=rec?'หยุดบันทึก':'เริ่มบันทึก'; };
@@ -9542,11 +9582,21 @@ function riderMassEffect(){
     const blob=new Blob([head+'\n'+body],{type:'text/csv'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='r6-log.csv'; a.click();
   };
-  $('#gxLap').onclick=()=>{ lastKm=(typeof S!=='undefined'?S.odo:0)-1; };
+  $('#gxLap').onclick=()=>{
+    if(!fx.gps || typeof S==='undefined'){
+      $('#gxLapT').textContent='ติดตั้ง GPS แลปไทม์เมอร์ในหมวดไฟฟ้าก่อน';
+      return;
+    }
+    if(!gpsActive){
+      gpsActive=true; gpsLastOdo=Number.isFinite(S.odo)?S.odo:0; gpsStartTime=Number.isFinite(S.time)?S.time:0; gpsDistance=0; best=null; splits=[];
+    }
+    // Arm one manual marker; the logger consumes it on its next sample.
+    gpsDistance=Math.max(1,gpsDistance);
+  };
   $('#gxReset').onclick=()=>{
     for(const k of Object.keys(DB)) state.sel[k]=(DB[k].find(p=>p.id==='oem')||DB[k][0]).id;
     state.sl={pre:0,comp:0,reb:0,hf:0,hr:0};
-    try{ if(typeof OV!=='undefined'){ OV.fuel.p=null; OV.exhaust.hdr=null; } }catch(e){}
+    // Resetting workshop parts must not clear independent Manual overrides.
     commit();
   };
   $('#gxGoParts').onclick=()=>{ const b=document.querySelector('#tabs button[data-tab="parts"]'); if(b) b.click(); };
