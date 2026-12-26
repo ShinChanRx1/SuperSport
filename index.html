@@ -1370,6 +1370,11 @@ html.hud body:not(.menuOpen) *{-webkit-backdrop-filter:none!important;backdrop-f
 .gfxSeg button{flex:1 1 0;min-height:44px}
 .gfxSeg button[aria-pressed="true"]{background:#15506f;border-color:#52c4ff;color:#fff}
 .gfxSub{margin:6px 0 0;color:#9fb0bf;font-size:13px;line-height:1.45}
+.gfxWrap{flex-wrap:wrap}.gfxSeg.gfxWrap button{flex:1 1 30%}
+.gfxRow{display:flex;align-items:center;gap:8px;margin:6px 0;color:#e8f1f8;font-size:13px}
+.gfxRow>span{flex:1 1 0;line-height:1.3}
+.gfxRow .gfxSeg{flex:1.3 1 0}
+.gfxRow .gfxSeg button{min-height:40px;padding:4px 6px}
 html.perf-base .pad,html.perf-base .mid button,html.perf-base .hudRow button,
 html.perf-mid .pad,html.perf-mid .mid button,html.perf-mid .hudRow button,
 html.perf-high .pad,html.perf-high .mid button,html.perf-high .hudRow button{
@@ -6051,10 +6056,12 @@ function uploadMesh(gl, parts, keep) {
 /* ---------- shaders ---------- */
 const VS_MAIN = `
 attribute vec3 aPos;attribute vec3 aNrm;attribute vec3 aCol;attribute vec2 aUV;attribute float aMat;
-uniform mat4 uMV;uniform mat4 uP;
+uniform mat4 uMV;uniform mat4 uP;uniform float uSwayT,uWind;
 varying vec3 vCol;varying vec3 vN;varying vec3 vPV;varying vec2 vUV;varying float vMat;varying vec3 vObj;
 void main(){
-  vec4 p=uMV*vec4(aPos,1.0);
+  vec3 q=aPos;
+  if(aMat>11.5&&aMat<12.5){float ph=aPos.x*0.21+aPos.z*0.17;float a=uWind*(sin(uSwayT*1.7+ph)+0.45*sin(uSwayT*4.1+ph*2.3+aPos.y*0.8));q.x+=a*0.07;q.z+=a*0.045;}
+  vec4 p=uMV*vec4(q,1.0);
   vPV=p.xyz;vN=(uMV*vec4(aNrm,0.0)).xyz;vCol=aCol;vUV=aUV;vMat=aMat;vObj=aPos;
   gl_Position=uP*p;
 }`;
@@ -6071,7 +6078,9 @@ uniform sampler2D uTex;uniform sampler2D uNoise;
 uniform vec3 uSun,uUp,uSunC,uSkyC,uGndC,uFogC,uZen,uHor;
 uniform float uFogD,uAlpha,uWet,uExp,uNoiseQ,uDet,uLux;uniform vec2 uLamp;
 uniform vec4 uHB;uniform vec3 uHP0,uHP1,uHD,uHU,uHR;
+uniform vec4 uFogH;uniform mat3 uCR;uniform vec3 uCamW;uniform float uRain,uWTime;
 #ifdef SHADOW
+uniform sampler2D uSh2;uniform mat3 uLSR2;uniform vec3 uLSt2;uniform vec4 uShP2;uniform float uSh2On;
 uniform sampler2D uSh;uniform mat3 uLSR;uniform vec3 uLSt;uniform vec4 uShP;uniform float uShOn,uShQ;
 float unpackD(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
 float shadowAt(vec3 pv,float ndl){
@@ -6088,6 +6097,17 @@ float shadowAt(vec3 pv,float ndl){
     s=(s+step(dz-bias,unpackD(texture2D(uSh,uv+o1)))+step(dz-bias,unpackD(texture2D(uSh,uv-o1)))+step(dz-bias,unpackD(texture2D(uSh,uv+o2)))+step(dz-bias,unpackD(texture2D(uSh,uv-o2))))*0.2;
   }
   return mix(1.0,s,edge);
+}
+/* far (scenery) shadow map: percentage-closer filtering with bilinear weights (NVIDIA GPU Gems ch.11) */
+float unpk(vec2 uv){return dot(texture2D(uSh2,uv),vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}
+float shadowFar(vec3 pv,float ndl){
+  vec3 pl=uLSR2*pv+uLSt2;vec2 uv=pl.xy*uShP2.x+0.5;vec2 e=min(uv,1.0-uv);
+  float edge=smoothstep(0.0,0.08,min(e.x,e.y));
+  if(edge<=0.0)return 1.0;
+  float dz=(-pl.z-uShP2.z)*uShP2.y-(0.0012+0.0034*(1.0-ndl));
+  vec2 t=uv/uShP2.w-0.5;vec2 f=fract(t);vec2 b=(floor(t)+0.5)*uShP2.w;
+  float s00=step(dz,unpk(b)),s10=step(dz,unpk(b+vec2(uShP2.w,0.0))),s01=step(dz,unpk(b+vec2(0.0,uShP2.w))),s11=step(dz,unpk(b+vec2(uShP2.w)));
+  return mix(1.0,mix(mix(s00,s10,f.x),mix(s01,s11,f.x),f.y),edge);
 }
 #endif
 const float PI=3.14159265;
@@ -6153,6 +6173,20 @@ void main(){
   else if(isM(m,11.0)){rough=0.035;metal=1.0;}          /* mirror glass: near-perfect reflector of the sky/ground environment */
   rough=mix(rough,min(rough+0.14,0.96),rov);            /* RoV: simpler, more matte */
   rough=mix(rough,rough*0.78,gens);                     /* Genshin: cleaner gloss on paint and hair */
+  if(!road)rough*=1.0-0.3*uWet;                         /* wet surfaces are glossier */
+#ifdef NOISE
+  if(road&&uRain>0.0){                                  /* expanding rings where drops hit the road */
+    float near=1.0-smoothstep(8.0,18.0,length(vPV));
+    if(near>0.0){
+      vec2 g=vObj.xz*3.2;vec2 id=floor(g),cf=fract(g)-0.5;
+      float h=fract(sin(dot(mod(id,97.0),vec2(12.9898,78.233)))*43758.5453);
+      vec2 c=cf-(vec2(h,fract(h*91.7))-0.5)*0.4;float ph=fract(uWTime*1.6+h*7.0),r=length(c);
+      float ring=sin((r-ph*0.45)*42.0)*smoothstep(0.09,0.0,abs(r-ph*0.45))*(1.0-ph)*near*uRain;
+      vec2 gr=c/(r+0.001)*ring*0.55;
+      n=normalize(n+(vec3(1.0,0.0,0.0)*uCR)*gr.x+(vec3(0.0,0.0,1.0)*uCR)*gr.y);
+    }
+  }
+#endif
   vec3 V=normalize(-vPV);
   vec3 col;float feG=0.0;
   if(isM(m,3.0)){col=alb*(2.4*(alb.r>1.6*alb.b?uLamp.y:uLamp.x));}   /* lamps: uLamp = (white/DRL scale, red tail/brake scale), 1 = unchanged */
@@ -6162,6 +6196,7 @@ void main(){
     float sh=1.0;
 #ifdef SHADOW
     if(uShOn>0.5&&NdL>0.0)sh=shadowAt(vPV,NdL);
+    if(uSh2On>0.5&&NdL>0.0)sh=min(sh,shadowFar(vPV,NdL));
 #endif
     vec3 kd=alb*(1.0-metal);vec3 F0=mix(vec3(0.04),alb,metal);
     vec3 amb=mix(uGndC,uSkyC,dot(n,uUp)*0.5+0.5);
@@ -6203,7 +6238,20 @@ void main(){
   f*=1.0-rov*0.45;                                      /* RoV stays clear; Genshin keeps the air */
   float sg0=max(dot(-V,uSun),0.0),sg2=sg0*sg0;float sg=sg2*sg2*sg2;
   vec3 fogC=mix(uFogC,mix(uFogC,uZen,0.30),gens);
-  col=mix(col,fogC*(1.0+0.7*sg),f);
+  vec3 fogL=fogC*(1.0+0.7*sg);
+  if(uFogH.w>0.5){                                      /* height fog: analytic integral of density a*exp(-b*height) along the view ray (I. Quilez), drifting patches, forward scattering of sunlight */
+    float dist=length(vPV);float bdy=clamp(uFogH.y*dot(vPV,uUp),-6.0,60.0);
+    float k=abs(bdy)<0.002?1.0:(1.0-exp(-bdy))/bdy;
+    float od=uFogH.x*exp(-clamp(uFogH.y*uFogH.z,-3.0,30.0))*dist*k;
+    vec3 wp=uCamW+uCR*vPV*0.6;
+    float pn=texture2D(uNoise,wp.xz*0.012+vec2(uWTime*0.006,uWTime*0.0025)).r;
+    od*=0.3+1.4*pn;
+    float fh=1.0-exp(-od);
+    float cs=dot(-V,uSun);float hg=0.64/pow(1.36-1.2*cs,1.5);   /* Henyey-Greenstein, g = 0.6 */
+    fogL+=uSunC*(0.016*hg*fh*(1.0-uRain));
+    f=1.0-(1.0-f)*(1.0-fh);
+  }
+  col=mix(col,fogL,f);
   float luma=dot(col,vec3(0.2126,0.7152,0.0722));
   col=mix(vec3(luma),col,1.0+rov*0.16+gens*0.26);
   col=aces(col*uExp*(1.0+rov*0.08+gens*0.06));
@@ -6218,7 +6266,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 vP;uniform mat3 uCR;uniform vec2 uTan;uniform vec3 uSunW,uZen,uHor,uFogC;uniform float uTime,uCloud,uExp,uNight,uFast,uLux;uniform sampler2D uNoise;
+varying vec2 vP;uniform mat3 uCR;uniform vec2 uTan;uniform vec3 uSunW,uZen,uHor,uFogC;uniform float uTime,uCloud,uExp,uNight,uFast,uLux,uSkyFog;uniform sampler2D uNoise;
 /* cloud density = ONE fetch of the pre-built 4-octave fbm texture (the same one the road uses): ~10x cheaper than 4 octaves of sin-hash value noise, mip-mapped
    (no shimmer at the horizon) and bit-identical on every GPU - the old fract(sin(..)) hash depends on the GPU's sin() precision, so clouds differed between phones */
 float cloudN(vec2 p){return texture2D(uNoise,p*0.25).r-0.045;}
@@ -6256,11 +6304,12 @@ void main(){
     float lit=(1.7+0.9*sd)*(1.0-0.95*uNight)+uNight*(0.06+0.5*pow(sd,6.0));
     col=mix(col,vec3(1.0,0.99,0.97)*lit,c*0.85*smoothstep(0.0,0.2,y));
   }
+  col=mix(col,uFogC,uSkyFog*(1.0-0.55*smoothstep(0.0,0.55,y)));
   col=aces(col*uExp);
   gl_FragColor=vec4(pow(col,vec3(0.4545)),1.0);
 }`;
 /* shadow map: depth of the casters seen from the sun, packed into RGBA8 (works everywhere, no depth-texture extension needed) */
-const VS_SH = `attribute vec3 aPos;uniform mat4 uMV;uniform mat4 uP;void main(){gl_Position=uP*(uMV*vec4(aPos,1.0));}`;
+const VS_SH = `attribute vec3 aPos;attribute float aMat;uniform mat4 uMV;uniform mat4 uP;void main(){gl_Position=aMat>12.5&&aMat<13.5?vec4(2.0,2.0,2.0,1.0):uP*(uMV*vec4(aPos,1.0));}`;
 const FS_SH = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -6278,7 +6327,7 @@ function createRenderer(canvas, opt) {
   try { gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs); } catch (e) { gl = null; }
   if (!gl) { createRenderer.err = 'เบราว์เซอร์ไม่ให้สร้าง WebGL context'; return null; }
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s)); return s; };
-  const UNAMES = ['uMV', 'uP', 'uSun', 'uUp', 'uSunC', 'uSkyC', 'uGndC', 'uFogC', 'uZen', 'uHor', 'uFogD', 'uAlpha', 'uWet', 'uExp', 'uNoiseQ', 'uDet', 'uLux', 'uLamp', 'uTex', 'uNoise', 'uSh', 'uLSR', 'uLSt', 'uShP', 'uShOn', 'uShQ', 'uCR', 'uTan', 'uSunW', 'uTime', 'uCloud', 'uOct', 'uHB', 'uHP0', 'uHP1', 'uHD', 'uHU', 'uHR', 'uNight', 'uFast'];
+  const UNAMES = ['uMV', 'uP', 'uSun', 'uUp', 'uSunC', 'uSkyC', 'uGndC', 'uFogC', 'uZen', 'uHor', 'uFogD', 'uAlpha', 'uWet', 'uExp', 'uNoiseQ', 'uDet', 'uLux', 'uLamp', 'uTex', 'uNoise', 'uSh', 'uLSR', 'uLSt', 'uShP', 'uShOn', 'uShQ', 'uCR', 'uTan', 'uSunW', 'uTime', 'uCloud', 'uOct', 'uHB', 'uHP0', 'uHP1', 'uHD', 'uHU', 'uHR', 'uNight', 'uFast', 'uFogH', 'uCamW', 'uSh2', 'uLSR2', 'uLSt2', 'uShP2', 'uSh2On', 'uRain', 'uWTime', 'uWind', 'uSkyFog', 'uSwayT'];
   const prog = (vs, fs, binds) => {
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
     binds.forEach((b, i) => gl.bindAttribLocation(p, i, b)); gl.linkProgram(p);
@@ -6295,7 +6344,7 @@ function createRenderer(canvas, opt) {
      gnd = with the noise-texture detail (asphalt grain, grass patches), lit = "lite", without those 2-3 texture fetches per pixel (bike, rider, props).
      Shadow softness and the noise detail level are uniforms (uShQ, uNoiseQ), not shader variants. */
   const getMain = lite => prog(VS_MAIN, '#define SHADOW\n' + (lite ? '' : '#define NOISE\n') + FS_MAIN, ATTR);
-  try { sky = prog(VS_SKY, FS_SKY, ['aP']); shp = prog(VS_SH, FS_SH, ['aPos']); gnd = getMain(false); lit = getMain(true); } catch (e) { console.error('[R3D] ' + e.message); createRenderer.err = 'คอมไพล์ชเดอร์ไม่ผ่าน: ' + e.message; return null; }
+  try { sky = prog(VS_SKY, FS_SKY, ['aP']); shp = prog(VS_SH, FS_SH, ATTR); gnd = getMain(false); lit = getMain(true); } catch (e) { console.error('[R3D] ' + e.message); createRenderer.err = 'คอมไพล์ชเดอร์ไม่ผ่าน: ' + e.message; return null; }
   const R = { gl, canvas, sky, mvF: new Float32Array(16), pF: new Float32Array(16), draws: 0, tris: 0, W: 1, H: 1, q: opt.quality === undefined ? 2 : opt.quality, detail: opt.quality === undefined ? 2 : opt.quality, light: opt.quality === undefined ? 2 : opt.quality };
   R.cur = gnd; R.curLite = lit; R.main = gnd; R._act = null; R._tex = null; R.lamp = [1, 1]; R.liteBuild = false; R.vao = !!VAO;
   const skyBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -6345,62 +6394,260 @@ function createRenderer(canvas, opt) {
   /* begin the shadow pass: light looks from c + sunW*2r towards c, orthographic box of half-size r. Draw casters with R.draw, then call R.shadowEnd(). */
   R.shadowBegin = function (c, r, sunW) {
     if (!SH.fb || R.light === 0) { SH.valid = false; return false; }
+    return lightPass(SH.fb, SH.size, c, r, sunW);
+  };
+  function lightPass(fb, size, c, r, sunW) {
     const f = [-sunW[0], -sunW[1], -sunW[2]]; let up = Math.abs(f[1]) > .98 ? [1, 0, 0] : [0, 1, 0];
     let rx = f[1] * up[2] - f[2] * up[1], ry = f[2] * up[0] - f[0] * up[2], rz = f[0] * up[1] - f[1] * up[0]; const rl = Math.hypot(rx, ry, rz); rx /= rl; ry /= rl; rz /= rl;
     const ux = ry * f[2] - rz * f[1], uy = rz * f[0] - rx * f[2], uz = rx * f[1] - ry * f[0];
     SH.Lm.set([rx, ry, rz, ux, uy, uz, -f[0], -f[1], -f[2]]);
     SH.CL = [c[0] + sunW[0] * 2 * r, c[1] + sunW[1] * 2 * r, c[2] + sunW[2] * 2 * r]; SH.r = r; SH.near = 0.5 * r; SH.far = 3.5 * r;
     const P = SH.P; P.fill(0); P[0] = 1 / r; P[5] = 1 / r; P[10] = -2 / (SH.far - SH.near); P[14] = -(SH.far + SH.near) / (SH.far - SH.near); P[15] = 1;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, SH.fb); gl.viewport(0, 0, SH.size, SH.size); gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, size, size); gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(1, 1, 1, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(shp.p); R._act = shp; gl.uniformMatrix4fv(shp.u.uP, false, P);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW); if (R.noCull) gl.disable(gl.CULL_FACE);
     for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i);
     SH.active = true; SH.skip = false; return true;
+  }
+  /* second, larger shadow map for trees, poles, rails and terrain. Scenery does not move, so it is redrawn only when the rider has moved on or the sun changed */
+  const FAR = R.far = { fb: null, tex: null, rb: null, size: 0, valid: false, key: '', Lm: new Float64Array(9), CL: [0, 0, 0], r: 40, near: 20, far: 140 };
+  R.farSetup = function (size) {
+    if (size === FAR.size) return;
+    if (FAR.fb) { gl.deleteFramebuffer(FAR.fb); gl.deleteTexture(FAR.tex); gl.deleteRenderbuffer(FAR.rb); }
+    FAR.fb = FAR.tex = FAR.rb = null; FAR.size = 0; FAR.valid = false; FAR.key = ''; R._tex = null;
+    if (!size) return;
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size);
+    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!ok) { gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.deleteRenderbuffer(rb); return; }
+    FAR.fb = fb; FAR.tex = t; FAR.rb = rb; FAR.size = size;
   };
+  R.farBegin = function (c, r, sunW) {
+    if (!FAR.fb) return false;
+    lightPass(FAR.fb, FAR.size, c, r, sunW); FAR.Lm.set(SH.Lm); FAR.CL = SH.CL.slice(); FAR.r = SH.r; FAR.near = SH.near; FAR.far = SH.far;
+    gl.disable(gl.CULL_FACE); return true;
+  };
+  R.farEnd = function () { const was = SH.valid; R.shadowEnd(); SH.valid = was; FAR.valid = true; };
   R.shadowEnd = function () {
     if (!SH.active) return; SH.active = false; SH.skip = false; SH.valid = true;
     R._act = null; gl.bindFramebuffer(gl.FRAMEBUFFER, R._fxOn ? R._fxFB : null); const v = R.vp; gl.viewport(v.x, v.y, v.w, v.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(v.x, v.y, v.w, v.h);
   };
-  /* mid/high draw into a texture, then a short edge pass: 720p / 1080p with the stair-steps on Miku and the R6 blended out */
+  /* ===== post processing: the scene is drawn into a texture, then: glow + light shafts (quarter size), and one final pass with
+     ambient occlusion, FXAA anti-aliasing, visor droplets and colour grading ===== */
   const FXVS = 'attribute vec2 aP;varying vec2 vUV;void main(){vUV=aP*0.5+0.5;gl_Position=vec4(aP,0.0,1.0);}';
-  const FXFS = 'precision mediump float;uniform sampler2D uTex;uniform vec2 uInv;uniform float uStr;uniform float uSharp;varying vec2 vUV;void main(){vec3 c=texture2D(uTex,vUV).rgb;vec3 n=texture2D(uTex,vUV+vec2(0.0,uInv.y)).rgb;vec3 s=texture2D(uTex,vUV-vec2(0.0,uInv.y)).rgb;vec3 e=texture2D(uTex,vUV+vec2(uInv.x,0.0)).rgb;vec3 w=texture2D(uTex,vUV-vec2(uInv.x,0.0)).rgb;float lx=dot(w-e,vec3(0.299,0.587,0.114));float ly=dot(n-s,vec3(0.299,0.587,0.114));float edge=abs(lx)+abs(ly);vec2 dir=vec2(lx,ly);float dl=length(dir);dir=dl>0.0008?dir/dl:vec2(0.0);vec3 bl=(texture2D(uTex,vUV+dir*uInv*1.5).rgb+texture2D(uTex,vUV-dir*uInv*1.5).rgb)*0.5;vec3 sh=c*(1.0+0.42*uSharp)-(n+s+e+w)*(0.105*uSharp);gl_FragColor=vec4(mix(sh,bl,smoothstep(0.025,0.18,edge)*uStr),1.0);}';
-  let fxP = null; try { fxP = prog(FXVS, FXFS, ['aP']); } catch (e) { fxP = null; }
-  const FX = { fb: null, tex: null, rb: null, w: 0, h: 0 };
-  R._fxOn = false; R._fxFB = null;
-  function fxFree() { if (FX.fb) { gl.deleteFramebuffer(FX.fb); gl.deleteTexture(FX.tex); gl.deleteRenderbuffer(FX.rb); } FX.fb = FX.tex = FX.rb = null; FX.w = FX.h = 0; R._fxFB = null; }
+  const HP = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 vUV;uniform sampler2D uTex;uniform vec2 uInv;\n';
+  const DEPTHU = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nuniform highp sampler2D uDepth;\n#else\nuniform sampler2D uDepth;\n#endif\n';
+  const FS_BRIGHT = HP + DEPTHU + `uniform float uHasD;
+void main(){
+  vec3 c=(texture2D(uTex,vUV+uInv*vec2(-1.0,-1.0)).rgb+texture2D(uTex,vUV+uInv*vec2(1.0,-1.0)).rgb+texture2D(uTex,vUV+uInv*vec2(-1.0,1.0)).rgb+texture2D(uTex,vUV+uInv).rgb)*0.25;
+  float l=dot(c,vec3(0.299,0.587,0.114));
+  float sky=uHasD>0.5?step(0.99999,texture2D(uDepth,vUV).r):0.0;
+  float hot=max(c.r,max(c.g,c.b));
+  gl_FragColor=vec4(c*smoothstep(0.86,1.0,max(l,hot*0.92))*(1.0-0.6*sky),sky*smoothstep(0.62,1.0,l));
+}`;
+  const FS_BLUR = HP + `uniform vec2 uDir;
+void main(){
+  vec4 s=texture2D(uTex,vUV)*0.227;
+  s+=(texture2D(uTex,vUV+uDir*1.385)+texture2D(uTex,vUV-uDir*1.385))*0.316;
+  s+=(texture2D(uTex,vUV+uDir*3.231)+texture2D(uTex,vUV-uDir*3.231))*0.070;
+  gl_FragColor=s;
+}`;
+  /* light shafts: radial accumulation towards the sun (K. Mitchell, GPU Gems 3 ch.13) */
+  const FS_RAYS = HP + `uniform vec2 uSunUV;uniform vec3 uSunCol;uniform float uAsp;
+void main(){
+  vec4 base=texture2D(uTex,vUV);
+  vec3 col=base.rgb*0.75;
+  float k=1.0-smoothstep(0.15,1.1,length((uSunUV-vUV)*vec2(uAsp,1.0)));
+  if(k>0.0&&uSunCol.r+uSunCol.g>0.001){
+    vec2 st=(uSunUV-vUV)*(0.9/24.0);vec2 p=vUV;float w=1.0,a=0.0;
+    for(int i=0;i<24;i++){p+=st;a+=texture2D(uTex,p).a*w;w*=0.94;}
+    col+=uSunCol*(a/12.0)*k;
+  }
+  gl_FragColor=vec4(col,1.0);
+}`;
+  const FS_FINAL = HP + DEPTHU + `uniform sampler2D uGlow;
+uniform float uAA,uSharp,uAO,uGlowOn,uGrade,uCon,uSat,uVig,uDrops,uTime,uAsp;uniform vec2 uAOk;uniform vec3 uLo,uHi;
+float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
+float invD(vec2 uv){return 1.0-texture2D(uDepth,uv).r;}
+float hsh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+/* ambient occlusion from depth only: 1-depth is proportional to 1/distance, which is linear across any flat surface, so the average of two opposite
+   samples equals the centre on a plane (no self shadowing) and is nearer than the centre only inside a crease or at a contact */
+float occl(vec2 uv){
+  float w=invD(uv);if(w<=0.00001)return 1.0;
+  float z=uAOk.x/w;if(z>45.0)return 1.0;
+  float rad=clamp(uAOk.y/z,3.0,20.0);float o=0.0;
+  /* depth change per pixel of the surface itself. Road markings are drawn with a slope-scaled depth offset, so a step of a few pixels' slope is not a crease */
+  float sx=min(abs(invD(uv+vec2(uInv.x,0.0))-w),abs(invD(uv-vec2(uInv.x,0.0))-w)),sy=min(abs(invD(uv+vec2(0.0,uInv.y))-w),abs(invD(uv-vec2(0.0,uInv.y))-w));
+  float tol=3.5*max(sx,sy);
+  float a=0.26;
+  for(int i=0;i<6;i++){
+    float rr=rad*(0.3+0.14*float(i));
+    vec2 d=floor(vec2(cos(a),sin(a))*rr+0.5)*uInv;a+=0.5236;
+    float wa=invD(uv+d),wb=invD(uv-d);
+    float dz=max(0.0,0.5*(wa+wb)-w-tol)/w*z;
+    /* a sample far in front of this pixel belongs to another object, not to a crease: ignoring it avoids faint copies of silhouettes */
+    float front=(max(wa,wb)-w-tol)/w*z;
+    o+=smoothstep(0.006,0.07,dz)*(1.0-smoothstep(0.12,0.35,front));
+  }
+  return clamp(1.0-o*0.13*(1.0-smoothstep(25.0,45.0,z)),0.45,1.0);
+}
+void main(){
+  vec2 uv=vUV;float shine=0.0;
+  if(uDrops>0.0){                                      /* drops on the visor / lens: each one bends the picture behind it */
+    vec2 p=vUV*vec2(uAsp,1.0)*9.0;vec2 id=floor(p),f=fract(p)-0.5;float h=hsh(id);
+    if(h<uDrops*0.42){
+      vec2 c=f-(vec2(hsh(id+3.1),hsh(id+7.7))-0.5)*0.6;float r=0.07+0.11*fract(h*57.0);
+      float k=smoothstep(r,r*0.55,length(c))*(1.0-fract(uTime*0.11+h*13.0));
+      uv-=c*k*0.11/vec2(uAsp,1.0);shine=k*smoothstep(0.0,r,-c.y+c.x*0.4)*0.22;
+    }
+  }
+  vec3 M=texture2D(uTex,uv).rgb;vec3 col=M;
+  if(uAA>0.5){                                         /* FXAA (after T. Lottes, NVIDIA) */
+    vec3 nw=texture2D(uTex,uv+uInv*vec2(-1.0,-1.0)).rgb,ne=texture2D(uTex,uv+uInv*vec2(1.0,-1.0)).rgb,sw=texture2D(uTex,uv+uInv*vec2(-1.0,1.0)).rgb,se=texture2D(uTex,uv+uInv).rgb;
+    float lm=lum(M),lnw=lum(nw),lne=lum(ne),lsw=lum(sw),lse=lum(se);
+    float mn=min(lm,min(min(lnw,lne),min(lsw,lse))),mx=max(lm,max(max(lnw,lne),max(lsw,lse)));
+    if(mx-mn<max(0.04,mx*0.125)){col=M*(1.0+4.0*uSharp)-(nw+ne+sw+se)*uSharp;}
+    else{
+      vec2 dir=vec2(-((lnw+lne)-(lsw+lse)),(lnw+lsw)-(lne+lse));
+      float red=max((lnw+lne+lsw+lse)*0.03125,0.0078125);
+      dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+red),-8.0,8.0)*uInv;
+      vec3 A=0.5*(texture2D(uTex,uv-dir*0.1667).rgb+texture2D(uTex,uv+dir*0.1667).rgb);
+      vec3 B=A*0.5+0.25*(texture2D(uTex,uv-dir*0.5).rgb+texture2D(uTex,uv+dir*0.5).rgb);
+      float lb=lum(B);col=(lb<mn||lb>mx)?A:B;
+    }
+  }
+  if(uAO>0.5)col*=occl(uv);
+  if(uGlowOn>0.5)col+=texture2D(uGlow,uv).rgb*0.55*(1.0-col*0.5);
+  col+=shine;
+  if(uGrade>0.5){
+    float l=lum(col);col=mix(vec3(l),col,uSat);col=(col-0.5)*uCon+0.5;
+    col+=uLo*(1.0-smoothstep(0.0,0.55,l))+uHi*smoothstep(0.45,1.0,l);
+    col*=1.0-uVig*smoothstep(0.35,0.95,length((vUV-0.5)*vec2(1.0,0.9))*1.25);
+  }
+  col+=(hsh(vUV*913.0)-0.5)/255.0;                     /* dither: no banding in fog and sky */
+  gl_FragColor=vec4(col,1.0);
+}`;
+  const mkP = fs => { try { return prog(FXVS, fs, ['aP']); } catch (e) { console.error('[R3D] fx: ' + e.message); return null; } };
+  const fxP = mkP(FS_FINAL), brP = mkP(FS_BRIGHT), blP = mkP(FS_BLUR), ryP = mkP(FS_RAYS);
+  const U_ = (p, n) => { const k = '_' + n; if (p[k] === undefined) p[k] = gl.getUniformLocation(p.p, n); return p[k]; };
+  const dtExt = gl.getExtension('WEBGL_depth_texture') || gl.getExtension('WEBKIT_WEBGL_depth_texture');
+  const FX = { fb: null, tex: null, rb: null, depth: null, q: null, w: 0, h: 0 };
+  R._fxOn = false; R._fxFB = null; R.fx = { aa: 0, ao: 0, glow: 0, grade: null, drops: 0 };
+  const colorTex = (w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  function fxFree() {
+    if (FX.fb) { gl.deleteFramebuffer(FX.fb); gl.deleteTexture(FX.tex); if (FX.rb) gl.deleteRenderbuffer(FX.rb); if (FX.depth) gl.deleteTexture(FX.depth); }
+    if (FX.q) for (const q of FX.q) { gl.deleteFramebuffer(q.fb); gl.deleteTexture(q.tex); }
+    FX.fb = FX.tex = FX.rb = FX.depth = FX.q = null; FX.w = FX.h = 0; R._fxFB = null;
+  }
   function fxMake(w, h) {
-    fxFree();
+    fxFree(); gl.activeTexture(gl.TEXTURE0); R._tex = null;
     try {
-      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
-      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
-      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (!ok) { gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.deleteRenderbuffer(rb); return false; }
-      FX.fb = fb; FX.tex = t; FX.rb = rb; FX.w = w; FX.h = h; R._fxFB = fb; return true;
+      const t = colorTex(w, h), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      let dt = null, rb = null;
+      if (dtExt) {                                     /* depth as a texture: needed by ambient occlusion and light shafts */
+        dt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dt, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, null, 0); gl.deleteTexture(dt); dt = null; }
+      }
+      if (!dt) { rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); }
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      const qw = Math.max(2, w >> 2), qh = Math.max(2, h >> 2);
+      const q = [0, 1].map(() => { const qt = colorTex(qw, qh), qf = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, qf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, qt, 0); return { fb: qf, tex: qt, w: qw, h: qh }; });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null);
+      FX.fb = fb; FX.tex = t; FX.rb = rb; FX.depth = dt; FX.q = q; FX.w = w; FX.h = h; R._fxFB = fb;
+      if (!ok) { fxFree(); return false; }
+      return true;
     } catch (e2) { return false; }
   }
   R.fxBind = function () { if (!fxP) return false; if ((FX.w !== R.W || FX.h !== R.H) && !fxMake(R.W, R.H)) return false; gl.bindFramebuffer(gl.FRAMEBUFFER, FX.fb); return true; };
+  const bindAt = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
   R.present = function () {
     if (!R._fxOn || !fxP || !FX.tex) return;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.W, R.H);
+    const X = R.fx, e = R.env, asp = R.W / R.H;
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-    if (VAO) VAO.bindVertexArrayOES(null); gl.useProgram(fxP.p); gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+    if (VAO) VAO.bindVertexArrayOES(null); gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
     for (let i = 0; i < 5; i++) gl.disableVertexAttribArray(i);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, FX.tex); R._tex = FX.tex;
-    gl.uniform1i(fxP.u.uTex, 0); gl.uniform2f(fxP.u.uInv, 1 / R.W, 1 / R.H);
-    const hi = R.detail >= 2; gl.uniform1f(fxP.u.uStr, hi ? 0.42 : 0.82); gl.uniform1f(fxP.u.uSharp, hi ? 1 : 0.12);
-    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(0); R._act = null; R._tex = null; R._fxOn = false;
+    for (let i = 1; i < 4; i++) bindAt(i, null);
+    const glow = X.glow && brP && blP && ryP;
+    const pass = (P, target, src) => { gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null); gl.viewport(0, 0, target ? target.w : R.W, target ? target.h : R.H); gl.useProgram(P.p); bindAt(0, src); gl.uniform1i(U_(P, 'uTex'), 0); };
+    if (glow) {
+      const [a, b] = FX.q;
+      pass(brP, a, FX.tex); gl.uniform2f(U_(brP, 'uInv'), 1 / R.W, 1 / R.H); bindAt(1, FX.depth || R.white); gl.uniform1i(U_(brP, 'uDepth'), 1); gl.uniform1f(U_(brP, 'uHasD'), FX.depth ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); bindAt(1, null);
+      pass(blP, b, a.tex); gl.uniform2f(U_(blP, 'uDir'), 1 / a.w, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      pass(blP, a, b.tex); gl.uniform2f(U_(blP, 'uDir'), 0, 1 / a.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      /* sun position on screen and how strong the shafts are */
+      const v = R.vr, s = e.sunW, sx = v[0] * s[0] + v[1] * s[1] + v[2] * s[2], sy = v[3] * s[0] + v[4] * s[1] + v[5] * s[2], sz = v[6] * s[0] + v[7] * s[1] + v[8] * s[2], ty = Math.tan(R.cam.fovy / 2);
+      let su = .5, sv = .5, str = 0;
+      if (-sz > .2) { su = sx / -sz / (ty * asp) * .5 + .5; sv = sy / -sz / ty * .5 + .5; str = Math.min(1, (-sz - .2) * 2) * (1 - (e.night || 0)) * Math.max(0, 1 - (e.cloud || 0) * 1.05) * .9; }
+      pass(ryP, b, a.tex); gl.uniform2f(U_(ryP, 'uSunUV'), su, sv); gl.uniform1f(U_(ryP, 'uAsp'), asp); gl.uniform3f(U_(ryP, 'uSunCol'), str, str * .82, str * .58); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    pass(fxP, null, FX.tex);
+    bindAt(1, FX.depth || R.white); bindAt(2, glow ? FX.q[1].tex : R.white);
+    gl.uniform1i(U_(fxP, 'uDepth'), 1); gl.uniform1i(U_(fxP, 'uGlow'), 2); gl.uniform2f(U_(fxP, 'uInv'), 1 / R.W, 1 / R.H);
+    gl.uniform1f(U_(fxP, 'uAA'), X.aa ? 1 : 0); gl.uniform1f(U_(fxP, 'uSharp'), R.detail >= 2 ? .11 : .03);
+    gl.uniform1f(U_(fxP, 'uAO'), X.ao && FX.depth ? 1 : 0); gl.uniform2f(U_(fxP, 'uAOk'), .12, .30 * R.H * .5 / Math.tan(R.cam.fovy / 2));
+    gl.uniform1f(U_(fxP, 'uGlowOn'), glow ? 1 : 0);
+    const g = X.grade; gl.uniform1f(U_(fxP, 'uGrade'), g ? 1 : 0);
+    if (g) { gl.uniform1f(U_(fxP, 'uCon'), g.con); gl.uniform1f(U_(fxP, 'uSat'), g.sat); gl.uniform1f(U_(fxP, 'uVig'), g.vig); gl.uniform3fv(U_(fxP, 'uLo'), g.lo); gl.uniform3fv(U_(fxP, 'uHi'), g.hi); }
+    gl.uniform1f(U_(fxP, 'uDrops'), X.drops || 0); gl.uniform1f(U_(fxP, 'uTime'), (e.time || 0) % 600); gl.uniform1f(U_(fxP, 'uAsp'), asp);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    /* leave no frame-buffer texture bound: the next frame draws into them */
+    for (let i = 3; i >= 0; i--) bindAt(i, null);
+    gl.disableVertexAttribArray(0); R._act = null; R._tex = null; R._fxOn = false;
+  };
+  /* ===== rain: streaks in a box that follows the camera. A drop falls at its terminal speed (about 6.5 m/s for a 2 mm drop, 9 m/s for 5 mm);
+     the streak is drawn along its velocity RELATIVE to the camera, so it slants more the faster you ride ===== */
+  let rn = null;
+  function rainInit() {
+    const N = 3200, v = new Float32Array(N * 4 * 5), ix = new Uint16Array(N * 6); let s = 12345; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < N; i++) { const x = rnd(), y = rnd(), z = rnd(); [[-1, 0], [1, 0], [1, 1], [-1, 1]].forEach((c, k) => v.set([x, y, z, c[0], c[1]], (i * 4 + k) * 5)); ix.set([0, 1, 2, 0, 2, 3].map(k => i * 4 + k), i * 6); }
+    const vb = gl.createBuffer(), ib = gl.createBuffer(); if (VAO) VAO.bindVertexArrayOES(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+    const P = prog(`attribute vec3 aSeed;attribute vec2 aC;uniform mat4 uP;uniform mat3 uCR;uniform vec3 uOff,uVrel;varying float vA;
+void main(){
+  vec3 box=vec3(16.0,10.0,16.0);vec3 p=mod(aSeed*box+uOff,box)-box*0.5;
+  vec3 side=normalize(cross(uVrel,p)+vec3(0.0001))*0.0042;
+  vec3 w=p-uVrel*(0.018*aC.y)+side*aC.x;
+  vA=(1.0-aC.y*0.7)*smoothstep(0.7,2.0,length(p))*(1.0-smoothstep(6.0,8.0,length(p.xz)));
+  gl_Position=uP*vec4(w*uCR,1.0);
+}`, 'precision mediump float;uniform vec3 uCol;varying float vA;void main(){gl_FragColor=vec4(uCol,vA*0.6);}', ['aSeed', 'aC']);
+    rn = { N, vb, ib, P, off: [0, 0, 0], prev: null, vel: [0, 0, 0] };
+  }
+  R.rain = function (env, amount, dt) {
+    if (!(amount > .01)) { if (rn) rn.prev = null; return; }
+    if (!rn) rainInit();
+    const c = R.cam, P = rn.P, fall = amount > .75 ? 9 : 6.5, wind = [1.2 * (env.wind || 0), -fall, .5 * (env.wind || 0)];
+    if (rn.prev && dt > 0) { const cv = [0, 1, 2].map(i => (c.pos[i] - rn.prev[i]) / dt); if (Math.hypot(...cv) < 130) rn.vel = cv; else rn.vel = [0, 0, 0]; }
+    rn.prev = [c.pos[0], c.pos[1], c.pos[2]];
+    const box = [16, 10, 16]; for (let i = 0; i < 3; i++) rn.off[i] = (rn.off[i] + wind[i] * dt) % box[i];
+    M4.persp(R._P, c.fovy, R.asp, .12, 1200); for (let i = 0; i < 16; i++) R.pF[i] = R._P[i];
+    if (VAO) VAO.bindVertexArrayOES(null); gl.useProgram(P.p);
+    for (let i = 0; i < 5; i++) gl.disableVertexAttribArray(i);
+    gl.bindBuffer(gl.ARRAY_BUFFER, rn.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rn.ib);
+    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    const md = (x, m) => ((x % m) + m) % m;
+    gl.uniformMatrix4fv(U_(P, 'uP'), false, R.pF); gl.uniformMatrix3fv(U_(P, 'uCR'), false, R._cr);
+    gl.uniform3f(U_(P, 'uOff'), md(rn.off[0] - c.pos[0], 16), md(rn.off[1] - c.pos[1], 10), md(rn.off[2] - c.pos[2], 16));
+    gl.uniform3f(U_(P, 'uVrel'), wind[0] - rn.vel[0], wind[1] - rn.vel[1], wind[2] - rn.vel[2]);
+    const f = env.fog, ex = env.exp || 1; gl.uniform3f(U_(P, 'uCol'), Math.min(1, f[0] * ex * .6 + .34), Math.min(1, f[1] * ex * .6 + .37), Math.min(1, f[2] * ex * .6 + .42));
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
+    gl.drawElements(gl.TRIANGLES, Math.floor(rn.N * Math.min(1, amount)) * 6, gl.UNSIGNED_SHORT, 0);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.disableVertexAttribArray(0); gl.disableVertexAttribArray(1); R._act = null;
+    if (!VAO) for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i);
   };
   /* per-frame state */
   R.begin = function (vp, cam, env) {
-    R._fxOn = R.detail >= 1 && R.fxBind();
+    const X = R.fx; R._fxOn = !!(X.aa || X.ao || X.glow || X.grade || X.drops > 0) && R.fxBind();
     if (!R._fxOn) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     R.vp = vp; R.cam = cam; R.env = env; R.draws = 0; R.tris = 0;
     gl.viewport(vp.x, vp.y, vp.w, vp.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(vp.x, vp.y, vp.w, vp.h);
@@ -6417,7 +6664,7 @@ function createRenderer(canvas, opt) {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const ty = Math.tan(c.fovy / 2), r3 = R._r3 || (R._r3 = new Float32Array(9)); for (let i = 0; i < 9; i++) r3[i] = c.rot[i];
     gl.uniformMatrix3fv(P.u.uCR, false, r3); gl.uniform2f(P.u.uTan, ty * R.asp, ty);
-    gl.uniform3fv(P.u.uSunW, e.sunW); gl.uniform3fv(P.u.uZen, e.zen); gl.uniform3fv(P.u.uHor, e.hor); gl.uniform3fv(P.u.uFogC, e.fog); gl.uniform1f(P.u.uTime, e.time); gl.uniform1f(P.u.uCloud, e.cloud || 0.3); gl.uniform1f(P.u.uExp, e.exp || 1); gl.uniform1f(P.u.uNight, e.night || 0); gl.uniform1f(P.u.uFast, (R.detail < 1 || R.fastSky) ? 1 : 0); gl.uniform1f(P.u.uLux, R.light | 0);
+    gl.uniform3fv(P.u.uSunW, e.sunW); gl.uniform3fv(P.u.uZen, e.zen); gl.uniform3fv(P.u.uHor, e.hor); gl.uniform3fv(P.u.uFogC, e.fog); gl.uniform1f(P.u.uTime, e.time); gl.uniform1f(P.u.uCloud, e.cloud || 0.3); gl.uniform1f(P.u.uExp, e.exp || 1); gl.uniform1f(P.u.uNight, e.night || 0); gl.uniform1f(P.u.uFast, (R.detail < 1 || R.fastSky) ? 1 : 0); gl.uniform1f(P.u.uLux, R.light | 0); gl.uniform1f(P.u.uSkyFog, e.skyFog || 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.noiseTex); gl.uniform1i(P.u.uNoise, 1); gl.activeTexture(gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(0); R._act = null;
   };
@@ -6437,6 +6684,16 @@ function createRenderer(canvas, opt) {
     if (VAO) VAO.bindVertexArrayOES(null);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.noiseTex);
     if (SH.valid) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, SH.tex); }
+    const farOn = FAR.valid && SH.valid; let A2 = null, u0 = 0, u1 = 0, u2 = 0;
+    if (farOn) {
+      const L = FAR.Lm; A2 = R._lsr2 || (R._lsr2 = new Float32Array(9));
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) A2[j * 3 + i] = L[i * 3] * v[j * 3] + L[i * 3 + 1] * v[j * 3 + 1] + L[i * 3 + 2] * v[j * 3 + 2];
+      const dx = c.pos[0] - FAR.CL[0], dy = c.pos[1] - FAR.CL[1], dz = c.pos[2] - FAR.CL[2];
+      u0 = L[0] * dx + L[1] * dy + L[2] * dz; u1 = L[3] * dx + L[4] * dy + L[5] * dz; u2 = L[6] * dx + L[7] * dy + L[8] * dz;
+    }
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, farOn ? FAR.tex : R.white);
+    const cr = R._cr || (R._cr = new Float32Array(9)); for (let i = 0; i < 9; i++) cr[i] = c.rot[i];
+    const md = x => ((x % 1000) + 1000) % 1000;
     for (let k = 0; k < (R.skn ? 3 : 2); k++) {
       const P = k === 2 ? R.skn : k ? lit : gnd, U = P.u; gl.useProgram(P.p);
       gl.uniformMatrix4fv(U.uP, false, R.pF);
@@ -6450,6 +6707,11 @@ function createRenderer(canvas, opt) {
         gl.uniformMatrix3fv(U.uLSR, false, A); gl.uniform3f(U.uLSt, t0, t1, t2);
         gl.uniform4f(U.uShP, 0.5 / SH.r, 1 / (SH.far - SH.near), SH.near, 1 / SH.size); gl.uniform1f(U.uShOn, 1); gl.uniform1i(U.uSh, 2); gl.uniform1f(U.uShQ, litLv >= 2 ? 2 : 1);
       } else gl.uniform1f(U.uShOn, 0);
+      gl.uniform1i(U.uSh2, 3); gl.uniform1f(U.uSh2On, farOn ? 1 : 0);
+      if (farOn) { gl.uniformMatrix3fv(U.uLSR2, false, A2); gl.uniform3f(U.uLSt2, u0, u1, u2); gl.uniform4f(U.uShP2, 0.5 / FAR.r, 1 / (FAR.far - FAR.near), FAR.near, 1 / FAR.size); }
+      gl.uniformMatrix3fv(U.uCR, false, cr); gl.uniform3f(U.uCamW, md(c.pos[0]), c.pos[1], md(c.pos[2]));
+      const fh = e.fogH; if (fh) gl.uniform4f(U.uFogH, fh[0], fh[1], c.pos[1] - fh[2], 1); else gl.uniform4f(U.uFogH, 0, 0, 0, 0);
+      gl.uniform1f(U.uRain, e.rain || 0); gl.uniform1f(U.uWTime, (e.time || 0) % 3600); gl.uniform1f(U.uWind, e.wind || 0); gl.uniform1f(U.uSwayT, (e.time || 0) % 3600);
     }
     gl.activeTexture(gl.TEXTURE0); R._tex = null; R._act = lit;
     if (!VAO) for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i);
@@ -7432,10 +7694,10 @@ function createWorld(R, opt) {
         const hgt = 9 + rr2 * 13, rad = 1.6 + rr3 * 1.5, far = a > 38 || Q === 0;
         if (rr < .18 && !far) {                                       /* broad-leaf */
           A.mat = 8; A.col = C.trunk; prim(A, () => A.push().tr(lx, ly + 1.6, lz).cyl(.12, .22, 3.6, 5, false).pop());
-          A.mat = 0; A.col = jit(rr3 < .5 ? C.leaf : C.leaf2, .35, rr2); prim(A, () => A.push().tr(lx, ly + 5.2 + rr2 * 1.5, lz).sc(1, .8, 1).sphere(2.4 + rr3, 8, 6).pop());
+          A.mat = 12; A.col = jit(rr3 < .5 ? C.leaf : C.leaf2, .35, rr2); prim(A, () => A.push().tr(lx, ly + 5.2 + rr2 * 1.5, lz).sc(1, .8, 1).sphere(2.4 + rr3, 8, 6).pop());
         } else {
           A.mat = 8; if (!far) { A.col = C.trunk; prim(A, () => A.push().tr(lx, ly + 1.4, lz).cyl(.1, .24, 3.2, 5, false).pop()); }
-          A.mat = 0; const cb = jit(C.sugi, .45, rr2), ct = jit(C.sugi2, .4, rr3), tiers = far ? 1 : Q >= 2 ? 4 : 2, seg = far ? 6 : (Q >= 2 ? 10 : 8);
+          A.mat = 12; const cb = jit(C.sugi, .45, rr2), ct = jit(C.sugi2, .4, rr3), tiers = far ? 1 : Q >= 2 ? 4 : 2, seg = far ? 6 : (Q >= 2 ? 10 : 8);
           for (let k = 0; k < tiers; k++) { const f = k / tiers; cone(A, lx, ly + 2.2 + f * (hgt - 2.6) * .78, lz, rad * (1 - f * .32) * (tiers === 1 ? 1.1 : 1), (hgt - 2.2) * (tiers === 1 ? 1 : .46), seg, shade(cb, .62 + .38 * (1 - f)), ct, t * 7 + k); }
         }
         if (t % 6 === 5) yield;
@@ -7450,7 +7712,7 @@ function createWorld(R, opt) {
       A.col = shade(C.pole, .8); A.push().tr(p0[0] - ax, p0[1] - ay + top, p0[2] - az).ry(-h0).box(.1, .1, 2.0).pop();
       for (let w = -1; w <= 1; w++) {
         const pts = []; for (let u = 0; u <= 6; u++) { const f = u / 6, hh = mix(h0, h1, f); pts.push([mix(p0[0], p1[0], f) - ax + Math.cos(hh) * w * .8, mix(p0[1], p1[1], f) - ay + top + .1 - 1.1 * 4 * f * (1 - f), mix(p0[2], p1[2], f) - az + Math.sin(hh) * w * .8]); }
-        A.mat = 0; A.col = [.02, .02, .02]; prim(A, () => A.tube(pts, .012, 3, false));
+        A.mat = 13; A.col = [.02, .02, .02]; prim(A, () => A.tube(pts, .012, 3, false));
       }
     }
 
@@ -7582,6 +7844,9 @@ function createWorld(R, opt) {
   };
   /* quality change: the existing chunks stay (no hole in the road) and are replaced one by one, nearest first */
   W.setQuality = q => { q = Math.max(0, Math.min(2, q | 0)); if (q === Q) return; Q = q; pend = null; };
+  /* shadow casters for the far (scenery) shadow map: the solid chunk meshes near point c */
+  W.casters = function (Rn, c, r) { for (const [, ch] of chunks) { const dx = ch.a[0] + ch.c[0] - c[0], dz = ch.a[2] + ch.c[2] - c[2]; if (Math.hypot(dx, dz) < ch.r + r) Rn.draw(ch.m, null, ch.a, null, 1); } };
+  W.castKey = () => curC + ':' + chunks.size + ':' + Q;
   W.draw = function (Rn, cam, env) {
     const cx = cam.pos[0], cy = cam.pos[1], cz = cam.pos[2], fw = [-cam.rot[6], -cam.rot[7], -cam.rot[8]], wf = 1 + 2.2 * (env.wet || 0);
     Rn.useMain(80, 90000, 1 / 9000 * wf); Rn.pass('opaque'); Rn.draw(far.ring, null, [cx, cy - 1.3, cz], null, 1);
@@ -8211,6 +8476,78 @@ const GFX = (function () {
   };
 })();
 let gfxCap = 2;
+/* ===== 88_fx.js — switches for the advanced image effects + the weather system ===== */
+const FXC = (function () {
+  const KEY = 'ecuLab.r6.fx.v1'; let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { }
+  const ON = ['ปิด', 'เปิด'];
+  const rows = [['aa', 'Anti-Aliasing (ลบรอยหยัก)', ON], ['shadow', 'Shadow Mapping (เงาต้นไม้/เสา/ราว)', ON], ['fog', 'Volumetric Fog (หมอกปริมาตร)', ON], ['ao', 'Ambient Occlusion (เงาตามซอก)', ON],
+    ['anim', 'Animation (ลม/ฝน/หยดน้ำ/ฟ้าแลบ)', ON], ['grade', 'Color Grading (โทนสี)', ['ปิด', 'หนัง', 'สดใส']], ['glow', 'Lighting (แสงฟุ้ง/ลำแสง)', ON]];
+  /* a switch the player never touched follows the quality level chosen above */
+  const def = k => { const d = Math.min(GFX.detail, gfxCap), l = Math.min(GFX.light, gfxCap); if (k === 'anim') return 1; if (k === 'aa') return d >= 1 ? 1 : 0; if (k === 'fog' || k === 'grade') return l >= 1 ? 1 : 0; if (k === 'shadow' || k === 'glow') return l >= 2 ? 1 : 0; return Math.min(d, l) >= 2 ? 1 : 0; };
+  return { rows, get(k) { return saved[k] == null ? def(k) : saved[k] | 0; }, set(k, v) { saved[k] = v | 0; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) { } } };
+})();
+/* Weather. vis = meteorological optical range in metres (WMO: distance at which light falls to 5 %, so extinction = 3 / vis; fog is vis < 1 km),
+   h = scale height of the fog layer (m), rain 0..1, oc = overcast 0..1, wet = how wet the road ends up, wind = sway strength */
+const WX = (function () {
+  const list = [
+    { n: 'แจ่มใส', oc: 0, rain: 0, wet: 0, vis: 30000, h: 300, wind: .35 },
+    { n: 'เมฆครึ้ม', oc: .6, rain: 0, wet: 0, vis: 9000, h: 220, wind: .7 },
+    { n: 'หมอก', oc: .45, rain: 0, wet: .2, vis: 220, h: 28, wind: .2 },
+    { n: 'ฝนตก', oc: .82, rain: .55, wet: 1, vis: 2500, h: 160, wind: .8 },
+    { n: 'พายุฝน', oc: 1, rain: 1, wet: 1, vis: 900, h: 220, wind: 1.8, storm: 1 },
+    { n: 'อัตโนมัติ' }];
+  const NEXT = [[1, 1, 2], [0, 3], [0, 1], [1, 4], [3]];
+  const c = { oc: 0, rain: 0, wet: 0, ls: Math.log(3 / 30000), h: 300, wind: .35, storm: 0, flash: 0 };
+  let sel = 0, cur = 0, hold = 50, boot = true, wasWet = false, autoSurf = false, strike = 6, age = 9;
+  try { sel = Math.max(0, Math.min(list.length - 1, JSON.parse(localStorage.getItem('ecuLab.r6.wx.v1') || '0') | 0)); } catch (_) { }
+  const ease = (a, b, dt, tau) => a + (b - a) * (1 - Math.exp(-dt / tau));
+  return {
+    list, c,
+    get sel() { return sel; }, get now() { return cur; },
+    set(i) { sel = i; if (i < 5) cur = i; hold = 25; try { localStorage.setItem('ecuLab.r6.wx.v1', String(i)); } catch (_) { } },
+    update(dt, anim) {
+      if (sel < 5) cur = sel; else if ((hold -= dt) <= 0) { const n = NEXT[cur]; cur = n[Math.random() * n.length | 0]; hold = 45 + Math.random() * 45; }
+      const t = list[cur], manualWet = S.surf === 1 && !autoSurf;   /* the player picked a wet road by hand: keep the old grey, wet look */
+      const oc = Math.max(t.oc, manualWet && t.oc === 0 ? 1 : 0), wet = Math.max(t.wet, manualWet ? 1 : 0), ls = Math.log(3 / t.vis);
+      if (boot) { boot = false; c.oc = oc; c.rain = t.rain; c.wet = wet; c.ls = ls; c.h = t.h; c.wind = t.wind; wasWet = c.wet > .35; if (wasWet && S.surf === 0 && !manualWet) { S.surf = 1; autoSurf = true; syncSurf(); } }
+      else { c.oc = ease(c.oc, oc, dt, 3); c.rain = ease(c.rain, t.rain, dt, 3); c.wet = ease(c.wet, wet, dt, wet > c.wet ? 7 : 22); c.ls = ease(c.ls, ls, dt, 4); c.h = ease(c.h, t.h, dt, 4); c.wind = ease(c.wind, t.wind, dt, 3); }
+      if (c.rain < .005) c.rain = 0;
+      /* rain <-> road grip: only on the moment the road turns wet or dry, so a surface chosen by hand is never overwritten every frame */
+      const nowWet = wasWet ? c.wet > .25 : c.wet > .35;
+      if (nowWet !== wasWet) { wasWet = nowWet; if (nowWet && S.surf === 0) { S.surf = 1; autoSurf = true; syncSurf(); toast('ถนนเปียกแล้ว — การเกาะถนนลดลง'); } else if (!nowWet && autoSurf) { if (S.surf === 1) { S.surf = 0; toast('ถนนแห้งแล้ว'); } autoSurf = false; syncSurf(); } }
+      if (autoSurf && S.surf !== 1) autoSurf = false;
+      /* lightning: a strike every 5-16 s with one weaker re-strike */
+      c.flash = 0;
+      if (t.storm && anim) { age += dt; if ((strike -= dt) <= 0) { strike = 5 + Math.random() * 11; age = 0; } c.flash = age < .5 ? Math.exp(-age * 14) + (age > .18 ? .6 * Math.exp(-(age - .18) * 16) : 0) : 0; }
+      return c;
+    },
+    /* put the weather into the frame's environment */
+    apply(e, w, fx, roadY, tod) {
+      e.wet = w.wet; e.rain = fx.anim ? w.rain : 0; e.wind = fx.anim ? w.wind : 0;
+      let sig = Math.exp(w.ls), h = w.h;
+      if (fx.fog) {
+        const mist = Math.max(0, 1 - Math.abs(tod - .14) / .2) * (1 - w.oc);   /* shallow morning mist (WMO mist: 1-5 km) */
+        if (mist > 0) { sig += .0022 * mist; h += (9 - h) * Math.min(1, mist * 1.4); }
+        e.fogH = [sig, 1 / h, roadY];
+      } else e.fogH = null;
+      e.skyFog = Math.min(.97, sig * h * .9) * (fx.fog ? 1 : 0);
+      if (!fx.fog) e.fogD *= 1 + 1.4 * w.rain + (cur === 2 ? 5 : 0);   /* fog switched off: rain and fog weather still shorten the view a little */
+      const day = 1 - (e.night || 0);
+      e.sunC = e.sunC.map(v => v * (1 - .45 * Math.min(1, sig * 250)));
+      if (w.flash > 0) { const f = w.flash; e.sunC = e.sunC.map((v, i) => v + f * [.9, 1, 1.25][i]); e.skyC = e.skyC.map((v, i) => v + f * [1.1, 1.2, 1.5][i]); e.zen = e.zen.map(v => v + f * .5); e.hor = e.hor.map(v => v + f * .65); e.fog = e.fog.map(v => v + f * .35); }
+      e.cloud = Math.max(e.cloud, w.oc * .95) * (day > 0 ? 1 : 1);
+    },
+    /* colour grade: contrast, saturation, vignette, shadow tint, highlight tint */
+    grade(mode, e, w) {
+      const night = e.night || 0, g = mode === 2 ? { con: 1.07, sat: 1.18, vig: .10, lo: [0, 0, .004], hi: [.010, .006, 0] } : { con: 1.08, sat: 1.02, vig: .24, lo: [-.012, .004, .024], hi: [.028, .008, -.020] };
+      g.sat *= 1 - .16 * w.oc; g.lo = [g.lo[0] - .006 * w.oc - .006 * night, g.lo[1], g.lo[2] + .008 * w.oc + .010 * night];
+      return g;
+    }
+  };
+})();
+function syncSurf() { const el = byId('surf'); if (el) el.value = String(S.surf); }
+function setWx(i) { WX.set(i); syncUI(); gfxSync(); toast('อากาศ: ' + WX.list[i].n); }
 const START_S = 120, TODS = [.14, .5, .82, .95, 1.2], TODN = ['เช้า', 'กลางวัน', 'เย็น', 'ค่ำ', 'ดึก 23:00'];
 /* state: idle -> loading -> on | off (WebGL missing / failed) | lost (context lost / error, can be retried) */
 /* the floating controls / strip toggle (src/85_pads.js) are a separate script; null when it is missing or failed to start. Only the steering arrows feed into this scene (I.btn). */
@@ -8261,6 +8598,7 @@ function buildUI() {
     '<button type="button" id="r3Plate" aria-pressed="true" aria-label="ป้ายทะเบียน ติด/ถอด">ป้ายทะเบียน: ติด</button>' +
     '<button type="button" id="r3Mir" aria-pressed="true" aria-label="กระจกมองข้าง ติด/ถอด">กระจกมองข้าง: ติด</button>' +
     '<button type="button" id="r3Fps" aria-label="ตั้งค่าเฟรมเรต (ล็อค FPS)">FPS: ตามจอ</button>' +
+    '<button type="button" id="r3Wx" aria-label="เปลี่ยนสภาพอากาศ">อากาศ</button>' +
     '<button type="button" id="r3Gfx" aria-label="คุณภาพภาพ ความคมชัด รายละเอียด และแสงเงา">คุณภาพภาพ</button>' +
     '<button type="button" id="r3Home" aria-label="กลับไปจุดออกตัวบนถนนตรง">กลับจุดออกตัว</button>' +
     '<button type="button" id="r3Info" aria-label="เครดิตและข้อมูลโมเดล">เครดิตโมเดล</button>' +
@@ -8294,6 +8632,8 @@ function buildUI() {
     '<p>ปรับได้ทันทีโดยไม่ต้องโหลดฉากใหม่ ค่าถูกจำไว้ในเครื่องนี้</p>' +
     '<p class="gfxLab">ความคมชัดและรายละเอียด</p><div class="gfxSeg" id="gfxDet" role="group" aria-label="ความคมชัดและรายละเอียด"></div><p class="gfxSub" id="gfxDetSub"></p>' +
     '<p class="gfxLab">แสงและเงา</p><div class="gfxSeg" id="gfxLit" role="group" aria-label="แสงและเงา"></div><p class="gfxSub" id="gfxLitSub"></p>' +
+    '<p class="gfxLab">สภาพอากาศ (Weather)</p><div class="gfxSeg gfxWrap" id="gfxWx" role="group" aria-label="สภาพอากาศ"></div><p class="gfxSub">ฝนตกจนถนนเปียกจะสลับพื้นถนนเป็น “เปียก” ให้เอง (เกาะถนนน้อยลงจริง) แห้งแล้วสลับกลับ</p>' +
+    '<p class="gfxLab">เอฟเฟกต์ภาพระดับสูง</p><div id="gfxFx"></div><p class="gfxSub">ถ้าเครื่องร้อนหรือกระตุก ให้ปิด Ambient Occlusion และ Shadow Mapping ก่อน</p>' +
     '</div></div></div>');
   ui = { tools: byId('r3dTools'), cam: byId('r3Cam'), assist: byId('r3Assist'), more: byId('r3More'), menu: byId('r3Menu'), tod: byId('r3Tod'), home: byId('r3Home'), info: byId('r3Info'), on: byId('r3On'), toast: byId('r3dToast'), banner: byId('r3dBanner'), pill: byId('r3dPill'), ov: byId('r3Ov'), fps: byId('r3Fps'), fxov: byId('fxOv'), gfx: byId('r3Gfx'), gfxov: byId('gfxOv') };
   ui.cam.onclick = () => nextCam();
@@ -8303,6 +8643,7 @@ function buildUI() {
   ui.assist.onclick = () => setAssist(!I.assist);
   ui.more.onclick = () => { syncParts(); const o = ui.menu.hidden; ui.menu.hidden = !o; ui.more.setAttribute('aria-expanded', String(o)); };
   ui.tod.onclick = () => cycleTod();
+  byId('r3Wx').onclick = () => { setWx((WX.sel + 1) % WX.list.length); };
   ui.home.onclick = () => goStart();
   ui.on.onclick = () => boot3D();
   ui.info.onclick = () => { ui.ov.hidden = false; };
@@ -8327,7 +8668,7 @@ function syncUI() {
   if (!ui) return; const on = G3.state === 'on';
   ui.cam.hidden = ui.assist.hidden = ui.more.hidden = !on; if (!on) { ui.menu.hidden = true; ui.more.setAttribute('aria-expanded', 'false'); }
   ui.on.hidden = G3.state !== 'lost'; if (ui.fps) ui.fps.textContent = 'FPS: ' + FPSG.label();
-  ui.tod.textContent = 'เวลา: ' + TODN[todI]; ui.assist.setAttribute('aria-pressed', String(I ? I.assist : cfg.assist)); syncParts();
+  ui.tod.textContent = 'เวลา: ' + TODN[todI]; byId('r3Wx').textContent = 'อากาศ: ' + WX.list[WX.sel].n; ui.assist.setAttribute('aria-pressed', String(I ? I.assist : cfg.assist)); syncParts();
 }
 /* ---------- frame-rate settings dialog: FPS lock / dynamic resolution / counter ---------- */
 function fxBuild() {
@@ -8362,12 +8703,21 @@ function gfxBuild() {
     lit.appendChild(c);
   });
   byId('gfxX').onclick = () => { ui.gfxov.hidden = true; };
+  WX.list.forEach((w, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = String(i); b.textContent = w.n; b.onclick = () => setWx(i); byId('gfxWx').appendChild(b); });
+  FXC.rows.forEach(([key, name, opts]) => {
+    const row = document.createElement('div'); row.className = 'gfxRow'; const s = document.createElement('span'); s.textContent = name;
+    const seg = document.createElement('div'); seg.className = 'gfxSeg'; seg.dataset.k = key; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', name);
+    opts.forEach((t, v) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = String(v); b.textContent = t; b.onclick = () => { FXC.set(key, v); gfxSync(); }; seg.appendChild(b); });
+    row.append(s, seg); byId('gfxFx').appendChild(row);
+  });
 }
 function gfxSync() {
   const det = byId('gfxDet'), lit = byId('gfxLit'); if (!det || !lit || !det.children.length) return;
   [...det.children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === GFX.detail)));
   [...lit.children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === GFX.light)));
   byId('gfxDetSub').textContent = GFX_DET[GFX.detail]; byId('gfxLitSub').textContent = GFX_LIT[GFX.light];
+  [...byId('gfxWx').children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === WX.sel)));
+  byId('gfxFx').querySelectorAll('.gfxSeg').forEach(seg => { const cur = FXC.get(seg.dataset.k); [...seg.children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === cur))); });
 }
 function gfxOpen() { gfxBuild(); gfxSync(); ui.gfxov.hidden = false; }
 function applyGfx() {
@@ -8516,18 +8866,29 @@ function frame3D(now, dt) {
   RD.pose(P); RD.bikeMatrix(Mb, P);
   const cam = CM.update(dt, RD, W, R.W / R.H); mark('cam');
   W.tick(dt); W.update(RD.s, cam.pos); mark('world');
-  const env = W.env(tod, S.surf === 1 ? 1 : 0); env.time = now / 1000;
+  const fx = { aa: FXC.get('aa'), shadow: FXC.get('shadow'), fog: FXC.get('fog'), ao: FXC.get('ao'), anim: FXC.get('anim'), glow: FXC.get('glow'), grade: FXC.get('grade') };
+  const wx = WX.update(dt, fx.anim);
+  const env = W.env(tod, wx.oc); env.time = now / 1000; G3.fx = fx;
+  WX.apply(env, wx, fx, P.pos[1], tod);
   const keyOn = !!S.key, bl = PERF.noBlur ? 0 : sstep(16, 44, S.v), lod = 0;
   const hlOn = keyOn && window.__r3hl !== false, dark = Math.max(env.night || 0, 1 - sstep(.02, .26, env.sunW[1]));      /* headlight switch (pads button) x how dark the scene is */
   const lampWv = keyOn ? (hlOn ? 1.7 + 1.5 * dark : .22) : .12, lampRv = keyOn ? (.28 + 3.8 * U.brake) * (1 + .6 * dark) : .1;
   const st = { steer: RD.steerVis, spinF: S.rotF, spinR: S.rotR, blurF: bl, blurR: bl, brake: U.brake, clutch: U.clutch, tps: U.tps, rider: true, hideHead: CM.st.hideHead, hideTorso: CM.st.hideTorso, dashTex: dash.tex, lod, lampW: lampWv, lampR: lampRv, mirrors: cfg.mir !== false, plate: cfg.plate !== false };
   dash.setRate(CM.mode === 0 ? Math.max(12, Math.round(30 * (PERF.dash || 1))) : Math.max(8, Math.round(12 * (PERF.dash || 1)))); dash.draw(now); mark('dash');
+  R.fx = { aa: fx.aa, ao: fx.ao, glow: fx.glow, grade: fx.grade ? WX.grade(fx.grade, env, wx) : null, drops: fx.anim && wx.rain > .02 ? wx.rain * (CM.mode === 0 ? 1 : .45) * (1 - .6 * sstep(15, 55, S.v)) : 0 };
+  R.farSetup(fx.shadow && R.light > 0 ? 1024 : 0); if (!(fx.shadow && R.light > 0)) R.far.valid = false;
   R.begin({ x: 0, y: 0, w: R.W, h: R.H }, cam, env);
+  if (R.far.fb) {
+    const fwx = Math.sin(P.h), fwz = -Math.cos(P.h), gx = Math.round((P.pos[0] + fwx * 18) / 6) * 6, gy = Math.round(P.pos[1] / 6) * 6, gz = Math.round((P.pos[2] + fwz * 18) / 6) * 6;
+    const key = gx + ',' + gy + ',' + gz + '|' + env.sunW.map(v => v.toFixed(2)).join(',') + '|' + W.castKey();
+    if (key !== R.far.key && R.farBegin([gx, gy, gz], 40, env.sunW)) { W.casters(R, [gx, gy, gz], 40); R.farEnd(); R.far.key = key; }
+  }
   R.setBeam(hlOn && dark > .01, Mb, HL.lamps, HL.I * dark, HL.pitch);
   if (R.light > 0) { R.shadowBegin([P.pos[0], P.pos[1] + .6, P.pos[2]], 3.2, env.sunW); drawBikeGLB(R, B, G, { ...st, lod: 1 }, Mb, null); R.shadowEnd(); } mark('shadow');
   R.sky(); W.draw(R, cam, env); mark('worldDraw');
   R.useMain(CM.mode === 0 ? cam.near : .12, 1200); R.pass('opaque'); M4.id(Msh); M4.trans(Msh, P.pos[0], P.pos[1] + .012, P.pos[2]); M4.rotY(Msh, -P.h);
   drawBikeGLB(R, B, G, st, Mb, R.sh.valid ? null : Msh); if (window.GX && GX.draw3d) { try { GX.draw3d(R, Mb); } catch (e) { } } mark('bike');
+  R.rain(env, wx.rain, fx.anim ? dt : 0); mark('rain');
   if (R.present) R.present();
   G3.frames++; G3.draws = R.draws; G3.tris = Math.round(R.tris);
   /* key off: the scene is dimmed like the original cluster; key on: it fades in over 0.85 s */
@@ -9661,138 +10022,4 @@ function riderMassEffect(){
 })();
 
 </script>
-
-<style id="r6-advanced-graphics-style">
-#r6AdvBtn{width:100%;text-align:left;margin-top:5px;border-color:#36718e}
-#r6AdvPanel{position:fixed;z-index:10050;inset:0;background:rgba(2,6,10,.82);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:16px}
-#r6AdvPanel[hidden]{display:none}
-#r6AdvPanel .r6adv-card{width:min(620px,100%);max-height:min(88vh,820px);overflow:auto;background:#101820;border:1px solid #304252;border-radius:16px;padding:18px;color:#e8f1f8;box-shadow:0 22px 80px #000b}
-.r6adv-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.r6adv-head h2{font:600 20px var(--f-disp);color:#e8f1f8;text-transform:none;letter-spacing:0;margin:0}
-.r6adv-close{min-height:36px;padding:5px 12px}
-.r6adv-section{border-top:1px solid #293744;padding:12px 0}
-.r6adv-section h3{font:500 13px var(--f-disp);color:#78cfff;margin:0 0 8px}
-.r6adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.r6adv-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#17212a;border:1px solid #2b3946;border-radius:9px;padding:10px;font-size:13px}
-.r6adv-item input{accent-color:#52c4ff;width:18px;height:18px;flex:0 0 auto}
-.r6adv-item select{max-width:150px;min-height:34px;background:#0d141b;color:#e8f1f8;border:1px solid #405262;border-radius:7px;padding:4px}
-.r6adv-note{color:#91a2b0;font-size:12px;line-height:1.5;margin-top:8px}
-#r6AdvAtmos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-#r6AdvAO{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:.22;background:radial-gradient(ellipse at 50% 58%,transparent 38%,rgba(0,0,0,.22) 100%),radial-gradient(ellipse at 50% 100%,rgba(0,0,0,.25),transparent 52%);mix-blend-mode:multiply}
-#gl3d.r6grade-cinema{filter:contrast(1.08) saturate(1.12) sepia(.08)}
-#gl3d.r6grade-cool{filter:contrast(1.06) saturate(1.04) hue-rotate(7deg)}
-#gl3d.r6grade-vivid{filter:contrast(1.12) saturate(1.28)}
-#gl3d.r6grade-mono{filter:grayscale(1) contrast(1.12)}
-#gl3d.r6grade-natural{filter:none}
-#gl3d.r6light-low{filter:brightness(.88)}
-#gl3d.r6light-high{filter:brightness(1.1) contrast(1.04)}
-@media(max-width:520px){.r6adv-grid{grid-template-columns:1fr}.r6adv-item select{max-width:52%}}
-</style>
-<script id="r6-advanced-graphics">
-(function(){
-'use strict';
-const KEY='ecuLab.r6.advancedGraphics.v1';
-const defaults={ao:true,fog:true,weather:'clear',grade:'cinema',lighting:'high',atmosphere:true};
-let cfg=Object.assign({},defaults);
-try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
-let panel=null,scene=null,fx=null,ao=null,ctx=null,raf=0,last=0,particles=[];
-const $=id=>document.getElementById(id);
-function makePanel(){
- if(panel)return;
- panel=document.createElement('div');panel.id='r6AdvPanel';panel.hidden=true;
- panel.innerHTML='<div class="r6adv-card" role="dialog" aria-modal="true" aria-label="ระบบภาพระดับสูง">'+
- '<div class="r6adv-head"><h2>ระบบภาพระดับสูง · R6</h2><button class="r6adv-close" id="r6AdvClose">ปิด ✕</button></div>'+
- '<div class="r6adv-section"><h3>ระบบเรนเดอร์</h3><div class="r6adv-grid">'+
- '<div class="r6adv-item"><span>Anti-Aliasing</span><b>FXAA / Render Scaling</b></div>'+
- '<div class="r6adv-item"><span>Shadow Mapping</span><b>Shadow Map · Soft ในระดับสูง</b></div>'+
- '<div class="r6adv-item"><span>Animation</span><b>GPU Skinning + Motion</b></div>'+
- '<div class="r6adv-item"><span>Lighting</span><b>Dynamic Sun / Headlight</b></div></div>'+
- '<p class="r6adv-note">ระบบข้างต้นใช้ pipeline 3D ที่มีอยู่แล้ว: การเกลี่ยขอบแบบ post-process, shadow map, การขยับตัวละครบน GPU และแสงตามเวลา/ไฟหน้า ระดับเงาขึ้นกับการตั้งค่าแสงเงาเดิม</p></div>'+
- '<div class="r6adv-section"><h3>Ambient Occlusion และ Volumetric Fog</h3><div class="r6adv-grid">'+
- '<label class="r6adv-item"><span>Ambient Occlusion</span><input id="r6aoToggle" type="checkbox"></label>'+
- '<label class="r6adv-item"><span>Volumetric Fog</span><input id="r6fogToggle" type="checkbox"></label>'+
- '<label class="r6adv-item"><span>เอฟเฟกต์บรรยากาศเคลื่อนไหว</span><input id="r6atmoToggle" type="checkbox"></label>'+
- '</div><p class="r6adv-note">AO เป็น contact-shading overlay แบบเบาเพื่อเสริมมิติภาพ ส่วนหมอกเป็นชั้นอนุภาค/ไล่ระดับโปร่งแสง ไม่ใช่ volumetric ray-marching เต็มรูปแบบ</p></div>'+
- '<div class="r6adv-section"><h3>Weather System</h3><label class="r6adv-item"><span>สภาพอากาศ</span><select id="r6weather"><option value="clear">ท้องฟ้าโปร่ง</option><option value="rain">ฝนตก</option><option value="storm">ฝนหนัก</option><option value="fog">หมอกหนา</option><option value="snow">หิมะ</option></select></label></div>'+
- '<div class="r6adv-section"><h3>Color Grading และ Lighting</h3><div class="r6adv-grid">'+
- '<label class="r6adv-item"><span>Color Grading</span><select id="r6grade"><option value="natural">Natural</option><option value="cinema">Cinematic</option><option value="cool">Cool</option><option value="vivid">Vivid</option><option value="mono">Monochrome</option></select></label>'+
- '<label class="r6adv-item"><span>โทนแสง</span><select id="r6lighting"><option value="low">นุ่ม / มืด</option><option value="natural">ธรรมชาติ</option><option value="high">สว่าง / คอนทราสต์สูง</option></select></label></div></div>'+
- '<div class="r6adv-section"><p class="r6adv-note" id="r6AdvStatus">ตั้งค่าจะบันทึกในอุปกรณ์นี้โดยอัตโนมัติ</p></div></div>';
- document.body.appendChild(panel);
- $('r6AdvClose').onclick=()=>panel.hidden=true;
- panel.addEventListener('click',e=>{if(e.target===panel)panel.hidden=true;});
- $('r6aoToggle').onchange=e=>{cfg.ao=e.target.checked;apply();};
- $('r6fogToggle').onchange=e=>{cfg.fog=e.target.checked;apply();};
- $('r6atmoToggle').onchange=e=>{cfg.atmosphere=e.target.checked;apply();};
- $('r6weather').onchange=e=>{cfg.weather=e.target.value;resetParticles();apply();};
- $('r6grade').onchange=e=>{cfg.grade=e.target.value;apply();};
- $('r6lighting').onchange=e=>{cfg.lighting=e.target.value;apply();};
- syncControls();
-}
-function syncControls(){
- if(!$('r6aoToggle'))return;
- $('r6aoToggle').checked=!!cfg.ao;$('r6fogToggle').checked=!!cfg.fog;$('r6atmoToggle').checked=!!cfg.atmosphere;
- $('r6weather').value=cfg.weather;$('r6grade').value=cfg.grade;$('r6lighting').value=cfg.lighting;
-}
-function apply(){
- save();syncControls();
- if(ao)ao.style.display=cfg.ao?'block':'none';
- if(fx)fx.style.display=(cfg.atmosphere&&(cfg.weather!=='clear'||cfg.fog))?'block':'none';
- const c=scene&&scene.querySelector('#gl3d');
- if(c){
- const grades={natural:'none',cinema:'contrast(1.08) saturate(1.12) sepia(.08)',cool:'contrast(1.06) saturate(1.04) hue-rotate(7deg)',vivid:'contrast(1.12) saturate(1.28)',mono:'grayscale(1) contrast(1.12)'};
- const lights={low:'brightness(.88)',natural:'',high:'brightness(1.1) contrast(1.04)'};
- c.style.filter=[grades[cfg.grade]||'none',lights[cfg.lighting]||''].filter(Boolean).join(' ');
-}
- if($('r6AdvStatus'))$('r6AdvStatus').textContent='บันทึกแล้ว · Weather: '+cfg.weather+' · Grade: '+cfg.grade+' · AO: '+(cfg.ao?'ON':'OFF');
-}
-function resetParticles(){
- const n=cfg.weather==='storm'?180:cfg.weather==='rain'?95:cfg.weather==='snow'?90:0;
- particles=Array.from({length:n},()=>({x:Math.random(),y:Math.random(),z:.4+Math.random()*.8,v:.35+Math.random()*.9,r:.5+Math.random()*1.5}));
-}
-function setupScene(){
- const s=document.querySelector('.povScene');if(!s)return;
- if(scene!==s){scene=s;fx=document.createElement('canvas');fx.id='r6AdvAtmos';ao=document.createElement('div');ao.id='r6AdvAO';s.appendChild(ao);s.appendChild(fx);ctx=fx.getContext('2d',{alpha:true});resize();resetParticles();apply();}
-}
-function resize(){if(!fx||!scene)return;const r=scene.getBoundingClientRect(),d=Math.min(1.5,window.devicePixelRatio||1);fx.width=Math.max(1,Math.round(r.width*d));fx.height=Math.max(1,Math.round(r.height*d));fx.style.width=r.width+'px';fx.style.height=r.height+'px';if(ctx)ctx.setTransform(d,0,0,d,0,0);}
-function draw(t){
- raf=requestAnimationFrame(draw);if(!ctx||!scene||!cfg.atmosphere)return;
- const w=scene.clientWidth,h=scene.clientHeight;if(!w||!h)return;
- if(t-last<30)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;ctx.clearRect(0,0,w,h);
- const weather=cfg.weather;
- if(cfg.fog||weather==='fog'){
-  const a=weather==='fog'?.22:.075;
-  for(let i=0;i<4;i++){const x=w*(.18+i*.23)+Math.sin(t*.00012+i*2)*w*.09,y=h*(.52+i*.08);
-   const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w,h)*(.32+i*.035));
-   g.addColorStop(0,'rgba(205,220,230,'+(a*.72)+')');g.addColorStop(1,'rgba(205,220,230,0)');
-   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
- }
- if(weather==='rain'||weather==='storm'||weather==='snow'){
-  const rain=weather!=='snow';ctx.lineWidth=rain?1:1.5;
-  for(const p of particles){p.y+=p.v*dt*(rain?2.8:.55);p.x+=(rain?-.22:.06)*dt*p.v;
-   if(p.y>1.1){p.y=-.1;p.x=Math.random();}if(p.x<-.1)p.x=1.1;
-   const x=p.x*w,y=p.y*h;
-   ctx.strokeStyle=rain?'rgba(190,220,245,'+(weather==='storm'?.34:.22)+')':'rgba(245,250,255,.75)';
-   ctx.beginPath();if(rain){ctx.moveTo(x,y);ctx.lineTo(x-3*p.v,y+12*p.v);}else{ctx.arc(x,y,p.r*1.4,0,Math.PI*2);}ctx.stroke();
-  }
-  if(weather==='storm'){const pulse=(Math.sin(t*.0017)+1)/2;if(pulse>.985){ctx.fillStyle='rgba(210,225,255,.16)';ctx.fillRect(0,0,w,h);}}
- }
-}
-function install(){
- makePanel();
- const menu=document.getElementById('r3Menu');
- if(menu&&!$('r6AdvBtn')){const b=document.createElement('button');b.id='r6AdvBtn';b.type='button';b.textContent='ระบบภาพระดับสูง';b.onclick=()=>{setupScene();syncControls();panel.hidden=false;};menu.appendChild(b);}
- setupScene();
- if(!raf)raf=requestAnimationFrame(draw);
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{install();setTimeout(install,500);});
-else{install();setTimeout(install,500);}
-const mo=new MutationObserver(()=>{if(!document.getElementById('r6AdvBtn'))install();else setupScene();});
-mo.observe(document.documentElement,{childList:true,subtree:true});
-window.addEventListener('resize',resize,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){setupScene();resize();}});
-})();
-</script>
-
 </body></html>
