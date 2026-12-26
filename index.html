@@ -109,9 +109,9 @@
     if(q==='base'||q==='mid'||q==='high'||q==='desk') tier=q;
   }catch(e){}
   var T={
-    base:{res:700,maxPx:1.05e6,dprCap:1.65,aa:false,q:0,fps:60,adapt:1,aniso:2,stepHz:120,stepMax:4,noBlur:1,dash:0.62,fastSky:1,scale0:0.9,tex:512,noise:128,hairCut:0,mobile:true},
-    mid:{res:800,maxPx:1.6e6,dprCap:1.9,aa:false,q:1,fps:60,adapt:1,aniso:4,stepHz:180,stepMax:5,noBlur:0,dash:0.85,fastSky:0,scale0:0.95,tex:768,noise:256,hairCut:0,mobile:true},
-    high:{res:960,maxPx:2.1e6,dprCap:2.2,aa:false,q:1,fps:60,adapt:1,aniso:4,stepHz:240,stepMax:6,noBlur:0,dash:1,fastSky:0,scale0:1,tex:1024,noise:256,hairCut:0,mobile:true},
+    base:{res:700,maxPx:1.05e6,dprCap:1.65,aa:false,q:2,fps:60,adapt:1,aniso:2,stepHz:120,stepMax:4,noBlur:1,dash:0.62,fastSky:1,scale0:0.9,tex:512,noise:128,hairCut:0,mobile:true},
+    mid:{res:800,maxPx:1.6e6,dprCap:1.9,aa:false,q:2,fps:60,adapt:1,aniso:4,stepHz:180,stepMax:5,noBlur:0,dash:0.85,fastSky:0,scale0:0.95,tex:768,noise:256,hairCut:0,mobile:true},
+    high:{res:960,maxPx:2.1e6,dprCap:2.2,aa:false,q:2,fps:60,adapt:1,aniso:4,stepHz:240,stepMax:6,noBlur:0,dash:1,fastSky:0,scale0:1,tex:1024,noise:256,hairCut:0,mobile:true},
     desk:{res:1080,maxPx:3.2e6,dprCap:3,aa:true,q:2,fps:0,adapt:0,aniso:8,stepHz:240,stepMax:8,noBlur:0,dash:1,fastSky:0,scale0:1,tex:2048,noise:256,hairCut:0,mobile:false}
   };
   var prof=T[tier]||T.mid;
@@ -1917,19 +1917,13 @@ const GEO={
 };
 /* ค่าที่ผู้เล่นแก้เอง (null = ใช้ค่าของชิ้นส่วนที่เลือก) — อยู่ในหน่วยความจำของหน้านี้เท่านั้น */
 const OV={intake:{tb:null},fuel:{p:null},exhaust:{hdr:null,pipe:null},valve:{lift:null,dur:null,spring:null}}; // Manual override เก็บไปกับเซฟชุดจูนใน LocalStorage
-// ค่าที่เกิดจากชิ้นส่วนในอู่เป็นคนละชั้นกับ Manual: เมื่อ Manual เป็น null จึงค่อยใช้ค่าจากอู่
-const SHOP_OV={fuel:{p:null},exhaust:{hdr:null}};
 const OVDEF=[['intake','tb','ลิ้นเร่ง (Throttle Body)',30,56,1,'mm'],['fuel','p','แรงดันรางน้ำมัน',1.5,6,.1,'bar'],
  ['exhaust','hdr','ท่อร่วมไอเสีย (Header)',26,44,1,'mm'],['exhaust','pipe','ท่อไอเสียหลัก (Pipe)',36,64,1,'mm'],
  ['valve','lift','ลิฟต์วาล์ว',8,12,.1,'mm'],['valve','dur','ดูเรชัน (องศาแคม)',230,285,1,'°'],['valve','spring','แรงสปริงเกินของเดิม',0,45,1,'%']];
 function geo(su,useOV){
   const g={intake:{...GEO.intake[su.sel.intake]},fuel:{...GEO.fuel[su.sel.fuel]},exhaust:{...GEO.exhaust[su.sel.exhaust]},
     valve:{...GEO.valve[su.sel.valve]},engine:{...GEO.engine[su.sel.engine]}};
-  if(useOV){
-    for(const k in SHOP_OV)for(const f in SHOP_OV[k])if(SHOP_OV[k][f]!==null)g[k][f]=SHOP_OV[k][f];
-    // Manual values have highest priority and are never rewritten by workshop selection.
-    for(const k in OV)for(const f in OV[k])if(OV[k][f]!==null)g[k][f]=OV[k][f];
-  }
+  if(useOV)for(const k in OV)for(const f in OV[k])if(OV[k][f]!==null)g[k][f]=OV[k][f];
   return g;
 }
 /* ===================== v3 · AIR DENSITY + INJECTOR CAPACITY =====================
@@ -2901,7 +2895,7 @@ function setDtc(k,active){
 }
 let dtcDirty=true;
 
-const S={key:false,run:false,starting:false,fallen:false,crankT:0,selfT:0,w:0,v:0,gear:0,s:0,th:0,thv:0,acc:0,accS:0,
+const S={key:false,run:false,starting:false,crankT:0,selfT:0,w:0,v:0,gear:0,s:0,th:0,thv:0,acc:0,accS:0,
   ect:33,iat:33,vb:12.6,fuel:14,odo:0,iscI:0,lim:false,cutT:1,cutW:1,qsT:0,pendT:0,pendGear:0,blipT:0,fan:false,
   sh:0,map:101,afr:14.7,adv:0,sev:0,pw:0,duty:0,ff:0,Te:0,absAct:0,lockAct:0,knockHold:0,ecuEct:33,tpsRead:0,
   mode:2,surf:0,amb:33,tscale:1,time:0,derate:1,stall:false,interlock:false,lcOn:false,limRpm:LIMIT,stress:0,eot:33,eop:0,opT:0,thS:0,prot:0,load:0,cEff:0,lowOil:false,
@@ -3084,7 +3078,7 @@ function step(dt){
 
   /* start / stall logic */
   S.interlock=S.gear>0&&U.clutch<.5;
-  if(S.key&&!S.run&&S.starting&&!S.interlock&&!S.fallen&&S.vb>8.5&&!S.blown){
+  if(S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5&&!S.blown){
     if(S.crankT===0)S.crankNeed=startNeed();   /* a fresh attempt: roll how long this one takes */
     S.crankT+=dt;
     if(S.crankT>S.crankNeed&&S.fuel>.05&&S.ect<122){S.run=true;S.stall=false;S.w=WRPM(900);S.iscI=9;S.crankT=0;}
@@ -3319,7 +3313,7 @@ function audioUpdate(){
   if(!AU)return;
   try{
     const{ctx,api}=AU,t=ctx.currentTime,rpm=RPMW(S.w),rN=rpm/16000;
-      const starting=S.key&&!S.run&&S.starting&&!S.interlock&&!S.fallen&&S.vb>8.5;
+    const starting=S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5;
     const cut=S.run&&(S.lim||S.qsT>0);
     const decel=S.run&&U.tps<.03&&rpm>4200&&S.gear>0&&U.clutch<.5;
     api.update({run:S.run,rpm:S.run?rpm:0,load:S.sh,cut,decel,kmh:S.v*3.6,slip:S.s,lock:S.lockAct,abs:S.absAct,starting},t);
@@ -3445,7 +3439,6 @@ function inputs(dt){
   }
 }
 function setStart(on,pid){
-  if(on&&S.fallen){S.starting=false;S.crankT=0;startPid=null;return;}
   S.starting=on;startPid=on&&pid!==undefined?pid:null;
   $('#startBtn').classList.toggle('held',on);$('#dStart').classList.toggle('held',on);
 }
@@ -4756,7 +4749,6 @@ function message(){
     if(S.ect>120)return['เครื่องดับเพราะร้อนจัด รอให้เย็นลงก่อนสตาร์ท ความร้อนเกินสะสมอาจทำให้เครื่องเสียหายถาวร','crit'];
     if(S.fuel<=0)return['น้ำมันหมด เติมน้ำมันได้ที่แท็บรหัสข้อผิดพลาด','crit'];
     if(S.vb<9.2)return['แบตเตอรี่หมด สตาร์ทไม่ได้','crit'];
-    if(S.fallen)return['รถล้มอยู่ ต้องรอให้ระบบตั้งรถกลับก่อนจึงสตาร์ทได้','warn'];
     if(S.interlock&&S.starting)return['เข้าเกียร์อยู่ กำคลัตช์หรือเข้าเกียร์ว่างก่อนสตาร์ท','warn'];
     if(S.starting&&S.crankT>0&&S.crankNeed>1.2)   /* a hard start is in progress: keep holding */
       return[[lowFuel()?'น้ำมันเหลือน้อย':'',S.dmg>0?'เครื่องเคยเสียหาย':''].filter(Boolean).join(' และ ')+' สตาร์ทติดยาก กำลังหมุนสตาร์ท '+S.crankT.toFixed(0)+' วินาที ค้างปุ่มสตาร์ทไว้ต่อ','warn'];
@@ -6935,8 +6927,7 @@ function limbFrame(o, p0, p1) {
    If anything is missing (asset, WebGL limits) createMiku() returns null and the old procedural rider is used. */
 let MIKU = null;
 const MKP = {
-  dz: -.055, hipLift: .025, hipOut: .025,      /* lift / move pelvis rearward and clear the thigh roots from the tank */
-  legPole: [.20, .25, -.70],                 /* slightly wider knee path so upper thighs stay outside the chassis */
+  dz: -.10,                                   /* pelvis shifted forward on the seat (her arms are short for an R6) */
   lean: [35, 50, 65, 52, 36],                 /* forward lean (deg) of pelvis, spine, chest, neck, head */
   armK: 1.12,                                 /* arm chain scale */
   wrist: [0, .055, .029],                     /* wrist target in the grip frame */
@@ -7046,7 +7037,7 @@ async function createMiku(R) {
     /* torso: world forward-lean of every spine bone, pelvis placed so that the hip joints sit on the seat */
     const T = ['PEL', 'SPN', 'CHS', 'NCK', 'HED'];
     T.forEach((n, k) => m3.rotX(D[I(n)], -P.lean[k] * Math.PI / 180));
-    const hipT = [0, RIDER.hipJ[1] + (_gp.seat || 0) + (P.hipLift || 0), RIDER.hipJ[2] + P.dz], iP = I('PEL'), iTR = I('THI_R'), iTL = I('THI_L'), Dp = D[iP];
+    const hipT = [0, RIDER.hipJ[1] + (_gp.seat || 0), RIDER.hipJ[2] + P.dz], iP = I('PEL'), iTR = I('THI_R'), iTL = I('THI_L'), Dp = D[iP];
     const mx = (ob[iTR * 3] + ob[iTL * 3]) / 2 - ob[iP * 3], my = (ob[iTR * 3 + 1] + ob[iTL * 3 + 1]) / 2 - ob[iP * 3 + 1], mz = (ob[iTR * 3 + 2] + ob[iTL * 3 + 2]) / 2 - ob[iP * 3 + 2];
     op[iP * 3] = hipT[0] - (Dp[0] * mx + Dp[1] * my + Dp[2] * mz); op[iP * 3 + 1] = hipT[1] - (Dp[3] * mx + Dp[4] * my + Dp[5] * mz); op[iP * 3 + 2] = hipT[2] - (Dp[6] * mx + Dp[7] * my + Dp[8] * mz);
     for (let k = 1; k < 5; k++) fk(I(T[k]));
@@ -7054,11 +7045,8 @@ async function createMiku(R) {
     for (const s of [1, -1]) {
       const sd = s > 0 ? 'R' : 'L', th = I('THI_' + sd), sh = I('SHN_' + sd), ft = I('FOT_' + sd);
       fk(th);
-      const hip = O(th);
-      if(P.hipOut){hip[0]+=s*P.hipOut;op[th*3]=hip[0];}
-      const ank = [s * P.pegDx, K.pegY + ankH, K.pegZ + RIDER.ankle[2]];
-      const lp=P.legPole||RIDER.legPole;
-      const ik = two(hip, ank, len[th], len[sh], [s * lp[0], lp[1], lp[2]]);
+      const hip = O(th), ank = [s * P.pegDx, K.pegY + ankH, K.pegZ + RIDER.ankle[2]];
+      const ik = two(hip, ank, len[th], len[sh], [s * RIDER.legPole[0], RIDER.legPole[1], RIDER.legPole[2]]);
       limbD(th, v3.sub(ik.mid, hip), ik.n); limbD(sh, v3.sub(ik.end, ik.mid), ik.n);
       op[sh * 3] = ik.mid[0]; op[sh * 3 + 1] = ik.mid[1]; op[sh * 3 + 2] = ik.mid[2]; op[ft * 3] = ik.end[0]; op[ft * 3 + 1] = ik.end[1]; op[ft * 3 + 2] = ik.end[2];
       m3.rotX(D[ft], P.footPitch);
@@ -7628,12 +7616,12 @@ function createRide(W) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
     RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
-    S.extF = 0; S.steer = 0; S.fallen = false;
+    S.extF = 0; S.steer = 0;
   };
   function doCrash(kind, dir) {
     if (RD.crash) return;
     RD.crash = true; RD.crashT = 0; RD.kind = kind; RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
-    S.run = false; S.stall = false; S.starting = false; S.fallen = true;       /* lean-angle / tip-over sensor kills the engine and blocks restart */
+    S.run = false; S.stall = false; S.starting = false;                       /* lean-angle / tip-over sensor kills the engine */
   }
   /* one substep h (s of game time) */
   function sub(h, steer, assist) {
@@ -7971,8 +7959,50 @@ function makePlateAssets(R) {
   const out = { mesh: R.mesh(mb), tex, arm: { mesh: R.mesh(ma) } };
   R.lite(lb); return out;
 }
+/* จานเบรก: ในไฟล์โมเดลเป็นแผ่นกลมตันจนบังก้านล้อ → ตัดแผ่นเดิมออก แล้วสร้างจานวงแหวน + ก้านยึดบนระนาบเดิมของแต่ละจาน
+   ro = ขอบนอก (เท่าจานเดิม), ri = ขอบในของหน้าผ้าเบรก, hub = จุดเริ่มก้าน (ซ่อนใต้ดุม) หน่วยเมตร */
+const ROTOR = { wheelF: { axle: 'axleF', ro: .163, ri: .122, hub: .044, arms: 6 }, wheelR: { axle: 'axleR', ro: .110, ri: .083, hub: .054, arms: 5 } };
+function addRotor(mb, pts, ax, cfg, seg, disc, arm) {
+  /* ระนาบกลางของจานเดิม: x = x0 + ky·dy + kz·dz */
+  let x0 = 0; for (const p of pts) x0 += p[0]; x0 /= pts.length;
+  let yy = 0, zz = 0, yx = 0, zx = 0;
+  for (const p of pts) { const dy = p[1] - ax[1], dz = p[2] - ax[2]; yy += dy * dy; zz += dz * dz; yx += dy * (p[0] - x0); zx += dz * (p[0] - x0); }
+  const ky = yx / (yy || 1), kz = zx / (zz || 1), nl = 1 / Math.hypot(1, ky, kz), N = [nl, -ky * nl, -kz * nl], H = .002;
+  const at = (r, th, off) => { const dy = r * Math.cos(th), dz = r * Math.sin(th); return [x0 + ky * dy + kz * dz + off, ax[1] + dy, ax[2] + dz]; };
+  const v = [], idx = [];
+  const tri = (a, b, c, n, s) => {                              /* เรียงจุดให้หน้าหันตาม n (renderer ตัดหน้าหลังทิ้ง) */
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+    if ((uy * wz - uz * wy) * n[0] + (uz * wx - ux * wz) * n[1] + (ux * wy - uy * wx) * n[2] < 0) { const t = b; b = c; c = t; }
+    const o = v.length / 12;
+    for (const p of [a, b, c]) v.push(p[0], p[1], p[2], n[0], n[1], n[2], s.c[0], s.c[1], s.c[2], 0, 0, s.m);
+    idx.push(o, o + 1, o + 2);
+  };
+  const quad = (a, b, c, d, n, s) => { tri(a, b, c, n, s); tri(a, c, d, n, s); };
+  for (let i = 0; i < seg; i++) {
+    const t0 = i * 2 * Math.PI / seg, t1 = (i + 1) * 2 * Math.PI / seg, tm = (t0 + t1) / 2, out = [0, Math.cos(tm), Math.sin(tm)], inn = [0, -out[1], -out[2]];
+    for (const sd of [1, -1]) quad(at(cfg.ri, t0, sd * H), at(cfg.ro, t0, sd * H), at(cfg.ro, t1, sd * H), at(cfg.ri, t1, sd * H), [N[0] * sd, N[1] * sd, N[2] * sd], disc);
+    quad(at(cfg.ro, t0, H), at(cfg.ro, t0, -H), at(cfg.ro, t1, -H), at(cfg.ro, t1, H), out, disc);
+    quad(at(cfg.ri, t0, H), at(cfg.ri, t0, -H), at(cfg.ri, t1, -H), at(cfg.ri, t1, H), inn, disc);
+  }
+  for (let i = 0; i < cfg.arms; i++) {
+    const a0 = i * 2 * Math.PI / cfg.arms, a1 = a0 + .25, r1 = cfg.ri + .005, w0 = .009 / cfg.hub, w1 = .006 / r1;
+    const q = off => [at(cfg.hub, a0 - w0, off), at(cfg.hub, a0 + w0, off), at(r1, a1 + w1, off), at(r1, a1 - w1, off)];
+    const f = q(H * 1.2), b = q(-H * 1.2);
+    quad(f[0], f[1], f[2], f[3], N, arm); quad(b[0], b[1], b[2], b[3], [-N[0], -N[1], -N[2]], arm);
+    const mid = [0, 1, 2].map(k => (f[0][k] + f[2][k] + b[0][k] + b[2][k]) / 4);
+    for (const [m, n] of [[1, 2], [3, 0]]) {
+      const e = [f[n][0] - f[m][0], f[n][1] - f[m][1], f[n][2] - f[m][2]];
+      let s = [N[1] * e[2] - N[2] * e[1], N[2] * e[0] - N[0] * e[2], N[0] * e[1] - N[1] * e[0]];
+      const l = (s[0] * (f[m][0] - mid[0]) + s[1] * (f[m][1] - mid[1]) + s[2] * (f[m][2] - mid[2]) < 0 ? -1 : 1) / (Math.hypot(s[0], s[1], s[2]) || 1);
+      s = [s[0] * l, s[1] * l, s[2] * l];
+      quad(f[m], f[n], b[n], b[m], s, arm);
+    }
+  }
+  mb.parts.push({ v: new Float32Array(v), i: Uint16Array.from(idx) });
+}
 function createR6GLB(R, A) {
   const man = A.man, ab = A.bin, G = { lod: [], tex: {}, man, piv: null, paint: man.styles[0].c };
+  const DISC = man.styles.findIndex(s => s.n === 'disc'), ARM = man.styles.findIndex(s => s.n === 'metalDark');
   const TEXMAT = { tyreF: 5, tyreR: 5, muffler: 2, manifold: 2, display: 10 };
   const P = man.pivots; G.piv = { axleF: P.axleF, axleR: P.axleR, steerP: P.steerP, steerA: [-P.steerD[0], -P.steerD[1], -P.steerD[2]] };   /* steering axis pointing up and rearwards like K.rakeAxis */
   const toCanvas = (img, s) => { const c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').drawImage(img, 0, 0, s, s); return c; };
@@ -7983,6 +8013,7 @@ function createR6GLB(R, A) {
     const L = man.lods[li], out = {}, pc = hex(paintHex || G.paint);
     for (const k in L) {
       const part = L[k], mb = new MB(), mb2 = k === 'body' ? new MB() : null, mbP = k === 'body' ? new MB() : null, mo = TEXMAT[k];
+      const rotor = DISC >= 0 && ARM >= 0 ? ROTOR[k] : null, discPts = [[], []];   /* [ขวา, ซ้าย] */
       for (const ch of part.chunks) {
         const pq = new Uint16Array(ab, ch.pos, ch.n * 3), nq = new Int8Array(ab, ch.nrm, ch.n * 4), sq = new Uint8Array(ab, ch.sty, ch.n), iq0 = new Uint16Array(ab, ch.idx, ch.t * 3), uq = ch.uv !== undefined ? new Int16Array(ab, ch.uv, ch.n * 2) : null;
         const v = new Float32Array(ch.n * 12), sx = part.rng[0] / 65535, sy = part.rng[1] / 65535, sz = part.rng[2] / 65535;
@@ -7994,6 +8025,15 @@ function createR6GLB(R, A) {
           v[o + 11] = mo !== undefined ? mo : s.m;
         }
         let iq = iq0;
+        if (rotor) {                                          /* ตัดแผ่นจานตันเดิมออก เก็บตำแหน่งไว้หาระนาบ */
+          const keep = [];
+          for (let t = 0; t < iq0.length; t += 3) {
+            const tv = [iq0[t], iq0[t + 1], iq0[t + 2]];
+            if (sq[tv[0]] !== DISC) keep.push(...tv);
+            else for (const q of tv) { const p = [v[q * 12], v[q * 12 + 1], v[q * 12 + 2]]; discPts[p[0] > 0 ? 0 : 1].push(p); }
+          }
+          iq = Uint16Array.from(keep);
+        }
         if (mbP) {                                           /* plate, hanger, both light stalks, then the stub still welded onto them */
           const nT = iq0.length / 3, hit = new Uint8Array(nT), keep = [], plate = [];
           const kit = p => Math.abs(p[0]) < .14 && p[1] > .55 && p[1] < .83 && p[2] > .925;
@@ -8029,7 +8069,9 @@ function createR6GLB(R, A) {
             }
             if (!grew) break;
           }
-          for (let t = 0; t < nT; t++) (hit[t] ? plate : keep).push(iq0[t * 3], iq0[t * 3 + 1], iq0[t * 3 + 2]);
+          /* แผ่นป้ายเดิมของโมเดล (ถูกทาสีตัวรถ) ยื่นใต้ป้ายใหม่ → ไม่วาดเลย; ขายึดและไฟเลี้ยวยังอยู่ */
+          const oldPlate = t => sq[iq0[t * 3]] === 0 && [0, 1, 2].every(j => { const p = xyz(iq0[t * 3 + j]); return Math.abs(p[0]) < .095 && p[1] > .57 && p[1] < .76 && p[2] > .975; });
+          for (let t = 0; t < nT; t++) if (!(hit[t] && oldPlate(t))) (hit[t] ? plate : keep).push(iq0[t * 3], iq0[t * 3 + 1], iq0[t * 3 + 2]);
           if (plate.length) {
             iq = Uint16Array.from(keep);
             const mp = new Int32Array(ch.n).fill(-1), used = [], ri = new Uint16Array(plate.length);
@@ -8063,6 +8105,7 @@ function createR6GLB(R, A) {
           }
         } else mb.parts.push({ v, i: Uint16Array.from(iq) });
       }
+      if (rotor) for (const pts of discPts) if (pts.length) addRotor(mb, pts, P[rotor.axle], rotor, li ? 32 : 48, sty[DISC], sty[ARM]);
       out[k] = { mesh: R.mesh(mb), alpha: part.alpha, tex: part.uv && part.uv !== 'display' ? G.tex[part.uv] : null };
       if (mb2 && mb2.parts.length) out.mirrors = { mesh: R.mesh(mb2), alpha: part.alpha, tex: null };
       if (mbP && mbP.parts.length) out.tailPlate = { mesh: R.mesh(mbP), alpha: part.alpha, tex: null };
@@ -8086,7 +8129,7 @@ function drawBikeGLB(R, B, G, st, Mb, Msh) {
   R.pass('opaque');
   R.setLamp(st.lampW === undefined ? (window.__r3hl === false ? .12 : 1) : st.lampW, st.lampR === undefined ? .28 + 3.8 * (st.brake || 0) : st.lampR);     /* tail lamp dim, bright while braking (st.lampW / st.lampR override) */
   D(L.body, Mb); if (st.mirrors !== false) D(L.mirrors, Mb); D(L.manifold, Mb); D(L.muffler, Mb);
-  if (st.plate !== false && G.plate) { R.draw(G.plate.mesh, Mb, null, G.plate.tex, 1); R.draw(G.plate.arm.mesh, Mb, null, null, 1); }
+  if (st.plate !== false && G.plate) { R.draw(G.plate.mesh, Mb, null, G.plate.tex, 1); R.draw(G.plate.arm.mesh, Mb, null, null, 1); if (L.tailPlate) D(L.tailPlate, Mb); }
   M4.copy(_GA, Mb); M4.trans(_GA, P.axleR[0], P.axleR[1], P.axleR[2]); M4.rotX(_GA, -st.spinR); M4.trans(_GA, -P.axleR[0], -P.axleR[1], -P.axleR[2]);
   D(L.wheelR, _GA); D(L.tyreR, _GA);
   /* steering assembly: turn about the fitted steering axis; _GS is the bike-local matrix (the rider's hands ride on it), _GC the world one */
@@ -8094,9 +8137,7 @@ function drawBikeGLB(R, B, G, st, Mb, Msh) {
   M4.mul(_GC, Mb, _GS);
   D(L.front, _GC);
   M4.copy(_GA, _GC); M4.trans(_GA, P.axleF[0], P.axleF[1], P.axleF[2]); M4.rotX(_GA, -st.spinF); M4.trans(_GA, -P.axleF[0], -P.axleF[1], -P.axleF[2]);
-  // The source GLB rotor reads as a filled plate; use the procedural ring-rotor/spoke assembly instead.
-  if(B&&B.wF&&B.wF.spin) R.draw(B.wF.spin,_GA); else D(L.wheelF,_GA);
-  D(L.tyreF, _GA);
+  D(L.wheelF, _GA); D(L.tyreF, _GA);
   if (st.rider && B) poseRider(R, B, st, Mb, _GS);
   if (L.display && L.display.mesh) R.draw(L.display.mesh, Mb, null, st.dashTex || L.display.tex || null, 1);   /* the TFT: the live dash canvas (st.dashTex) is the display part's texture (planar UVs) */
   R.pass('trans');
@@ -8155,7 +8196,7 @@ const RES_Q = QS.get('res'), RES_H = RES_Q === 'native' ? 0 : (+RES_Q >= 360 ? M
 const dashSize = q => { const m = PERF.dash || 1; const base = q >= 2 ? 1.25 : q === 1 ? 1 : .75; return Math.max(.5, +(base * m).toFixed(3)); };
 /* image look the player can change: sharpness/detail and light/shadow, each ต่ำ / กลาง / สูงสุด. Saved on this device. */
 const GFX = (function () {
-  const KEY = 'ecuLab.r6.gfx.v1', N = ['ต่ำ', 'กลาง', 'สูงสุด'];
+  const KEY = 'ecuLab.r6.gfx.v2', N = ['ต่ำ', 'กลาง', 'สูงสุด'];
   let detail = 2, light = 2, saved = false;
   const clip = v => Math.max(0, Math.min(2, v | 0));
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.detail != null) { saved = true; detail = clip(o.detail); light = clip(o.light); } } catch (e) { }
@@ -8308,7 +8349,7 @@ function fxSync() {
   byId('fxInfo').textContent = (pth ? ('โปรไฟล์: ' + pth + ' · ') : '') + 'หน้าจอ ' + (hz ? '~' + hz + ' Hz' : '(กำลังวัด…)') + ' · ล็อค: ' + FPSG.label() + ' · วัดได้ ' + Math.round(FPSG.fps) + ' FPS · ถ้าเครื่องร้อนให้ล็อค 60';
 }
 function fxOpen() { fxBuild(); fxSync(); ui.fxov.hidden = false; }
-const GFX_DET = ['ต่ำ: เบาเครื่อง ขอบยังหยาบได้', 'กลาง 720p: Miku กับ R6 เนียนขึ้น ขอบไม่หยัก', 'สูง 1080p: คมชัดตาแตก ไม่มีรอยแตกหรือรอยหยัก'];
+const GFX_DET = ['ต่ำ: เบาเครื่อง ขอบยังหยาบได้', 'กลาง 720p: Miku กับ R6 เนียนขึ้น ขอบไม่หยัก', 'สูงสุด: รายละเอียดเต็ม ภาพคมชัด ปรับความละเอียดตามกำลังเครื่อง'];
 const GFX_LIT = ['ไม่มีเงาพระอาทิตย์ แสงแบน — เบาที่สุด', 'กลางแบบ RoV: สว่างทั่ว เงาคม ไฮไลต์เล็ก สีชัด', 'สูงแบบ Genshin: เงานุ่ม ริมไลต์สีฟ้า แสงท้องฟ้า สีอิ่ม'];
 function gfxBuild() {
   const det = byId('gfxDet'), lit = byId('gfxLit'); if (!det || det.children.length) return;
@@ -8360,16 +8401,19 @@ function goStart() {
 }
 
 /* ---------------- sizing / visibility ---------------- */
-/* Backbuffer size. Density k = (1080 lines) / (short side of the viewport): a 1920x1080 window renders exactly 1080p, a small window is
-   supersampled (smoother edges after the browser's downscale), a phone (short side ~390 css px) lands at ~2.8x = about its own pixels.
-   On dense screens (DPR >= 2) k never exceeds the panel's own pixel ratio; on 1x screens it is capped at 2.5x. `scale` (0.5..1) is the adaptive part. */
+/* Backbuffer size. High mode targets 1080 lines; the device pixel budget remains a hard cap. `scale` (0.5..1)
+   participates at every quality tier so the frame governor can lower resolution before reducing detail or lighting. */
 function resize() {
   if (!R || !cv) return;
   const w = scene.clientWidth, h = scene.clientHeight; if (w < 2 || h < 2) return;
   const dpr = window.devicePixelRatio || 1, viewShort = Math.min(w, h);
   let bw, bh;
   if (R.detail >= 1) {                                                                 /* กลาง = 720p, สูง = 1080p on the short side of the 3D view */
-    const target = R.detail >= 2 ? 1080 : 720, k = target / viewShort, cap = R.detail >= 2 ? 4800000 : 2200000;
+    const target = R.detail >= 2 ? 1080 : 720;
+    const deviceCap = PERF.maxPx || 3.2e6;
+    const qualityCap = R.detail >= 2 ? 4800000 : 2200000;
+    const cap = Math.min(qualityCap, deviceCap);
+    const k = (target / viewShort) * scale;
     bw = w * k; bh = h * k; const px = bw * bh; if (px > cap) { const f = Math.sqrt(cap / px); bw *= f; bh *= f; }
   } else {
     const short = Math.max(200, Math.min(window.innerWidth || w, window.innerHeight || h)), dprCap = PERF.dprCap || dpr;
@@ -8584,13 +8628,6 @@ body.pxbg-tab #pxBgBtn,body.pxbg-force #pxBgBtn{display:block}
 #pxBgDlg .note{color:var(--mute,#8b97a3);font-size:12px;margin:4px 0}
 body.pxbg-on{background:transparent!important}
 html.hud #pxBgBtn{display:none!important}
-@media (max-width:900px) and (orientation:portrait), (pointer:coarse) and (max-width:600px) and (orientation:portrait){
-  #pxBgBtn{
-    right:12px;
-    bottom:calc(var(--portraitDeckH,224px) + env(safe-area-inset-bottom,0px) + 10px);
-    z-index:19;
-  }
-}
 </style>
 <script>
 /* PXBG — custom background (picture or animated GIF) behind the tuning pages; stored in IndexedDB, settings in localStorage */
@@ -8630,6 +8667,10 @@ const $=id=>document.getElementById(id),dlg=$('pxBgDlg');
 function dlgSync(){$('pxBgDim').value=Math.round(cfg.dim*100);$('pxBgDimV').textContent=Math.round(cfg.dim*100)+'%';$('pxBgBlur').value=cfg.blur;$('pxBgBlurV').textContent=cfg.blur+'px';$('pxBgFit').value=cfg.fit;
   $('pxBgPv').style.backgroundImage=url?'url("'+url+'")':'none';$('pxBgNm').textContent=url?('ไฟล์: '+(cfg.name||'รูปที่เลือก')):'ยังไม่ได้เลือกรูป';$('pxBgOn').textContent=cfg.on?'ปิดพื้นหลัง':'เปิดพื้นหลัง';}
 $('pxBgBtn').onclick=()=>{dlgSync();dlg.hidden=false;};$('pxBgX').onclick=()=>{dlg.hidden=true;};
+/* มือถือมีแผงขับติดล่างจอ: ยกปุ่มขึ้นเหนือแผง ไม่ให้ทับคันเร่ง */
+const deckEl=document.getElementById('deck');
+const placeBtn=()=>{const h=deckEl&&getComputedStyle(deckEl).display!=='none'?deckEl.offsetHeight:0;$('pxBgBtn').style.bottom=(h+12)+'px';};
+if(deckEl){addEventListener('resize',placeBtn);if(window.ResizeObserver)new ResizeObserver(placeBtn).observe(deckEl);placeBtn();}
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.hidden=true;});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)dlg.hidden=true;});
 $('pxBgFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(!/^image\//.test(f.type)&&!/\.(gif|png|jpe?g|webp|apng|avif)$/i.test(f.name)){alert('ไฟล์นี้ไม่ใช่รูปภาพ');return;}
@@ -9033,7 +9074,7 @@ load();show();
     {id:'el', t:'11 ไฟฟ้ารถ', keys:['ecu','piggy','logger','gps','lcmod','tcmod'], note:'แผนที่ ECU, ไดโน และกราฟ 30 วินาทีเดิมยังอยู่ครบ'}
   ];
 
-  const state = { cat:'eng', sel:{}, sl:{pre:0, comp:0, reb:0, hf:0, hr:0} };
+  const state = { cat:'eng', sel:{}, sl:{pre:0, comp:0, reb:0, hf:0, hr:0}, own:{} };   /* own = ค่าที่อู่เป็นคนตั้งลง OV */
   for (const k of Object.keys(DB)) state.sel[k] = (DB[k].find(p=>p.id==='oem')||DB[k][0]).id;
 
   let fx = blank();
@@ -9221,12 +9262,22 @@ function riderMassEffect(){
     window.GXPOSE = { seat: f.ergo.seat||0 };
     return f;
   }
-  function writeOwned(){
+  /* อู่ล้างเฉพาะค่าที่อู่ตั้งเอง: ค่า Manual จากแท็บชิ้นส่วนต้องไม่หายตอนโหลดหน้าหรือเลือกของชิ้นอื่น
+     picked = หมวดที่ผู้เล่นเพิ่งกดเลือก; คืนค่า true ถ้า OV เปลี่ยน */
+  function writeOwned(picked){
+    let changed = false;
     try{
-      const h = part('header'), r = part('fpr');
-      SHOP_OV.exhaust.hdr = (typeof h.hdr==='number' && Number.isFinite(h.hdr)) ? h.hdr : null;
-      SHOP_OV.fuel.p = (typeof r.pset==='number' && Number.isFinite(r.pset)) ? r.pset : null;
+      if (typeof OV==='undefined') return false;
+      for (const [cat, prop, sys, field] of [['header','hdr','exhaust','hdr'], ['fpr','pset','fuel','p']]){
+        const id = state.sel[cat], val = part(cat)[prop] || null, o = state.own[cat] || {id:null, v:null};
+        const swapped = picked===cat || (o.id!==null && o.id!==id), before = OV[sys][field];
+        if (val!==null){ if (swapped || before===null) OV[sys][field] = val; }
+        else if (swapped && o.v!==null && before===o.v) OV[sys][field] = null;
+        state.own[cat] = {id, v:val};
+        if (OV[sys][field]!==before) changed = true;
+      }
     }catch(e){}
+    return changed;
   }
 
   function pwrAt(rpm){
@@ -9260,12 +9311,13 @@ function riderMassEffect(){
     }
   };
 
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify({sel:state.sel, sl:state.sl})); }catch(e){} }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify({sel:state.sel, sl:state.sl, own:state.own})); }catch(e){} }
   function load(){
     try{
       const o = JSON.parse(localStorage.getItem(KEY)||'null'); if(!o) return;
       if (o.sel) for (const k of Object.keys(DB)) if (DB[k].some(p=>p.id===o.sel[k])) state.sel[k]=o.sel[k];
       if (o.sl) Object.assign(state.sl, o.sl);
+      if (o.own) Object.assign(state.own, o.own);
     }catch(e){}
   }
 
@@ -9349,7 +9401,7 @@ function riderMassEffect(){
         const b=document.createElement('button'); b.type='button'; b.className='gxCard'+(state.sel[k]===p.id?' on':'');
         const kg = p.kg? (p.kg>0?'+':'')+p.kg.toFixed(2)+' kg':'น้ำหนักเท่าเดิม';
         b.innerHTML=`<b>${p.n}</b><small>${kg} · ${p.src||''}</small><small>${p.d||''}</small>`;
-        b.onclick=()=>{ state.sel[k]=p.id; commit(); };
+        b.onclick=()=>{ state.sel[k]=p.id; commit(true, k); };
         grid.appendChild(b);
       }
     }
@@ -9389,11 +9441,12 @@ function riderMassEffect(){
   }
 
   let origApply=null, busy=0;
-  function commit(doPaint){
+  function commit(doPaint, picked){
     fxFromState();
-    writeOwned();
+    const ovChanged = writeOwned(picked);
     R6.fx = fx;
     save();
+    if (ovChanged && typeof scheduleAutoSave==='function') scheduleAutoSave();   /* ให้เซฟชุดจูนตรงกับค่าที่อู่เพิ่งเปลี่ยน */
     busy=1;
     try{ if(origApply) origApply(); else if(typeof applySetup==='function') applySetup(); }catch(e){}
     busy=0;
@@ -9514,19 +9567,8 @@ function riderMassEffect(){
   };
 
   /* ---------- logger ---------- */
-  const LOGN=1200; const log=[]; let rec=false, acc=0;
-  let gpsActive=false, gpsLastOdo=null, gpsStartTime=null, gpsDistance=0, best=null, splits=[];
-  function showGpsStatus(lap){
-    const bestText=best===null?'-':best.toFixed(2);
-    $('#gxLapT').textContent = `สปลิต ${lap===null?'รอครบ 1 km':lap.toFixed(2)+' s'} · เบสต์ ${bestText} s · ${splits.length} ช่วง`;
-  }
-  function addGpsSplit(t){
-    const prev=splits.length?splits[splits.length-1]:gpsStartTime;
-    const lap=Number.isFinite(prev)?Math.max(0,t-prev):null;
-    splits.push(t);
-    if(lap!==null&&lap>0&&(best===null||lap<best))best=lap;
-    showGpsStatus(lap);
-  }
+  const LOGN=1200; const log=[]; let rec=false, acc=0, best=null, splits=0;
+  let lapMark=null, lapPrev=null;   /* จุดเริ่มช่วง 1 km ปัจจุบัน และตัวอย่างล่าสุด {km, t} */
   const lc=$('#gxLogC'), lg=lc.getContext('2d');
   function sample(){
     if(typeof S==='undefined') return;
@@ -9556,24 +9598,17 @@ function riderMassEffect(){
       }
     }
     if(fx.gps && typeof S!=='undefined'){
-      const km=Number.isFinite(S.odo)?S.odo:0, t=Number.isFinite(S.time)?S.time:0;
-      if(!gpsActive){
-        gpsActive=true; gpsLastOdo=km; gpsStartTime=t; gpsDistance=0; best=null; splits=[];
-        showGpsStatus(null);
-      }else if(gpsLastOdo===null || km<gpsLastOdo){
-        // Odometer reset / simulator reset: re-arm from the new origin.
-        gpsLastOdo=km; gpsStartTime=t; gpsDistance=0; splits=[]; best=null; showGpsStatus(null);
-      }else{
-        gpsDistance+=Math.max(0,km-gpsLastOdo);
-        gpsLastOdo=km;
-        while(gpsDistance>=1){
-          gpsDistance-=1;
-          addGpsSplit(t);
-        }
+      const km=S.odo||0, t=S.time;
+      if(!lapMark){ if(lapPrev && km>lapPrev.km) lapMark=lapPrev; }   /* เริ่มจับเมื่อรถเริ่มขยับ */
+      else if(km-lapMark.km>=1){
+        const end=lapMark.km+1, tEnd=lapPrev.t+(t-lapPrev.t)*(end-lapPrev.km)/(km-lapPrev.km);   /* ประมาณเวลาตอนครบ 1 km พอดี */
+        const lap=tEnd-lapMark.t;
+        lapMark={km:end, t:tEnd}; splits++;
+        if(best==null||lap<best) best=lap;
+        $('#gxLapT').textContent = `สปลิต ${lap.toFixed(2)} s · เบสต์ ${best.toFixed(2)} s · ${splits} ช่วง`;
       }
-    }else if(gpsActive){
-      gpsActive=false; gpsLastOdo=null; gpsStartTime=null; gpsDistance=0;
-    }
+      lapPrev={km, t};
+    } else { lapMark=null; lapPrev=null; }
   }, 50);
   $('#gxRec').onclick=()=>{ rec=!rec; $('#gxRec').textContent=rec?'หยุดบันทึก':'เริ่มบันทึก'; };
   $('#gxCsv').onclick=()=>{
@@ -9583,21 +9618,14 @@ function riderMassEffect(){
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='r6-log.csv'; a.click();
   };
   $('#gxLap').onclick=()=>{
-    if(!fx.gps || typeof S==='undefined'){
-      $('#gxLapT').textContent='ติดตั้ง GPS แลปไทม์เมอร์ในหมวดไฟฟ้าก่อน';
-      return;
-    }
-    if(!gpsActive){
-      gpsActive=true; gpsLastOdo=Number.isFinite(S.odo)?S.odo:0; gpsStartTime=Number.isFinite(S.time)?S.time:0; gpsDistance=0; best=null; splits=[];
-    }
-    // Arm one manual marker; the logger consumes it on its next sample.
-    gpsDistance=Math.max(1,gpsDistance);
+    if(!fx.gps || typeof S==='undefined') return;
+    lapMark=lapPrev={km:S.odo||0, t:S.time};
+    $('#gxLapT').textContent='เริ่มจับช่วง 1 km จากจุดนี้';
   };
   $('#gxReset').onclick=()=>{
     for(const k of Object.keys(DB)) state.sel[k]=(DB[k].find(p=>p.id==='oem')||DB[k][0]).id;
     state.sl={pre:0,comp:0,reb:0,hf:0,hr:0};
-    // Resetting workshop parts must not clear independent Manual overrides.
-    commit();
+    commit();   /* writeOwned ล้างเฉพาะค่าที่อู่ตั้งไว้ ค่า Manual ของผู้เล่นยังอยู่ */
   };
   $('#gxGoParts').onclick=()=>{ const b=document.querySelector('#tabs button[data-tab="parts"]'); if(b) b.click(); };
   $('#gxBg').onclick=()=>{ if(window.PXBG) PXBG.open(); };
