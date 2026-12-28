@@ -8064,7 +8064,7 @@ function createWorld(R, opt) {
 function createRide(W) {
   const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0, u: 0, barA: 0 };
   const G = 9.80665, V0 = 3, WN = 8, ZE = .9, PHI_USER = .80, LANE = -1.5, L_WB = 1.375;
-  const U_MAX = .16, U_LAG = .035, LOW_BAR = .35;   /* rad: most the wheel can be pushed off the steady angle; s: bar response; rad: full-lock steer at walking pace */
+  const U_MAX = .16, U_LAG = .025, LOW_BAR = .35;   /* rad: most the wheel can be pushed off the steady angle; s: bar response; rad: full-lock steer at walking pace */
   const cgH = () => (typeof CGH === 'number' ? CGH : .66);
   const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : 250) + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
   const clampr = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -8110,13 +8110,13 @@ function createRide(W) {
     } else {
       const _f = (window.R6PHYS && R6PHYS.fx) || null;
       const quick = _f ? _f.steer / (.6 + .4 * _f.gyro) : 1, clear = _f ? Math.min(_f.clear, 1.03) : 1;
-      const rateMax = 1.70 * quick / (1 + (v / 120) * (v / 120));         /* rad/s; quicker high-speed roll response, still speed-damped */
+      const rateMax = 2.35 * quick / (1 + (v / 180) * (v / 180));         /* rad/s; faster roll response with gentler speed falloff */
       const phiLim = phiGrip * .97 * clear;                              /* the rider stops pushing as the tyre limit comes up */
       const room = steer * RD.phi > 0 ? clampr((phiLim - Math.abs(RD.phi)) / .15, 0, 1) : 1;
       const tUp = 2.5 / (1 + ((typeof U !== 'undefined' && U.tps) || 0));   /* hands light on the bars: the bike stands up slowly, sooner on the throttle */
       let rate = steer * rateMax * room - (1 - Math.abs(steer)) * RD.phi / tUp;
       if (Math.abs(RD.phi) > phiLim + .02) rate = -Math.sign(RD.phi) * rateMax * .7;   /* grip shrank under the leaned bike (brakes, wet patch): pick it up */
-      roll = clampr(7 * (rate - RD.phiD), -10, 10);
+      roll = clampr(10 * (rate - RD.phiD), -14, 14);
       lowBar = steer * LOW_BAR;
       cmd = Math.atan(v * v * Math.tan(lowBar) / (L_WB * G));            /* lean that goes with direct steering at walking pace */
       need = Math.tan(Math.abs(RD.phi)) * kin; RD.ratio = need / Math.max(.05, tanMax);
@@ -8132,7 +8132,7 @@ function createRide(W) {
     const hL = cgH() * L_WB;
     const uCmd = RD.crash ? 0 : clampr(roll * hL / (v * v + V0 * V0), -U_MAX, U_MAX);
     RD.u += (uCmd - RD.u) * Math.min(1, h / U_LAG);
-    RD.barA += ((RD.crash ? 0 : roll) - RD.barA) * Math.min(1, h / .08);
+    RD.barA += ((RD.crash ? 0 : roll) - RD.barA) * Math.min(1, h / .045);
     const follow = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD;    /* walking pace, or lying on its side */
     const acc = RD.crash ? follow : kin * RD.u * v * v / hL + (1 - kin) * follow;
     RD.phiD += acc * h; RD.phi += RD.phiD * h;
@@ -8192,7 +8192,7 @@ function createRide(W) {
     const v = Math.max(S.v || 0, .1), kin = sstep(2, 6, v), steady = Math.atan(L_WB * G * Math.tan(RD.crash ? 0 : RD.phi) / (v * v + V0 * V0));
     const low = assist ? steady : steer * LOW_BAR;
     const tgt = clampr(kin * (steady * 1.25 - clampr(RD.barA / 6, -1, 1) * .07) + (1 - kin) * low, -.35, .35);
-    RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 14);
+    RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 22);
   };
   /* world pose of the bike origin (on the road under the contact patches) */
   RD.pose = function (o) {
@@ -8395,7 +8395,7 @@ function createInput(o) {
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, pu));
   el.addEventListener('contextmenu', ctx);
   I.read = function (dt) {
-    const kt = Math.max(-1, Math.min(1, (kr ? 1 : 0) - (kl ? 1 : 0) + (I.btn || 0))), tgt = pid !== null && !I.orbit ? drag : kt, rate = pid !== null ? 16 : 7;
+    const kt = Math.max(-1, Math.min(1, (kr ? 1 : 0) - (kl ? 1 : 0) + (I.btn || 0))), tgt = pid !== null && !I.orbit ? drag : kt, rate = pid !== null ? 42 : 70;
     I.steer += (tgt - I.steer) * (1 - Math.exp(-dt * rate)); if (Math.abs(I.steer) < 1e-3 && tgt === 0) I.steer = 0;
     return I;
   };
