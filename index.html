@@ -8110,13 +8110,13 @@ function createRide(W) {
     } else {
       const _f = (window.R6PHYS && R6PHYS.fx) || null;
       const quick = _f ? _f.steer / (.6 + .4 * _f.gyro) : 1, clear = _f ? Math.min(_f.clear, 1.03) : 1;
-      const rateMax = 1.30 * quick / (1 + (v / 85) * (v / 85));          /* rad/s; gyroscopic wheels make it heavier at speed */
+      const rateMax = 1.70 * quick / (1 + (v / 120) * (v / 120));         /* rad/s; quicker high-speed roll response, still speed-damped */
       const phiLim = phiGrip * .97 * clear;                              /* the rider stops pushing as the tyre limit comes up */
       const room = steer * RD.phi > 0 ? clampr((phiLim - Math.abs(RD.phi)) / .15, 0, 1) : 1;
       const tUp = 2.5 / (1 + ((typeof U !== 'undefined' && U.tps) || 0));   /* hands light on the bars: the bike stands up slowly, sooner on the throttle */
       let rate = steer * rateMax * room - (1 - Math.abs(steer)) * RD.phi / tUp;
       if (Math.abs(RD.phi) > phiLim + .02) rate = -Math.sign(RD.phi) * rateMax * .7;   /* grip shrank under the leaned bike (brakes, wet patch): pick it up */
-      roll = clampr(6 * (rate - RD.phiD), -8, 8);
+      roll = clampr(7 * (rate - RD.phiD), -10, 10);
       lowBar = steer * LOW_BAR;
       cmd = Math.atan(v * v * Math.tan(lowBar) / (L_WB * G));            /* lean that goes with direct steering at walking pace */
       need = Math.tan(Math.abs(RD.phi)) * kin; RD.ratio = need / Math.max(.05, tanMax);
