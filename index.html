@@ -1177,6 +1177,8 @@ html.hud #dStart{left:33.7%;top:51%;width:13.7%;height:29.6%}
 html.hud #hExh{left:48.4%;top:51%;width:13.7%;height:29.6%}
 html.hud #dMenu{left:2.6%;top:2.4%;width:7.6%;height:18.8%;font-size:16px!important}
 html.hud #dRun{left:11.1%;top:2.4%;width:7.6%;height:18.8%;font-size:16px!important}
+html.hud .deck>.vmTools{position:relative!important;top:auto!important;right:auto!important;left:auto!important;grid-column:3!important;grid-row:1!important;
+  align-self:start;justify-self:start;z-index:5!important;margin:3px 0 0 19.8%!important;flex-wrap:nowrap}
 html.hud #dMenu,html.hud #dRun{display:flex!important}   /* the portrait style hides them; the HUD needs them to reach the timer and ECU tabs */
 </style>
 
@@ -1201,8 +1203,8 @@ html.hud .cluster.g3d .povScene{inset:0 0 var(--deckH) 0!important}
 #r3dTools button[hidden],#r3Menu[hidden],#r3On[hidden]{display:none!important}
 #r3Menu{position:absolute;top:calc(100% + 6px);right:0;display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:132px}
 #r3On{position:absolute;z-index:3;top:22px;right:22px}
-html.hud #r3dTools{top:calc(var(--st) + 100px);right:var(--sr);flex-direction:column;align-items:flex-end;gap:5px}
-html.hud #r3dTools>button{min-height:34px;font-size:11px;padding:3px 9px}
+html.hud #r3dTools{top:min(calc(var(--st) + 100px),calc(var(--LH) - var(--deckH) - 116px));right:var(--sr);flex-direction:column;align-items:flex-end;gap:5px}
+html.hud #r3dTools>button{min-height:32px;font-size:11px;padding:3px 9px}
 html.hud #r3Menu{top:auto;bottom:0;right:calc(100% + 6px);min-width:120px}
 html.hud #r3On{top:calc(var(--st) + 100px);right:var(--sr)}
 /* toast, banner, loading pill */
@@ -3692,6 +3694,7 @@ function refreshParts(){
     note.className='note';
     note.textContent=`ชิ้นส่วนรับกำลังที่จูนไว้ได้ทุกระบบ คอขวดคือ${minSys.th} (รับได้ราว ${V(minCap,su.potR).toFixed(0)} PS ${vw}) จูนเพิ่มได้อีกราว ${Math.max(0,V(minCap,su.potR)-V(su.pot,su.potR)).toFixed(0)} PS`;
   }
+  if(Math.abs(shopK(su.potR)-1)>5e-4)note.textContent+=` · ตัวเลขในหน้านี้เป็นตัวเครื่องยนต์ ยังไม่รวมอะไหล่จากอู่ 11 หมวด (×${shopK(su.potR).toFixed(3)}) ดูค่ารวมที่แท็บกราฟและไดโน`;
   const d=W(a)-W(f);
   $('#pwrTiles').innerHTML=[
     ['กำลังสูงสุดที่ได้จริง',W(a).toFixed(1),'PS'],['เทียบเป็น HP',(W(a)*PS2HP).toFixed(1),'HP'],
@@ -4489,7 +4492,7 @@ function saveGearTune(manual=false){
 function loadGearTune(){
   try{const raw=localStorage.getItem(GEAR_SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);
     if(!validGearData(d))return false;
-    gearRatios=d.ratios.map(Number);sprocketFront=+d.front;sprocketRear=+d.rear;
+    gearRatios=d.ratios.map(Number);sprocketFront=Math.round(+d.front);sprocketRear=Math.round(+d.rear);
     let note='โหลดเซฟล่าสุดแล้ว';const vm=validateMaps(d.maps);
     const ov=d.ov===undefined?{intake:{tb:null},fuel:{p:null},exhaust:{hdr:null,pipe:null},valve:{lift:null,dur:null,spring:null}}:validatePhysicalOverrides(d.ov);
     const ec=d.ecu;if(ec&&Number.isFinite(ec.ign)&&Number.isFinite(ec.fc)){ECUT.ign=clamp(ec.ign,-5,5);ECUT.fc=clamp(ec.fc,-10,10);ECUT.revOn=ec.revOn===true&&Number.isFinite(+ec.rev);ECUT.rev=Number.isFinite(+ec.rev)?clamp(Math.round(+ec.rev/50)*50,REV_MIN,REV_MAX):16000;}syncEcuUI();
@@ -4522,10 +4525,12 @@ function deleteGearSave(){
   try{localStorage.removeItem(GEAR_SAVE_KEY);}catch(e){}
   SNAP=null;storeSnap();   /* Delete Save also removes the saved dyno snapshot */
   resetGearTune();
-  $('#saveStatus').textContent='ลบเซฟแล้ว และคืนค่าอัตราทดมาตรฐาน';
+  $('#saveStatus').textContent='ลบเซฟแล้ว และคืนค่าอัตราทดมาตรฐาน (อะไหล่ในอู่ 11 หมวดเก็บแยกและยังอยู่ — คืนของเดิมได้ที่แท็บอู่)';
 }
-$('#sprocketFront').addEventListener('change',e=>{sprocketFront=clamp(+e.target.value,10,25);e.target.value=sprocketFront;renderGearResults();});
-$('#sprocketRear').addEventListener('change',e=>{sprocketRear=clamp(+e.target.value,30,60);e.target.value=sprocketRear;renderGearResults();});
+/* จำนวนฟันเป็นจำนวนเต็มเท่านั้น; ลบจนว่างแล้วคงค่าเดิม */
+function teethInput(el,cur,lo,hi){const v=el.value.trim()===''?NaN:+el.value,n=Number.isFinite(v)?clamp(Math.round(v),lo,hi):cur;el.value=n;return n;}
+$('#sprocketFront').addEventListener('change',e=>{sprocketFront=teethInput(e.target,sprocketFront,10,25);renderGearResults();});
+$('#sprocketRear').addEventListener('change',e=>{sprocketRear=teethInput(e.target,sprocketRear,30,60);renderGearResults();});
 $('#applyGearPreset').addEventListener('click',()=>{
   const k=$('#gearPreset').value,base=GR.slice(1),factors={accel:1.055,balanced:1,top:.955};
   if(!Object.prototype.hasOwnProperty.call(factors,k))return;
@@ -4670,7 +4675,8 @@ const DYNOREF_ECT=90, dynoLive=()=>!!(S.run&&S.key);
 function dynoCond(){const live=dynoLive();return{ect:live?S.ect:DYNOREF_ECT,iat:live?S.iat:34,live};}
 function dynoPt(su,m,FF,mode,rpm,cond){
   const c0=cond||dynoCond(), r=intern(su,rpm,c0.ect,c0.iat), raw=internRaw(su,rpm,FF,mode,m,c0.ect,c0.iat);
-  return{rpm,T:raw.c.T,kW:raw.kw,PS:raw.kw*KW2PS,HP:raw.kw*KW2HP,afr:raw.c.afr,Lh:raw.fuel*3600/RHO_F,bsfc:raw.fuel*3600/raw.kw,
+  const k=shopK(rpm),kw=raw.kw*k;
+  return{rpm,T:raw.c.T*k,kW:kw,PS:kw*KW2PS,HP:kw*KW2HP,afr:raw.c.afr,Lh:raw.fuel*3600/RHO_F,bsfc:raw.fuel*3600/kw,
     ect:c0.ect,iat:c0.iat,live:c0.live,ve:r.ve*100,veMax:r.veMax*100,duty:r.duty,air:r.air,fuel:r.fuel,dpe:r.dpe,eff:r.eff};
 }
 function renderDynoPanel(){
@@ -4690,9 +4696,10 @@ function renderDynoPanel(){
    R.map(r=>`<tr><td>${r[0]} ${pv(r[4])} <small>${r[1]}</small></td>`+cols.map(c=>`<td>${Number.isFinite(r[2](c[1]))?r[2](c[1]).toFixed(r[3]):'–'}</td>`).join('')+'</tr>').join('')+
    `<tr><td>${ectLbl} ${pv(ectTag)} <small>°C</small></td>`+cols.map(c=>`<td>${c[1].ect.toFixed(1)}</td>`).join('')+'</tr>'+
    `<tr><td>อุณหภูมิอากาศเข้าตอนคำนวณ ${pv(ectTag)} <small>°C</small></td>`+cols.map(c=>`<td>${c[1].iat.toFixed(1)}</td>`).join('')+'</tr>';
-  const nt=$('#dynoCond');if(nt)nt.innerHTML=cond.live
+  const sk=shopK(cols[1][1].rpm),skTxt=Math.abs(sk-1)>5e-4?` · รวมอะไหล่จากอู่ 11 หมวดแล้ว (×${sk.toFixed(3)} ที่รอบกำลังสูงสุด)`:'';
+  const nt=$('#dynoCond');if(nt)nt.innerHTML=(cond.live
     ?`สภาวะที่ใช้คำนวณ: ดึงจากสถานะการจำลองสด — น้ำหล่อเย็น ${cond.ect.toFixed(1)} °C, อากาศเข้า ${cond.iat.toFixed(1)} °C ${pv('calc')} (เครื่องร้อนจะได้เลขต่ำกว่าเครื่องเย็นตามจริง)`
-    :`สภาวะที่ใช้คำนวณ: ยังไม่มีเครื่องยนต์เดินอยู่ จึงใช้ค่าอ้างอิงการวัดไดโน 90 °C / อากาศ 34 °C ${pv('ref')} — สตาร์ทเครื่องแล้วตัวเลขจะเปลี่ยนไปใช้ค่าจริงทันที`;
+    :`สภาวะที่ใช้คำนวณ: ยังไม่มีเครื่องยนต์เดินอยู่ จึงใช้ค่าอ้างอิงการวัดไดโน 90 °C / อากาศ 34 °C ${pv('ref')} — สตาร์ทเครื่องแล้วตัวเลขจะเปลี่ยนไปใช้ค่าจริงทันที`)+skTxt;
 }
 function renderDynoCmp(){
   const t=$('#dynoCmp');if(!t)return;
@@ -4713,9 +4720,11 @@ $('#dynoSnapClear').addEventListener('click',()=>{SNAP=null;storeSnap();drawDyno
   const set=e=>{const b=VM.rect(cv),iw=(DW||b.width)-80;if(iw<=0)return;
     sl.value=Math.round((2000+(DRM-2000)*clamp((VM.px(e)-b.left-40)/iw,0,1))/250)*250;drawDyno();};
   cv.addEventListener('pointerdown',set);cv.addEventListener('pointermove',e=>{if(e.buttons)set(e);});})();
-function curve(m,FF,mode,su,cond){
+/* อะไหล่จากอู่ 11 หมวดคูณแรงบิดตามรอบ: ใช้ตัวคูณเดียวกับตอนขับ (step) เพื่อให้ไดโนตรงกับรถจริงในเกม */
+function shopK(r){return window.R6PHYS?R6PHYS.pwr(r):1;}
+function curve(m,FF,mode,su,cond,shop){
   const pts=[],top=Math.max(16500,su.cut+1500),c0=cond||dynoCond();
-  for(let r=2000;r<=top;r+=250){const c=calcTorque(r,1,m,{F:FF,ect:c0.ect,iat:c0.iat,vb:13.8,mode,derate:1,su});pts.push([r,c.T,kwOf(c.T,r)*KW2PS]);}
+  for(let r=2000;r<=top;r+=250){const c=calcTorque(r,1,m,{F:FF,ect:c0.ect,iat:c0.iat,vb:13.8,mode,derate:1,su}),k=shop===false?1:shopK(r);pts.push([r,c.T*k,kwOf(c.T,r)*k*KW2PS]);}
   return pts;
 }
 function drawDyno(){
@@ -4724,7 +4733,7 @@ function drawDyno(){
   const cv=$('#dynoC'),f=fit(cv);if(!f)return;const[x,w,h]=f;
   const pl=40,pr=40,pt=12,pb=26,iw=w-pl-pr,ih=h-pt-pb,mode=MODES[S.mode];
   const sc=vc;   /* crank curve converted to what a rear-wheel dyno would read (loss depends on rpm and power) */
-  const cur=sc(curve(maps,F,mode,SETUP)),fac=sc(curve({afr:FAFR,ign:FIGN},{},mode,FSETUP));
+  const cur=sc(curve(maps,F,mode,SETUP)),fac=sc(curve({afr:FAFR,ign:FIGN},{},mode,FSETUP,undefined,false));
   const pk=(a,i)=>a.reduce((b,p)=>p[i]>b[i]?p:b,a[0]),pP=pk(cur,2),pT=pk(cur,1),fP=pk(fac,2);
   const sn=SNAP?sc(SNAP.pts):null,sT=sn?pk(sn,1)[1]:0,sP=sn?pk(sn,2)[2]:0;
   const RM=Math.max(16500,SETUP.cut+1500,sn?sn[sn.length-1][0]:0);
@@ -5192,6 +5201,8 @@ requestAnimationFrame(frame);
   }
   function clearBtns(){
     BTN.forEach(function(b){if(!b)return;['left','top','width','height'].forEach(function(p){b.style.removeProperty(p);});});
+    var vt=document.getElementById('vmTools');
+    if(vt){vt.style.removeProperty('margin');vt.style.removeProperty('gap');[].forEach.call(vt.children,function(b){['width','min-width','height','min-height','padding'].forEach(function(p){b.style.removeProperty(p);});});}
   }
   function putBtns(V,w,h){
     var sc=Math.min(w/V,h/H),ox=(w-V*sc)/2,oy=(h-H*sc)/2;
@@ -5205,6 +5216,12 @@ requestAnimationFrame(frame);
     var z0=118,z1=V-236,g=6,bw=(z1-z0-2*g)/3,y=128,bh=74,i;
     for(i=0;i<3;i++)box(BTN[i],z0+i*(bw+g),y,bw,bh);                   /* key, start, exhaust */
     box(BTN[3],16,6,47,47);box(BTN[4],69,6,47,47);                     /* menu, timer */
+    var vt=document.getElementById('vmTools');                          /* portrait / fullscreen (and flip): same row, right after the timer, never on a riding control */
+    if(vt){
+      vt.style.setProperty('margin',(oy+6*sc).toFixed(1)+'px 0 0 '+(ox+122*sc).toFixed(1)+'px','important');
+      vt.style.setProperty('gap',(6*sc).toFixed(1)+'px','important');
+      [].forEach.call(vt.children,function(b){['width','min-width','height','min-height'].forEach(function(p){b.style.setProperty(p,(47*sc).toFixed(1)+'px','important');});b.style.setProperty('padding','0','important');});
+    }
   }
   function fit(){
     if(tw.parentNode!==dk)return;
@@ -5278,7 +5295,7 @@ const EXT = [
 EXT.forEach(it => { BY[it.k] = it; });
 const ALL = ITEMS.concat(EXT);
 /* default centres as fractions of the play area (x, y) + scale; laid out like the screenshot: - / + on top, clutch + pose left, arrows bottom left, shifter + pedals right, lamp / camera / exit + Quickshifter / TC top right */
-const DEF = { dn: [.212, .284, 1], up: [.697, .284, 1], clt: [.301, .482, 1], whl: [.202, .565, 1], neu: [.712, .584, 1], str: [.145, .823, 1], brk: [.746, .818, 1], thr: [.876, .798, 1], cam: [.905, .315, 1], zm: [.74, .18, 1], aid: [.915, .445, 1], ign: [.5, .3, 1], hud: [.5, .13, 1] };
+const DEF = { dn: [.212, .284, 1], up: [.697, .284, 1], clt: [.307, .550, 1], whl: [.202, .565, 1], neu: [.712, .558, 1], str: [.145, .823, 1], brk: [.722, .818, 1], thr: [.876, .798, 1], cam: [.905, .315, 1], zm: [.822, .456, 1], aid: [.915, .456, 1], ign: [.5, .3, 1], hud: [.5, .13, 1] };
 const isLand = () => !!(window.VM && VM.hud);
 
 /* ---------------- icons ---------------- */
@@ -8039,16 +8056,22 @@ function createWorld(R, opt) {
    Writes S.steer (-1..1) and S.extF (extra opposing force in N: rail scrape, gravel, crash slide; v0's Fres adds it).
    Path coordinates: s = arclength along the road, d = lateral offset (+ right), e = heading error vs the road tangent, phi = lean (+ right).
      ds = v cos e /(1 - k d) · dd = v sin e · de = omega - k ds · omega = g tan(phi) v /(v^2 + v0^2)   (steady-turn relation, v0 regularises v->0)
-   Lean follows its demand as a 2nd-order system (wn ~ 8 rad/s, zeta ~ 0.9). Grip: tan(phi_max) = 0.92 mu_eff sqrt(1-(a_long/(mu_eff g))^2). */
+   COUNTERSTEERING: the bars are the only thing that rolls the bike (above walking pace). Bar pressure deflects the front wheel by u AGAINST the wanted roll
+   (press right -> wheel left); the centrifugal force of that deflection, u v^2/(h L), rolls the bike right, and the path itself swerves left for a moment
+   (omega = steady turn - v u/L). Once leaned, the wheel sits at the steady-turn angle, into the corner. Below ~2 m/s the bars steer directly.
+   Lane assist = a virtual rider pressing the same bars (wn ~ 8 rad/s, zeta ~ 0.9). Manual: steer = bar pressure -> roll RATE; released bars stand the bike up slowly.
+   Simplified point-mass model (no full Whipple front-end dynamics). Grip: tan(phi_max) = 0.92 mu_eff sqrt(1-(a_long/(mu_eff g))^2). */
 function createRide(W) {
-  const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0 };
+  const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0, u: 0, barA: 0 };
   const G = 9.80665, V0 = 3, WN = 8, ZE = .9, PHI_USER = .80, LANE = -1.5, L_WB = 1.375;
+  const U_MAX = .16, U_LAG = .035, LOW_BAR = .35;   /* rad: most the wheel can be pushed off the steady angle; s: bar response; rad: full-lock steer at walking pace */
+  const cgH = () => (typeof CGH === 'number' ? CGH : .66);
   const mass = () => (typeof MASS_DRY === 'number' ? MASS_DRY : 250) + (S.fuel || 0) * (typeof FUEL_RHO === 'number' ? FUEL_RHO : .74);
   const clampr = (x, a, b) => x < a ? a : x > b ? b : x;
   RD.reset = function (o) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
-    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0;
+    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0; RD.u = 0; RD.barA = 0;
     S.extF = 0; S.steer = 0;
   };
   function doCrash(kind, dir) {
@@ -8064,29 +8087,39 @@ function createRide(W) {
     const surfIdx = Math.min(2, Math.max(S.surf | 0, W.surf(RD.s, RD.d)));
     const mu = Math.max(.15, tyreSurf(surfIdx) * tyreMu(S.tyT) * (typeof bldPressMu === 'function' ? bldPressMu() : 1) * (typeof bldGripLat === 'function' ? bldGripLat(surfIdx, RD.phi) : 1));
     S.ayMu = mu; S.leanK = typeof bldLeanK === 'function' ? bldLeanK(TYRE, RD.phi) : 1;   /* lateral grip incl. wear + shoulder loss, read by the friction circle in step() */
-    const al = clampr((S.accS || 0) / (mu * G), -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
+    /* Game-friendly combined-grip curve: heavy braking still reduces cornering grip, but reserve a small part of the brake demand so steering does not disappear during ordinary trail braking. */
+    const brakeInput = clampr((typeof U !== 'undefined' && U.brake) || 0, 0, 1), brakeShare = 1 - .24 * brakeInput;
+    const al = clampr((S.accS || 0) / (mu * G) * brakeShare, -.95, .95), tanMax = .92 * mu * Math.sqrt(1 - al * al), phiGrip = Math.atan(tanMax);
     const den = Math.max(.25, 1 - k * RD.d), ds0 = v * Math.cos(RD.e) / den;
-    let cmd = 0, need = 0;
-    const fv = sstep(1.5, 4.5, v);
+    let cmd = 0, need = 0, roll = 0;            /* roll: roll acceleration the rider asks for through the bars (rad/s^2, + = to the right) */
+    const fv = sstep(1.5, 4.5, v), kin = sstep(2, 6, v);   /* kin 0 = walking pace (direct steering), 1 = countersteering */
+    let lowBar = 0;
     if (RD.crash) {
       cmd = (RD.crashDir || 1) * 1.45; RD.om = 0;                                /* lying on the side, sliding straight on */
     } else if (assist) {
       const reach = 1.35 + Math.min(1.7, tanMax * 1.5);
       const dT = clampr(LANE + steer * reach, lim.dmin + .9, lim.dmax - .9), dErr = RD.d - dT;
-      const dDes = clampr(-.7 * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
-      const omDes = k * ds0 + 3.6 * (eDes - RD.e);
+      const dDes = clampr(-.45 * dErr, -2.4, 2.4), eDes = Math.asin(clampr(dDes / Math.max(v, 3), -.35, .35));
+      /* countersteering swerves the wrong way first (zero at sqrt(g/h) ~ 3.9 rad/s), so correct the heading gently and read the bend 0.3 s ahead */
+      const omDes = W.kappa(RD.s + v * .3) * ds0 + 1.8 * (eDes - RD.e);
       const tanNeed = omDes * (v * v + V0 * V0) / (G * Math.max(v, .5));
       need = Math.abs(tanNeed) * fv; cmd = Math.atan(tanNeed) * fv;
       RD.ratio = need / tanMax; cmd = clampr(cmd, -phiGrip * .985, phiGrip * .985);
+      const rc = clampr(WN / (2 * ZE) * (cmd - RD.phi), -1.6, 1.6);     /* a rider rolls the bike at no more than ~90 deg/s */
+      roll = clampr(2 * ZE * WN * (rc - RD.phiD), -10, 10);
     } else {
       const _f = (window.R6PHYS && R6PHYS.fx) || null;
-      const auth = _f ? _f.steer * _f.clear : 1;
-      const gripLean = phiGrip * auth * 1.15;          /* typical sim-cade lean (1.12–1.20×) */
-      /* roll-off starts becoming noticeable around 90 km/h */
-      const speedGain = fv * (0.65 + 0.20 * (1 - Math.exp(-v / 18)));
-      cmd = steer * gripLean * speedGain;
-      need = Math.tan(Math.abs(cmd)); RD.ratio = need / Math.max(.05, tanMax);
-      if (need > tanMax) cmd = (steer === 0 ? 0 : Math.sign(steer)) * phiGrip;
+      const quick = _f ? _f.steer / (.6 + .4 * _f.gyro) : 1, clear = _f ? Math.min(_f.clear, 1.03) : 1;
+      const rateMax = 1.30 * quick / (1 + (v / 85) * (v / 85));          /* rad/s; gyroscopic wheels make it heavier at speed */
+      const phiLim = phiGrip * .97 * clear;                              /* the rider stops pushing as the tyre limit comes up */
+      const room = steer * RD.phi > 0 ? clampr((phiLim - Math.abs(RD.phi)) / .15, 0, 1) : 1;
+      const tUp = 2.5 / (1 + ((typeof U !== 'undefined' && U.tps) || 0));   /* hands light on the bars: the bike stands up slowly, sooner on the throttle */
+      let rate = steer * rateMax * room - (1 - Math.abs(steer)) * RD.phi / tUp;
+      if (Math.abs(RD.phi) > phiLim + .02) rate = -Math.sign(RD.phi) * rateMax * .7;   /* grip shrank under the leaned bike (brakes, wet patch): pick it up */
+      roll = clampr(6 * (rate - RD.phiD), -8, 8);
+      lowBar = steer * LOW_BAR;
+      cmd = Math.atan(v * v * Math.tan(lowBar) / (L_WB * G));            /* lean that goes with direct steering at walking pace */
+      need = Math.tan(Math.abs(RD.phi)) * kin; RD.ratio = need / Math.max(.05, tanMax);
     }
     /* lowside: time over the grip circle, faster when the tyre is cold/wet or the brake is buried — not a fixed timer */
     if (!RD.crash) {
@@ -8095,8 +8128,14 @@ function createRide(W) {
       if (edge) RD.over += h * sens; else RD.over = Math.max(0, RD.over - h * 1.5);
       if (RD.over > (.42 + .18 * Math.min(mu, 1.4))) doCrash('lowside', RD.phi >= 0 ? 1 : -1);
     }
-    /* lean dynamics */
-    const acc = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD; RD.phiD += acc * h; RD.phi += RD.phiD * h;
+    /* lean dynamics: the bars deflect the front wheel, the deflection rolls the bike */
+    const hL = cgH() * L_WB;
+    const uCmd = RD.crash ? 0 : clampr(roll * hL / (v * v + V0 * V0), -U_MAX, U_MAX);
+    RD.u += (uCmd - RD.u) * Math.min(1, h / U_LAG);
+    RD.barA += ((RD.crash ? 0 : roll) - RD.barA) * Math.min(1, h / .08);
+    const follow = WN * WN * (cmd - RD.phi) - 2 * ZE * WN * RD.phiD;    /* walking pace, or lying on its side */
+    const acc = RD.crash ? follow : kin * RD.u * v * v / hL + (1 - kin) * follow;
+    RD.phiD += acc * h; RD.phi += RD.phiD * h;
     /* weave / wobble: damped oscillator. Stock damper keeps it quiet. Hard braking, a snapped bar,
        cold tyres or a removed damper let it grow; if it runs away the bike tucks. */
     if (!RD.crash && v > 8) {
@@ -8115,7 +8154,10 @@ function createRide(W) {
       if (Math.abs(RD.wob) > .38 && v > 16 && zeta < .32) RD.over += h * 2.2;
       if (RD.over > .7 && Math.abs(RD.wob) > .38) doCrash('weave', RD.wob >= 0 ? 1 : -1);
     } else if (RD.wob) { RD.wob *= Math.exp(-h * 6); RD.wobV *= Math.exp(-h * 6); }
-    if (!RD.crash) RD.om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0);
+    if (!RD.crash) {
+      const om = G * Math.tan(RD.phi) * v / (v * v + V0 * V0) - kin * v * RD.u / L_WB;   /* countersteer swerves the tyres the other way first */
+      RD.om = assist ? om : kin * om + (1 - kin) * v * Math.tan(lowBar) / L_WB;
+    }
     /* kinematics */
     RD.s += ds0 * h; RD.d += v * Math.sin(RD.e) * h; RD.e += (RD.om - k * ds0) * h;
     if (!RD.crash) RD.e = clampr(RD.e, -1.2, 1.2);
@@ -8146,8 +8188,10 @@ function createRide(W) {
     S.extF = extra;
     S.ay = RD.crash ? 0 : G * Math.abs(Math.tan(RD.phi)); S.ayT = S.time;   /* lateral acceleration of the steady turn: heats the rear tyre (v0 step) */
     const phiGrip = .8; S.steer = clampr(RD.phi / phiGrip, -1, 1);
-    /* visual handlebar angle: front-wheel angle needed for the current path curvature (+ a little countersteer feel while the lean changes) */
-    const v = Math.max(S.v || 0, .1), kAct = RD.om / v, tgt = clampr(Math.atan(L_WB * kAct) * 1.25 - RD.phiD * .03, -.35, .35);
+    /* visual handlebar angle: steady-turn angle minus the countersteer the rider is applying (the real one is under 1 deg at speed, so it is drawn larger) */
+    const v = Math.max(S.v || 0, .1), kin = sstep(2, 6, v), steady = Math.atan(L_WB * G * Math.tan(RD.crash ? 0 : RD.phi) / (v * v + V0 * V0));
+    const low = assist ? steady : steer * LOW_BAR;
+    const tgt = clampr(kin * (steady * 1.25 - clampr(RD.barA / 6, -1, 1) * .07) + (1 - kin) * low, -.35, .35);
     RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 14);
   };
   /* world pose of the bike origin (on the road under the contact patches) */
@@ -8323,7 +8367,7 @@ function createCam(B, K) {
   return CM;
 }
 function createInput(o) {
-  const el = o.el, range = o.range || 90, accept = o.accept || null, I = { steer: 0, assist: true, camPress: 0, orbit: false, onOrbit: null, active: false, btn: 0 };   /* btn: -1 / 0 / +1 from the on-screen steering arrows (85_pads) */
+  const el = o.el, range = o.range || 90, accept = o.accept || null, I = { steer: 0, assist: false, camPress: 0, orbit: false, onOrbit: null, active: false, btn: 0 };   /* btn: -1 / 0 / +1 from the on-screen steering arrows (85_pads) */
   let kl = false, kr = false, drag = 0, pid = null, x0 = 0, lx = 0, ly = 0;
   const typing = t => !!(t && t.closest && t.closest('textarea,select,[contenteditable="true"],[role="textbox"],input:not([type=range]):not([type=checkbox]):not([type=button])'));
   /* the arrow keys belong to sliders, drop-downs and tab lists when one of them has the focus (the ECU tuning screens use them): never steal those */
@@ -9269,10 +9313,12 @@ const START_S = 120, TODS = [.14, .5, .82, .95, 1.2], TODN = ['เช้า', '�
 /* the floating controls / strip toggle (src/85_pads.js) are a separate script; null when it is missing or failed to start. Only the steering arrows feed into this scene (I.btn). */
 const PADS = window.__r3pads || null;
 const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '1.1', pads: PADS };
-const CFG_KEY = 'ecuLab.r6.3d.v1', cfg = { cam: 0, tod: 1, assist: true, plate: true, mir: true };
+const CFG_KEY = 'ecuLab.r6.3d.v1', cfg = { cam: 0, tod: 1, assist: false, plate: true, mir: true };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (_) { }
 delete cfg.off;   /* saves from before the 2D scene was removed may still carry the old "3D off" switch: ignore it */
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (_) { } };
+/* One-time migration: the old default enabled lane-keeping, which made steering arrows behave like lane-position controls. Start direct steering once after this update; later user choices are preserved. */
+if (cfg.steerModeVersion !== 2) { cfg.assist = false; cfg.steerModeVersion = 2; saveCfg(); }
 /* ---- bike parts that can be taken off in play (licence plate, mirrors) + headlight data + public API. Mass / drag are read by PX.applyChassis in the main script ---- */
 const HL = { lamps: [[-.132, .745, -.745], [.133, .745, -.745]], I: 1900, pitch: .010 };     /* lamp-lobe fronts measured on the GLB; beam axis dips 0.57 deg (1 %) like a real low beam */
 const SCENE_PARTS = {
@@ -9296,7 +9342,7 @@ const cluster = byId('cluster'), scene = cluster && cluster.querySelector('.povS
 if (!cluster || !scene || typeof drawPOV !== 'function' || typeof createRenderer !== 'function') { G3.state = 'off'; G3.reason = 'host-missing'; return; }
 
 let R = null, W = null, RD = null, B = null, G = null, CM = null, I = null, dash = null, cv = null;
-let needResize = false, upWait = 5, sinceUp = 99, scale = 1, todI = Math.max(0, Math.min(TODS.length - 1, cfg.tod | 0)), tod = TODS[todI], frameMs = 16.7, slowT = 0, fastT = 0, visible = true, lastOp = -1, lastAssist = true, toastT = 0, tPrev = 0, io = null, ro = null;
+let needResize = false, upWait = 5, sinceUp = 99, scale = 1, todI = Math.max(0, Math.min(TODS.length - 1, cfg.tod | 0)), tod = TODS[todI], frameMs = 16.7, slowT = 0, fastT = 0, visible = true, lastOp = -1, lastAssist = false, toastT = 0, tPrev = 0, io = null, ro = null;
 const P = { pos: [0, 0, 0], h: 0, lean: 0, grade: 0, bank: 0 }, Mb = new Float64Array(16), Msh = new Float64Array(16);
 let ui = null, PS = null, shwKey = '', statT = 0;
 
@@ -9547,7 +9593,7 @@ async function boot3D() {
     step = 'setup'; R = r; cv = c; G = g; B = b; dash = d; W = w; RD = rd; CM = cm;
     try { PS = createParticles(R); } catch (e) { PS = null; G3.errors.push('fx: ' + errMsg(e)); try { console.error('[fx]', e); } catch (_) { } }
     const accept = e => { const t = e.target; if (!t || !t.closest || t.closest('#r3dTools,.r3ov,button,a,input,select,textarea,label')) return false; return (window.VM && VM.hud) ? true : !!t.closest('.povScene'); };
-    I = createInput({ el: cluster, range: 90, accept }); I.onOrbit = (dx, dy) => CM.drag(dx, dy); I.assist = cfg.assist !== false; lastAssist = I.assist;
+    I = createInput({ el: cluster, range: 90, accept }); I.onOrbit = (dx, dy) => CM.drag(dx, dy); I.assist = cfg.assist === true; lastAssist = I.assist;
     CM.set(QS.get('cam') !== null ? +QS.get('cam') : cfg.cam | 0); I.orbit = CM.mode === 2;
     let zi = 2;
     if (cfg.zoom !== undefined) { zi = cfg.zoom | 0; if (!cfg.z4) { zi = zi === 0 ? 1 : zi === 2 ? 3 : 2; cfg.z4 = 1; cfg.zoom = zi; saveCfg(); } }
@@ -9610,7 +9656,7 @@ function frame3D(now, dt) {
   dt = Math.min(dt, 1 / 15); if (!(dt > 0)) return;
   /* steering + lateral physics always run (cheap) so the bike keeps its place on the road even while the scene is off screen */
   I.btn = PADS ? PADS.steer | 0 : 0; I.read(dt); if (I.camPress) { I.camPress = 0; nextCam(); }
-  if (I.assist !== lastAssist) { lastAssist = I.assist; cfg.assist = I.assist; saveCfg(); syncUI(); toast(I.assist ? 'ช่วยเลน: เปิด' : 'ช่วยเลน: ปิด (บังคับเอง)'); }
+  if (I.assist !== lastAssist) { lastAssist = I.assist; cfg.assist = I.assist; saveCfg(); syncUI(); toast(I.assist ? 'ช่วยเลน: เปิด' : 'ช่วยเลน: ปิด · กดขวาเอียงขวา กดซ้ายยกกลับ'); }
   RD.update(dt, { steer: I.steer, assist: I.assist });
   if (RD.evt) {
     if (RD.evt === 'crash') { ui.banner.textContent = RD.kind === 'rail' ? 'ชนราวกั้น! — กำลังตั้งรถใหม่…' : RD.kind === 'weave' ? 'สะบัดจนล้ม — กันสะบัดไม่พอหรือเบรกกระชากที่ความเร็วสูง กำลังตั้งรถใหม่…' : 'ล้ม! ยางเสียการยึดเกาะ (lowside) — กำลังตั้งรถใหม่…'; ui.banner.classList.add('on'); }
