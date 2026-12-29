@@ -3495,21 +3495,40 @@ function syncAudioPower(){
     }catch(e){}
   });
 }
+/* Call resume synchronously while the trusted input event is still active.
+   Safari/iOS can reject a resume() deferred to the Promise queue below as no longer
+   being part of the user's tap. The queue remains responsible for ordered suspend/resume
+   transitions, but it must not be the only path that unlocks the first audio gesture. */
+function resumeAudioFromGesture(ctx){
+  if(!ctx||!audioOn||document.visibilityState!=='visible')return;
+  try{
+    const p=ctx.resume();
+    if(p&&typeof p.catch==='function')p.catch(()=>{});
+  }catch(e){}
+}
 function ensureAudio(){
   try{
     if(!audioOn||document.visibilityState!=='visible'){syncAudioPower();return;}
-    if(AU){if(AU.ctx.state!=='running')syncAudioPower();return;}
+    if(AU){
+      if(AU.ctx.state!=='running'){
+        resumeAudioFromGesture(AU.ctx); /* must run before syncAudioPower's microtask */
+        syncAudioPower();
+      }
+      return;
+    }
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
     const ctx=new C({latencyHint:(window.__PERF&&__PERF.mobile)?'balanced':'interactive'});
     AU={ctx,api:createEngineAudio(ctx,ctx.destination)};
     AU.api.setVol(volGain(),ctx.currentTime);
     AU.api.setExhaust(EXH,ctx.currentTime);
     AU.api.setIntake(SETUP.snd);
+    resumeAudioFromGesture(ctx); /* unlock immediately on the first tap/key press */
     syncAudioPower();
   }catch(e){AU=null;}
 }
-/* iOS Safari only unlocks audio on touchend/click, so listen to those too */
+/* iOS Safari only unlocks audio on a trusted touch/click; pointer events cover mobile and desktop */
 ['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,ensureAudio,{capture:true}));
+document.addEventListener('visibilitychange',syncAudioPower);
 function captureMutedAudioState(){
   const starting=S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5;
   prevA.tps=U.tps;prevA.lim=S.lim;prevA.qs=S.qsT>0;prevA.run=S.run;prevA.starting=starting;prevA.key=S.key;prevA.blip=S.blipT>0;
