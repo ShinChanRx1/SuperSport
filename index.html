@@ -121,7 +121,7 @@
 })();
 </script>
 <meta name="description" content="ซิมูเลเตอร์ Yamaha YZF-R6: ทดลองขับ จูน ECU ปรับชิ้นส่วน และดูไดโนจำลอง"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<title>ECU YZF-R6 2021</title>
+<title>ECU YZF-R6 2021 · V12</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1727,6 +1727,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
         <h2>รหัสที่ ECU บันทึกไว้</h2>
         <table><thead><tr><th>รหัส</th><th>รายละเอียด</th><th>สถานะ</th><th>ครั้ง</th></tr></thead><tbody id="dtcBody"></tbody></table>
         <div class="toggles" style="margin-top:10px"><button id="dtcClear">ล้างรหัสข้อผิดพลาด</button></div>
+        <p class="note" id="dtcSaveStatus" role="status" aria-live="polite" style="margin:8px 0 0;min-height:1.4em"></p>
         <p class="note" style="margin:8px 0 0">ระบบไฟ (v2): แรงดันบัสคำนวณจาก V_reg − I_load·R_wire (+ ผลของรอบ) ทุกเฟรม — <b>P0562</b> ใช้รหัสเดียวครอบทุกสาเหตุไฟต่ำ (ระบบชาร์จไม่จ่ายไฟ หรือแบตหมด) จึงไม่ขึ้นซ้ำสองบรรทัดจากสาเหตุเดียวกัน ส่วน <b>P0563</b> มาจากแหล่งจริงคือสวิตช์ "ตัวควบคุมแรงดันไฟเสีย" ด้านซ้าย ที่ดันแรงดันบัสเกิน 15 V นาน 2 วินาที (ถ้าเกิน 16.5 V นาน 3 วินาที ECU จะเข้าโหมดป้องกันและบันทึกเหตุการณ์ EVT เพิ่ม) ตัวเลขแรงดันจริงดูได้ที่ช่อง "แรงดันไฟระบบ (บัส ECU)" ในแท็บเซ็นเซอร์สด</p>
       </div>
     </div>
@@ -1743,6 +1744,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <div style="overflow-x:auto"><table class="intT" id="dynoTable"></table></div>
     <h2 style="margin:12px 0 6px">เปรียบเทียบก่อน / หลังจูน</h2>
     <div class="toggles"><button id="dynoSnap">บันทึกค่าก่อนจูน</button><button id="dynoSnapClear">ล้างค่าที่บันทึก</button></div>
+    <p class="note" id="dynoSnapStatus" role="status" aria-live="polite" style="margin:0;min-height:1.4em"></p>
     <div style="overflow-x:auto"><table class="intT" id="dynoCmp"></table></div>
     <p class="note" id="dynoCond" style="margin:8px 0 0"></p>
     <p class="note" id="dynoNote" style="margin:0">สูตร: kW = Nm × รอบ × 2π ÷ 60,000 · PS = kW × 1.35962 · HP = kW × 1.34102 · เส้นประจุดคือค่าก่อนจูนที่บันทึกไว้ (เก็บไว้ในเครื่อง ลบพร้อมปุ่มลบเซฟ) · กำลังที่ล้อหักสูญเสียระบบขับเคลื่อน = 3.2% ของกำลัง + แรงเสียดทานที่เพิ่มตามรอบ (ราว 2.4 kW ที่ 14,500 รอบ) รวม 6% ที่กำลังสูงสุดของรถเดิม เท่ากับ ETA 0.94 ที่ฟิสิกส์ขับขี่ใช้ จึงได้ราว 109.8 hp ที่ล้อ (Cycle World วัดจริงบนไดโนล้อหลัง Dynojet 250i ได้ 108.6 hp ที่ 13,890 รอบ · Yamaha ระบุ 87.1 kW = 116.8 hp ที่เพลา) สัดส่วนสูญเสียแทบคงที่ตลอดช่วงรอบ การแบ่งเป็นสองส่วนเป็นค่าประมาณ ยังไม่แยกตามเกียร์ · อุณหภูมิน้ำหล่อเย็นที่ใช้คิดกำลังไดโนดึงจากสถานะการจำลองจริง (ถ้าเครื่องยังไม่ติดจะใช้ค่าอ้างอิง 90°C) และที่มาของทุกช่องระบุไว้ในแท็บ "สมการและการตรวจสอบ"</p>
@@ -1840,7 +1842,7 @@ const CRR=.015, G0=9.81, CGH0=.66, WB=1.375, TANK=17;let CDA=.34,CDA0=.34,CGB=.6
 const MASS_DRY0=265-17*.74, FUEL_RHO=.74;let MASS_DRY=MASS_DRY0;   /* bike + rider without fuel; calibrated so full 17 L tank = ~265 kg total (R6 wet + rider). Less fuel = less mass = better accel */
 /* charging fault: the battery alone feeds the load. EST: ~5 Ah usable between 12.6 V (full) and the 9 V ECU/fuel-pump drop-out, so the drain per second = I_load x BATT_DV (about 20-35 min, not 4) */
 const BATT_DV=(12.6-9)/(5*3600);
-const JWH0=.75, MV_EXTRA0=6, VMIN=2, TCV0=10, QK=.45;let JWH=JWH0, MV_EXTRA=MV_EXTRA0;          /* rear wheel + sprocket + disc inertia (kg·m²); front wheel as extra kg; low-speed floor for the slip ratio (m/s) */
+const JWH0=.75, JWF=.48, MV_EXTRA0=6, VMIN=2, TCV0=10, QK=.45;let JWH=JWH0, MV_EXTRA=MV_EXTRA0;          /* rear wheel + sprocket + disc inertia (kg·m²); front wheel as extra kg; low-speed floor for the slip ratio (m/s) */
 const SPEEDO0=1.04;let SPEEDO=SPEEDO0;                          /* dashboards over-read: about +4% (legal rule: never under-read) */
 /* Longitudinal tyre, Magic-Formula shape: force / (mu·load) against slip ratio. Peak about 10% slip, then falls to ~0.9 when sliding */
 let TYB=29, TYC=1.26, RR=R, RF=R, TYW={full:70,cold:.30,hotT:105,hot:.004};   /* ยางที่ติดตั้ง: ค่าสูตรยาง, รัศมีกลิ้งหลัง/หน้า, ช่วงอุณหภูมิ (ตั้งโดย bldApply) */
@@ -2133,7 +2135,7 @@ const TYRES={
     d:'ยางสลิกสเปกรถแข่ง หน้าเรียบไม่มีดอก กริปแห้งสูงสุดแต่ต้องอุ่นให้ถึง ~80 °C จึงเต็มที่ (ช่วงทำงานราว 80–120 °C) ตอนเย็นและบนถนนเปียกลื่นมาก Michelin ระบุให้ใช้ผ้าอุ่นยาง 70–90 °C อย่างน้อย 1 ชั่วโมงก่อนขับ (ติดผ้าอุ่นได้ในการ์ดนี้) ล้อหลังหน้ากว้างกว่าและหนักกว่าเดิม ทำให้ตัวรถสูงขึ้นเล็กน้อยและอัตราทดปลายยาวขึ้น (รอบเครื่องที่ความเร็วเท่าเดิมต่ำลง)'}
 };
 const TYRE_IDS=['road','sport','slick'];
-let TYRE=TYRES.sport, bldLift=0, bldRRprev=RR;
+let TYRE=TYRES.sport, bldLift=0, bldRRprev=RR, bldRFprev=RF;
 const tyreSurf=i=>SURF[i].mu*TYRE.mu[i];                        /* μ ของพื้นผิวเมื่อสวมยางชุดนี้ */
 /* ความร้อนจากการเลี้ยวเข้ายางหลัง (W): แรงข้าง × ความเร็ว × มุมลื่นไถลของยาง (มุมลื่นไถลโตตามสัดส่วนแรงที่ใช้ของกริป) — ต้องมี S.ay จากโหมดขับบนถนน */
 function bldLatHeat(M,v,ay,mu){
@@ -2194,7 +2196,7 @@ function bldWearStep(dt,v,vr,Fx,Fbf,kN,capR,capF,tyT){
   const T=TYRE,c=GK_c,ul2=GK_u*GK_u;
   const aR=Math.abs(Fx)*c/Math.max(capR,1),aF=Math.abs(Fbf)*c/Math.max(capF,1);
   const qR=Math.min(1.69,aR*aR+ul2),qF=Math.min(1.69,aF*aF+ul2);                                   /* u² (ตัดที่ u = 1.3) */
-  const slR=clamp(Math.abs(kN)-.12,0,1),slF=(S.lockAct&&!opts.abs)?.5:0;                           /* ส่วนที่ไถลจริง: ล้อหมุนฟรี/ล้อล็อก */
+  const slR=clamp(Math.abs(kN)-.12,0,1),slF=clamp(Math.abs(S.slipF)-.12,0,1);                           /* ส่วนที่ไถลจริง: ล้อหมุนฟรี/ล้อล็อก */
   const hm=1+.6*clamp((tyT-T.warn[0])/15,0,3);                                                      /* ยางร้อนเกินช่วงเตือน: เนื้อยางหลุดเร็วขึ้น (EST) */
   let pR=1,pF=1;
   if(BP_on){const dR=BP_o.hr/BP_o.hr0-1,dF=BP_o.hf/BP_o.hf0-1;pR=1+3*dR*dR;pF=1+3*dF*dF;}          /* ลมผิดจากค่าแนะนำ: สึกไม่เท่ากัน/เร็วขึ้น (EST) */
@@ -2407,7 +2409,8 @@ function bldApply(){
   }
   if(window.PX&&PX.applyChassis)PX.applyChassis();
   if(typeof HI!=='undefined'){HI.tyre=T.warn.slice();HI.eot=[O.tmax-15,O.tmax];}   /* เกณฑ์เตือนอุณหภูมิ: ยางแต่ละชนิดและน้ำมันแต่ละเบอร์ทนได้ไม่เท่ากัน (ชุดโรงงาน = [105,120] และ [125,140] เท่าเดิม) */
-  if(bldRRprev!==RR){if(bldRRprev>0&&Number.isFinite(S.ww))S.ww*=bldRRprev/RR;bldRRprev=RR;}   /* เปลี่ยนรัศมีล้อขณะมีความเร็ว: คงความเร็วเชิงเส้นของล้อไว้ ไม่ให้เกิดการลื่นไถลกระโดดทันที */
+  if(bldRRprev!==RR){if(bldRRprev>0&&Number.isFinite(S.ww))S.ww*=bldRRprev/RR;bldRRprev=RR;}   /* คงความเร็วเชิงเส้นของล้อหลังเมื่อเปลี่ยนรัศมี */
+  if(bldRFprev!==RF){if(bldRFprev>0&&Number.isFinite(S.wf))S.wf*=bldRFprev/RF;bldRFprev=RF;}   /* คงความเร็วเชิงเส้นของล้อหน้าเมื่อเปลี่ยนรัศมี */
 }
 /* ค่าที่ไม่ถูกต้อง (ไฟล์เซฟเสียหรือถูกแก้) ต้องไม่ทำให้เกมพัง: id ที่ไม่รู้จักถูกคืนเป็นของเดิม */
 function bldFixSel(){
@@ -2896,30 +2899,85 @@ const DTCDEF={
  oilp:['P0524','แรงดันน้ำมันเครื่องต่ำเกินไป (Engine Oil Pressure Too Low)'],
  dmg:['EVT','เครื่องยนต์เสียหายถาวรจากความร้อนเกินหรือรอบเกินเพดาน (ประเก็นฝาสูบ/ลูกสูบ/วาล์ว) กำลังตกถาวรจนกว่าจะซ่อม (เหตุการณ์ ไม่ใช่รหัสวงจร)','event'],
   stress:['P1650','เครื่องยนต์รับภาระเกินพิกัด ชิ้นส่วนภายในเสี่ยงเสียหาย'],
-  ovrev:['P0219','Engine Overspeed Condition · เครื่องหมุนเกินเพดานรอบที่ลูกสูบ/วาล์วรับได้ (ปลดล็อกรอบตัดสูงกว่าเพดาน) ความเสียหายสะสมถาวรจนกว่าจะซ่อม (เหตุการณ์ ไม่ใช่รหัสวงจร)','event']};
-const dtcLog={};
-function setDtc(k,active){
-  const r=dtcLog[k];
-  if(active&&(!r||!r.active)){dtcLog[k]={active:true,count:(r?r.count:0)+1};dtcDirty=true;}
-  else if(!active&&r&&r.active){r.active=false;dtcDirty=true;}
+  ovrev:['P0219','Engine Overspeed Condition · เครื่องหมุนเกินเพดานรอบที่ลูกสูบ/วาล์วรับได้ (ยัดเกียร์ผิด หรือปลดล็อกรอบตัดสูงกว่าเพดาน) ความเสียหายสะสมถาวรจนกว่าจะซ่อม (เหตุการณ์ ไม่ใช่รหัสวงจร)','event']};
+const DTC_STORE_KEY='ecuLab.r6.dtc.v1';
+function loadDtcLog(){
+  const out=Object.create(null);
+  try{
+    const saved=JSON.parse(localStorage.getItem(DTC_STORE_KEY)||'null');
+    if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
+      for(const [k,v] of Object.entries(saved)){
+        if(!DTCDEF[k]||!v||typeof v!=='object')continue;
+        const count=Number.isFinite(+v.count)?Math.max(0,Math.min(1000000,Math.floor(+v.count))):0;
+        if(count>0)out[k]={active:!!v.active,count};
+      }
+    }
+  }catch(e){}
+  return out;
 }
-let dtcDirty=true;
+const dtcLog=loadDtcLog();
+let dtcDirty=true,dtcPersistDirty=false,dtcSaveTimer=0,dtcSaveError='';
+function setDtcSaveStatus(message,isError=false){
+  const el=document.getElementById('dtcSaveStatus');
+  if(!el)return;
+  el.textContent=message||'';
+  el.dataset.state=isError?'error':'ok';
+}
+function flushDtcLog(){
+  if(dtcSaveTimer){clearTimeout(dtcSaveTimer);dtcSaveTimer=0;}
+  if(!dtcPersistDirty)return true;
+  try{
+    localStorage.setItem(DTC_STORE_KEY,JSON.stringify(dtcLog));
+    dtcPersistDirty=false;dtcSaveError='';
+    setDtcSaveStatus('บันทึกประวัติ ECU แล้ว');
+    return true;
+  }catch(e){
+    dtcPersistDirty=true;dtcSaveError=String(e&&e.message||e||'storage unavailable');
+    setDtcSaveStatus('บันทึกประวัติ ECU ไม่สำเร็จ ข้อมูลที่ยังไม่บันทึกอาจหายเมื่อปิดหรือรีเฟรชเกม',true);
+    return false;
+  }
+}
+function scheduleDtcSave(){
+  if(dtcSaveTimer)return;
+  dtcSaveTimer=setTimeout(()=>{dtcSaveTimer=0;flushDtcLog();},180);
+}
+function setDtc(k,active){
+  if(!DTCDEF[k])return;
+  const r=dtcLog[k];
+  if(active&&(!r||!r.active)){
+    dtcLog[k]={active:true,count:(r?r.count:0)+1};dtcDirty=true;dtcPersistDirty=true;scheduleDtcSave();
+  }else if(!active&&r&&r.active){
+    r.active=false;dtcDirty=true;dtcPersistDirty=true;scheduleDtcSave();
+  }
+}
+window.addEventListener('pagehide',flushDtcLog);
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')flushDtcLog();
+  else if(dtcPersistDirty)scheduleDtcSave();
+});
 
 const S={key:false,run:false,starting:false,crankT:0,selfT:0,w:0,v:0,gear:0,s:0,th:0,thv:0,acc:0,accS:0,
   ect:33,iat:33,vb:12.6,fuel:14,odo:0,iscI:0,lim:false,cutT:1,cutW:1,qsT:0,pendT:0,pendGear:0,blipT:0,fan:false,
   sh:0,map:101,afr:14.7,adv:0,sev:0,pw:0,duty:0,ff:0,Te:0,absAct:0,lockAct:0,knockHold:0,ecuEct:33,tpsRead:0,
   mode:2,surf:0,amb:33,tscale:1,time:0,derate:1,stall:false,interlock:false,lcOn:false,limRpm:LIMIT,stress:0,eot:33,eop:0,opT:0,thS:0,prot:0,load:0,cEff:0,lowOil:false,
-  ld:0,sTC:0,stp:0,stv:0,ww:0,tyT:33,Tcp:0,sus:0,rotF:0,rotR:0,Fx:0,
+  ld:0,sTC:0,stp:0,stv:0,ww:0,wf:0,slipF:0,tyT:33,Tcp:0,sus:0,rotF:0,rotR:0,Fx:0,
   /* v2: 12 V electrical system */
   vbAct:12.6,loadA:0,vReg:14.5,hiT:0,loT:0,ovT:0,afrTarget:14.7,dutySat:false,pDiff:0,fmass:0,
   /* permanent engine damage (0-100 %), only cleared by a repair */
   dmg:0,blown:false,orT:0,
   /* starting: crank time needed for the current attempt; gear shock: lurch from a clutchless shift with the quickshifter off */
-  crankNeed:.7,shockA:0,shockT:0,shockMsgT:0};
+  absF:1,absR:1, /* independent front / rear ABS pressure modulators */ slipR:0,
+  crankNeed:.7,shockA:0,shockT:0,shockMsgT:0,shiftFailReason:'',
+  /* money shift (ยัดเกียร์ผิด) */
+  msGear:-1,msPeak:0,msT:0,msMsgT:0,msRpm:0};
 const U={tps:0,clutch:0,brake:0};
+/* Dashboard speed sensor is driven by the front wheel. Keep the existing calibration factor,
+   and let front-wheel slip/lock be visible on the speedometer instead of reporting chassis speed. */
+const frontWheelSpeedoKmh=()=>Math.max(0,S.wf*RF)*3.6*SPEEDO;
 /* timed-run state (logic lives in the "timed runs" block before the main loop) */
 const RUN={st:'idle',t:0,d:0,vmax:0,vPrev:0,still:0,s100:null,s200:null,q:null,qv:null,cfg:'',slow:false,why:'',saved:false,skip:'',pb:{},doneAt:0};
 const opts={qs:true,lc:false,abs:true,tc:2,wc:2};
+const qsOn=()=>opts.qs&&!(window.R6PHYS&&R6PHYS.fx&&R6PHYS.fx.qs<=0);   /* ปุ่มเปิดอยู่ และไม่ได้ถอดโมดูลออกในอู่ */
 let EXH='akra';   /* exhaust sound class for the audio engine: 'stock' or 'akra' (any aftermarket exhaust). The fitted exhaust is SEL.exhaust */
 
 /* ---------- starting effort ----------
@@ -2932,6 +2990,14 @@ function startNeed(){
   if(lowFuel())t=LOWFUEL_MIN+Math.random()*(LOWFUEL_MAX-LOWFUEL_MIN);
   if(S.dmg>0)t+=(1+6*S.dmg/100)*(.8+.5*Math.random());   /* +1 s at the first scratch, up to about +7-9 s when nearly blown */
   return t;
+}
+
+/* ---------- ยัดเกียร์ผิด (money shift) ---------- */
+const MS_TOL=500;   /* เกินเพดานรอบได้เท่านี้ยังไม่นับ */
+/* ความเสียหายถาวร (%) เมื่อล้อหลังลากเครื่องไปที่ rpm: เกิน 1,000 ≈ 7% · 4,000 ≈ 34% · 7,000 ≈ 71% · ราว 9,000 ขึ้นไป = พัง (ท่อนล่างแต่งทนกว่า) */
+function msDamage(su,rpm,top){
+  const x=Math.max(0,rpm-top)/1000,ef=({stock:1,forged:.5,big:.8,head:.8}[su.sel.engine]||1)*(su.pis?su.pis.ovr:1);
+  return Math.min(100,ef*x*(6+.6*x));
 }
 
 /* ---------- physics step ---------- */
@@ -2950,7 +3016,7 @@ function step(dt){
 
   /* quickshifter timers */
   if(S.qsT>0)S.qsT-=dt;
-  if(S.pendT>0){S.pendT-=dt;if(S.pendT<=0)S.gear=S.pendGear;}
+  if(S.pendT>0){S.pendT-=dt;if(S.pendT<=0){if(S.gear!==0)S.gear=clamp(Math.round(S.pendGear),0,6);S.pendT=0;S.pendGear=0;}}
   if(S.blipT>0)S.blipT-=dt;
 
   /* throttle path: sensor fault -> limp, blipper, ride-mode shaping */
@@ -2993,6 +3059,8 @@ function step(dt){
   if(S.dmg>0)S.derate*=1-Math.min(.5,S.dmg*.005);   /* damaged head gasket / pistons: power stays down (up to -50%) until the engine is repaired */
   if(S.run&&S.ect>122){S.run=false;S.stall=true;}
 
+  if(S.ovT>3&&S.run)S.derate*=1-clamp((S.ovT-3)/12,0,1)*.35;   /* ป้องกันไฟเกิน: ต้องลดก่อนคำนวณแรงบิด */
+
   /* engine torque */
   const dTf=bldFric(SETUP,rpm,S.eot,S.ect);   /* แรงบิดเสียดทานที่ต่างจากชุดโรงงาน (N·m) ที่อุณหภูมิน้ำมันจริง; ชุดโรงงาน = 0 */
   const Tb=-(3+.0017*rpm)-dTf;
@@ -3031,16 +3099,31 @@ function step(dt){
 
   /* brakes: the lever sends 80% to the front caliper and 20% to the rear. Each end can only use the grip its own tyre has
      (the front gains load under braking, the rear loses it), ABS keeps each just under its limit, without ABS the front locks */
-  const _fade=window.R6PHYS&&R6PHYS.fade?R6PHYS.fade():1;
+  const _fadeF=window.R6PHYS&&R6PHYS.fadeFront?R6PHYS.fadeFront():(window.R6PHYS&&R6PHYS.fade?R6PHYS.fade():1);
+  const _fadeR=window.R6PHYS&&R6PHYS.fadeRear?R6PHYS.fadeRear():(window.R6PHYS&&R6PHYS.fade?R6PHYS.fade():1);
   const _brk=_fx?_fx.brk:1, _bias=_fx?_fx.bias:.8, _abs=_fx?_fx.abs:.97;
-  const dem=U.brake*1.45*grav*_brk*_fade, demF=dem*_bias;
-  let Fbf=demF, Tbr=dem*(1-_bias)*R; S.absAct=0;S.lockAct=0;
-  const absOn=U.brake>.7;   /* ABS (ไฟเตือน + ตัดแรงเบรกในโค้ง) เริ่มเมื่อเบรกเกิน 70%; ต่ำกว่านั้นกันล้อล็อกเงียบ ๆ */
+  const dem=U.brake*1.45*grav*_brk, demF=dem*_bias*_fadeF, demR=dem*(1-_bias)*_fadeR;
+  S.absAct=0;S.lockAct=0;
+  const absOn=U.brake>.7;   /* ABS status lamp is shown for firm braking */
   const limF=muF*Nf, limR=muR*Nr*R;
-  if(demF>limF*_abs){ if(opts.abs){Fbf=limF*_abs;if(absOn)S.absAct=1;} else {Fbf=limF*.72;S.lockAct=1;} }
-  if(opts.abs&&Tbr>limR*.9){Tbr=limR*.9;if(absOn)S.absAct=1;}
-  const _turn=opts.abs&&S.time-(S.ayT||-9)<.25?S.turnW||0:0;   /* cornering ABS: เอียง/หักเลี้ยวอยู่ → ลดแรงเบรกสูงสุด เก็บกริปไว้เลี้ยว */
-  if(absOn&&_turn>0){const tot=Math.max(1,Fbf+Tbr/R),k=Math.min(1,muT*grav*(1-.25*_turn)/tot);if(k<1){Fbf*=k;Tbr*=k;S.absAct=1;}}
+  const frontSlipNow=(S.wf*RF-S.v)/Math.max(S.v,VMIN);
+  const rearSlipNow=(S.ww*R-S.v)/Math.max(S.v,VMIN);
+  /* Independent ABS pressure modulators: negative slip means the wheel is rotating too slowly for the chassis. */
+  if(opts.abs&&U.brake>.02){
+    if(frontSlipNow<-.12)S.absF=Math.max(.12,(Number.isFinite(S.absF)?S.absF:1)-dt*14);
+    else if(frontSlipNow>-.06)S.absF=Math.min(1,(Number.isFinite(S.absF)?S.absF:1)+dt*7);
+    if(rearSlipNow<-.12)S.absR=Math.max(.12,(Number.isFinite(S.absR)?S.absR:1)-dt*14);
+    else if(rearSlipNow>-.06)S.absR=Math.min(1,(Number.isFinite(S.absR)?S.absR:1)+dt*7);
+  }else{
+    S.absF=Math.min(1,(Number.isFinite(S.absF)?S.absF:1)+dt*10);
+    S.absR=Math.min(1,(Number.isFinite(S.absR)?S.absR:1)+dt*10);
+  }
+  let Tbf=demF*RF*(opts.abs?S.absF:1), Tbr=demR*R*(opts.abs?S.absR:1), Fbf=0;
+  if(opts.abs&&Tbf>limF*RF*_abs){Tbf=limF*RF*_abs;if(absOn)S.absAct=1;}
+  if(opts.abs&&Tbr>limR*_abs){Tbr=limR*_abs;if(absOn)S.absAct=1;}
+  if(opts.abs&&absOn&&(S.absF<.995||S.absR<.995))S.absAct=1;
+  const _turn=opts.abs&&S.time-(S.ayT||-9)<.25?S.turnW||0:0;   /* cornering ABS preserves lateral grip */
+  if(absOn&&_turn>0){const tot=Math.max(1,Tbf/RF+Tbr/R),k=Math.min(1,muT*grav*(1-.25*_turn)/tot);if(k<1){Tbf*=k;Tbr*=k;S.absAct=1;}}
 
   /* engine - clutch - rear wheel - bike, solved together (semi-implicit, stable at any step):
        engine      JE dwe/dt  = Te - Tc
@@ -3049,9 +3132,22 @@ function step(dt){
      Fx comes from the tyre curve at slip k = (ww*R - v) / max(v, VMIN), so wheelspin and TC act on real slip */
   const G=S.gear>0?gearRatios[S.gear-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT):0, Mv=M+MV_EXTRA;
   const e=clamp(1-U.clutch,0,1), cap=G>0?150*SETUP.oil.clutch*(_fx?_fx.clutch:1)*Math.pow(clamp((e-.12)/.7,0,1),1.5):0;   /* คลัตช์เปียก: ความจุแรงบิดขึ้นกับสารลดเสียดทานในน้ำมัน (JASO MA2 = 1) × ชุดคลัตช์ */
+  /* ยัดเกียร์ผิด: ตรวจตอนเกียร์เพิ่งเข้าหรือเพิ่งปล่อยคลัตช์ ถ้าความเร็วรถจะลากเครื่องเกินเพดาน รอบพุ่งตามล้อทันทีและเครื่องเสียหายถาวร
+     นับตามเกียร์ที่ลากรอบสูงสุดของการเข้าคลัตช์ครั้งนั้น (ลดทีละหลายเกียร์ไม่นับซ้ำ) */
+  {const on=G>0&&e>=.5, forced=on?RPMW(S.v/R*G):0, top=Math.max(SETUP.lim,LIMIT)+MS_TOL;
+   if(S.msT>0)S.msT-=dt;
+   if(S.msMsgT>0)S.msMsgT-=dt;
+   if(forced<=top)S.msPeak=0;
+   else if(S.msGear!==S.gear&&forced>S.msPeak&&!S.blown){
+     S.dmg=Math.min(100,S.dmg+msDamage(SETUP,forced,top)-msDamage(SETUP,S.msPeak,top));
+     if(S.dmg>99.5)S.dmg=100;
+     S.msPeak=forced;S.msRpm=Math.round(forced/100)*100;
+     S.w=Math.max(S.w,WRPM(forced));
+     S.msT=1.5;S.msMsgT=4;S.orT=2;S.sus+=2.5;buzz(120);
+   }
+   S.msGear=on?S.gear:-1;}
   const Kt=G>0?G*(S.Tcp>=0?ETA:1/ETA):0;
   const vs=Math.max(S.v,VMIN), k0=(S.ww*R-S.v)/vs, Fz=Math.max(muR*Nr,1);
-  const F0=Fz*tyreF(k0), Cs=Math.max(Fz*tyreK(k0),Fz*.8), bF=F0-Cs*k0, qs=Cs/vs;
   const mc=KC/(JE+dt*KC), Tc0=mc*(JE*S.w+dt*Te), Tc1=mc*JE*G;      /* viscous clutch: Tc = Tc0 - Tc1*ww' */
   /* driveline lurch from a clutchless shift (quickshifter off): a damped 3.5 Hz push-pull on the bike, only when it is actually rolling */
   let Fsh=0;
@@ -3060,29 +3156,93 @@ function step(dt){
     S.shockT+=dt;const sk=Math.exp(-S.shockT/.3);
     if(sk<.02)S.shockA=0;else if(S.v>1)Fsh=S.shockA*M*G0*sk*Math.cos(2*Math.PI*3.5*S.shockT);
   }
-  const c1=Fres+Fbf+Fsh, rv=Mv*S.v-dt*c1+dt*bF, bq=-dt*R*qs, Dv=Mv+dt*qs;
-  const solve=(Aw,rw)=>{const det=Aw*Dv-bq*bq;return[(rw*Dv-bq*rv)/det,(Aw*rv-bq*rw)/det];};
-  const rw0=JWH*S.ww-dt*Tbr-dt*R*bF, Aq=JWH+dt*R*R*qs;
-  let Tc=0, sol;
-  if(G>0){
-    sol=solve(Aq+dt*Kt*Tc1,rw0+dt*Kt*Tc0);
-    Tc=Tc0-Tc1*sol[0];
-    if(Math.abs(Tc)>cap){Tc=clamp(Tc,-cap,cap);sol=solve(Aq,rw0+dt*Kt*Tc);}
-  }else sol=solve(Aq,rw0);
+  /* Front free-wheel / brake coupling. The front wheel has its own angular speed; tyre force is solved
+     against predicted chassis and wheel speed, so acceleration spins it up and an over-braked wheel can lock.
+     Ffront is signed force on the bike (negative under braking). */
+  if(!Number.isFinite(S.wf)||S.wf<0)S.wf=Math.max(0,S.v/RF);
+  const cBase=Fres+Fsh;
+  const frontResidual=(force,rearGuess)=>{
+    const v1=Math.max(0,S.v+dt*(rearGuess-cBase+force)/Mv);
+    const wf1=Math.max(0,S.wf+dt*(-Tbf-RF*force)/JWF);
+    const slip=(wf1*RF-v1)/Math.max(v1,VMIN);
+    const slide= Math.abs(slip)>.14 ? (.82+.18*Math.exp(-(Math.abs(slip)-.14)*2.5)) : 1;
+    const tyre=clamp(limF*tyreF(slip)*slide,-limF,limF);
+    return force-tyre;
+  };
+  let fLo=-limF,fHi=limF,rFL=frontResidual(fLo,Number.isFinite(S.Fx)?S.Fx:0),rFH=frontResidual(fHi,Number.isFinite(S.Fx)?S.Fx:0);
+  let Ffront=clamp(-Tbf/RF,-limF,limF);
+  if(Number.isFinite(rFL)&&Number.isFinite(rFH)&&rFL<=0&&rFH>=0){
+    for(let it=0;it<18;it++){const mid=(fLo+fHi)*.5,rm=frontResidual(mid,Number.isFinite(S.Fx)?S.Fx:0);if(!Number.isFinite(rm))break;if(rm>0)fHi=mid;else fLo=mid;}
+    Ffront=(fLo+fHi)*.5;
+  }else{
+    /* No steady rolling solution: use the saturated tyre force and let wheel speed fall toward lock. */
+    Ffront=clamp(-Tbf/RF,-limF,0);
+  }
+  Fbf=Math.max(0,-Ffront);
+  if(opts.abs&&absOn&&((S.wf*RF-S.v)/Math.max(S.v,VMIN)<-.12))S.absAct=1;
+  const c1=cBase-Ffront;
+  /* Solve the coupled engine / clutch / rear wheel / chassis step against the NON-LINEAR tyre curve.
+     The former tangent extrapolation (F0 + Cs·Δslip) could exceed the tyre's μN peak badly at large slip.
+     A damped fixed-point solve keeps the force bounded by μN while preserving the implicit driveline coupling. */
+  const solveAtTyreForce=(Fx)=>{
+    const v1=Math.max(0,S.v+dt*(Fx-c1)/Mv);
+    let ww1, tcl=0;
+    if(G>0){
+      const den=Math.max(1e-9,JWH+dt*Kt*Tc1);
+      ww1=(JWH*S.ww+dt*(Kt*Tc0-Tbr-R*Fx))/den;
+      tcl=Tc0-Tc1*ww1;
+      if(Math.abs(tcl)>cap){
+        tcl=clamp(tcl,-cap,cap);
+        ww1=(JWH*S.ww+dt*(Kt*tcl-Tbr-R*Fx))/Math.max(1e-9,JWH);
+      }
+    }else{
+      ww1=(JWH*S.ww-dt*(Tbr+R*Fx))/Math.max(1e-9,JWH);
+    }
+    return {v:v1, ww:Math.max(0,ww1), Tc:tcl};
+  };
+  const tyreResidual=(force)=>{
+    const trial=solveAtTyreForce(force);
+    const slip=(trial.ww*R-trial.v)/Math.max(trial.v,VMIN);
+    const tyreForce=clamp(Fz*tyreF(slip),-Fz,Fz);
+    return {residual:force-tyreForce, trial};
+  };
+  /* Bisection is safeguarded across the complete physical force interval [-μN,+μN].
+     Unlike a tangent extrapolation or a fixed-point guess, it cannot return a force outside the tyre limit
+     and remains stable when wheel speed changes sharply during launch, lock-up or a gear shift. */
+  let Fx=0, lo=-Fz, hi=Fz, rLo=tyreResidual(lo).residual, rHi=tyreResidual(hi).residual;
+  if(!Number.isFinite(rLo)||!Number.isFinite(rHi)||rLo>0||rHi<0){
+    /* Defensive fallback for an invalid state: no traction impulse is safer than an unbounded force. */
+    Fx=0;
+  }else{
+    for(let it=0;it<20;it++){
+      const mid=(lo+hi)*.5, rm=tyreResidual(mid).residual;
+      if(!Number.isFinite(rm))break;
+      if(rm>0)hi=mid;else lo=mid;
+    }
+    Fx=(lo+hi)*.5;
+  }
+  let sol=solveAtTyreForce(Fx), Tc=sol.Tc;
   S.Tcp=Tc;
   const vOld=S.v;
-  S.ww=Math.max(0,sol[0]); S.v=Math.max(0,sol[1]);
+  S.ww=sol.ww; S.v=sol.v;
   const a=(S.v-vOld)/dt;
+  S.wf=Math.max(0,S.wf+dt*(-Tbf-RF*Ffront)/JWF);
+  S.slipF=(S.wf*RF-S.v)/Math.max(S.v,VMIN);
+  if(U.brake>.3&&S.v>3&&S.slipF<-.22)S.lockAct=1;
+  if(opts.abs&&absOn&&S.slipF<-.12)S.absAct=1;
+  if(window.R6PHYS&&R6PHYS.recordBrakePower)R6PHYS.recordBrakePower(Math.max(0,Tbf)*Math.max(0,S.wf),Math.max(0,Tbr)*Math.max(0,S.ww));
   S.w=Math.max(0,S.w+dt*(Te-Tc)/JE);
   S.acc=a; S.accS+=(a-S.accS)*Math.min(1,dt*15);
   /* slip ratio, tyre force and rear tyre temperature (rolling heat + sliding heat, cooled by the air stream) */
-  const kN=(S.ww*R-S.v)/Math.max(S.v,VMIN), Fx=F0+Cs*(kN-k0);
+  const kN=(S.ww*R-S.v)/Math.max(S.v,VMIN);
+  S.slipR=kN;
+  if(opts.abs&&absOn&&kN<-.12)S.absAct=1;
   S.s+=(clamp(kN,0,1)-S.s)*Math.min(1,dt/.02);
   S.sTC+=(clamp((S.ww*R-S.v)/Math.max(S.v,TCV0),0,1)-S.sTC)*Math.min(1,dt/.02);   /* TC reads wheel-speed excess against a 10 m/s floor so a standing start is not seen as 100% slip */
   S.Fx=Fx;
-  if(!opts.abs&&U.brake>.3&&S.v>3&&S.ww*R<.3*S.v)S.lockAct=1;      /* rear wheel locked */
+  if(U.brake>.3&&S.v>3&&S.ww*R<.3*S.v)S.lockAct=1;      /* rear wheel locked */
   S.tyT=clamp(S.tyT+dt*(.5*Math.abs(Fx*(S.ww*R-S.v))+.7*crr*grav*S.v+bldLatHeat(M,S.v,(S.time-(S.ayT||-9)<.25?S.ay:0),muT)-(WM.on?0:5+.5*S.v)*(S.tyT-amb))/2500,amb-5,160);   /* ผ้าอุ่นยางคุมอุณหภูมิเอง จึงไม่คิดการระบายความร้อนซ้ำ */
-  S.rotF+=S.v/RF*dt; S.rotR+=S.ww*dt;
+  S.rotF+=S.wf*dt; S.rotR+=S.ww*dt;
   bldWearStep(dt,S.v,S.ww*R,Fx,Fbf,kN,muR*Nr,muF*Nf,S.tyT);bldWarmStep(dt);bldOilStep(dt,S.v);   /* ยางสึก (หน้า/หลัง) และผ้าอุ่นยางสลิก */
 
   /* pitch (front lift) */
@@ -3097,7 +3257,7 @@ function step(dt){
   if(S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5&&!S.blown){
     if(S.crankT===0)S.crankNeed=startNeed();   /* a fresh attempt: roll how long this one takes */
     S.crankT+=dt;
-    if(S.crankT>S.crankNeed&&S.fuel>.05&&S.ect<122){S.run=true;S.stall=false;S.w=WRPM(900);S.iscI=9;S.crankT=0;}
+    if(S.crankT>S.crankNeed&&S.fuel>0&&S.ect<122){S.run=true;S.stall=false;S.w=WRPM(900);S.iscI=9;S.crankT=0;}
   }else S.crankT=0;
   if(S.run){
     if(RPMW(S.w)<420){S.run=false;S.stall=true;}
@@ -3123,7 +3283,7 @@ function step(dt){
    if(S.dmg>=100)S.blown=true;
    if(S.blown){S.run=false;S.stall=false;}}
   /* รอบเกินเพดานปลอดภัย (เมื่อปลดล็อกรอบตัด): ท่อนล่างและชุดวาล์วเสียหายถาวร กำลังตกตาม S.dmg เหมือนความร้อน และพังที่ 100% */
-  if(S.run){const od=ovrevRate(SETUP,rp);if(od>0){S.dmg=Math.min(100,S.dmg+dt*od);S.orT=2;if(S.dmg>=100)S.blown=true;if(S.blown){S.run=false;S.stall=false;}}}
+  if(S.run&&!(S.msT>0)){const od=ovrevRate(SETUP,rp);if(od>0){S.dmg=Math.min(100,S.dmg+dt*od);S.orT=2;if(S.dmg>=100)S.blown=true;if(S.blown){S.run=false;S.stall=false;}}}
   if(S.orT>0)S.orT-=dt;
   const vis=clamp(1.15-.0075*(S.eot-40),.55,1.5)*bldOilP(SETUP.oil,S.eot);                              /* thick cold oil, thin hot oil */
   S.opT=S.run?S.opT+dt:0;   /* the oil pump is driven by the crank: pressure follows rpm almost at once (the old slow follow made hot oil flag 'low pressure' during every hard pull) */
@@ -3131,7 +3291,7 @@ function step(dt){
   S.cEff=clamp(kcRun*(110-amb)/(2.5+QK*SETUP.act.ps/KW2PS)*100,0,150);   /* radiator + fan capacity with the thermostat open; 100% = can hold 110°C at full power */
   const hot=Math.max(0,S.ecuEct-105)/10+Math.max(0,S.eot-125)/15;
   S.thS=S.run&&hot>0?Math.min(100,S.thS+dt*hot*3):Math.max(0,S.thS-dt*1.2);
-  S.lowOil=S.run&&S.opT>2&&S.eop<.6+.00012*rp;
+  S.lowOil=S.run&&S.opT>2&&!(S.msT>0)&&S.eop<.6+.00012*rp;
   const pHold=S.ecuEct<106&&S.eot<132&&S.thS<30&&!S.lowOil;
   S.prot=S.run&&(S.ecuEct>112||S.eot>140||S.thS>75||S.lowOil||(S.prot===2&&!pHold))?2:(S.run&&(S.ecuEct>105||S.eot>128||S.thS>35)?1:0);
 
@@ -3159,8 +3319,8 @@ function step(dt){
     S.vbAct+=(vT-S.vbAct)*Math.min(1,dt*(S.run?6:3));
   }
   /* debounce 2–3 วินาทีเหมือน ECU จริง */
-  S.hiT=S.vbAct>15?S.hiT+dt:0; S.loT=(S.key&&S.vbAct<11.2)?S.loT+dt:0; S.ovT=(S.key&&S.vbAct>16.5)?S.ovT+dt:0;
-  if(S.ovT>3&&S.run){S.derate*=1-clamp((S.ovT-3)/12,0,1)*.35;setDtc('ovpro',true);}else if(S.ovT<1)setDtc('ovpro',false);
+  S.hiT=S.vbAct>15?S.hiT+dt:0; S.loT=(S.key&&S.vbAct<11.2)?S.loT+dt:0; S.ovT=(S.key&&S.vbAct>(S.ovT>0?15.8:16.5))?S.ovT+dt:0;   /* เข้า 16.5 V ออก 15.8 V กันติดๆ ดับๆ จากแรงดันกระเพื่อม */
+  if(S.ovT>3&&S.run)setDtc('ovpro',true);else if(S.ovT<1)setDtc('ovpro',false);
   if(S.run&&S.vb<9){S.run=false;S.stall=true;}
   S.odo+=S.v*dt/1000;
   runStep(dt);
@@ -3258,6 +3418,15 @@ function createEngineAudio(ctx,dest){
   [o1,o2,o3,so,sl].forEach(o=>o.start(0));
 
   const A={};
+  /* One-shot sounds own short-lived nodes. Disconnect the entire branch as soon as its source ends. */
+  const releaseOnEnded=(source,nodes)=>{
+    let released=false;
+    source.onended=()=>{
+      if(released)return; released=true;
+      for(const node of nodes){try{node.disconnect();}catch(_){}}
+      try{source.disconnect();}catch(_){}
+    };
+  };
   A.setVol=(v,t)=>master.gain.setTargetAtTime(v,t,.06);
   /* swap the can: deeper body boom, brighter header/can resonances, lumpier idle */
   A.setIntake=v=>{IN=v;};
@@ -3290,19 +3459,21 @@ function createEngineAudio(ctx,dest){
   };
   A.pop=(t,vel)=>{
     /* Akrapovic pops are sharper (higher crack, faster decay) with a deeper thump */
-    const s=ctx.createBufferSource();s.buffer=nb;s.start(t,Math.random()*1.5,.12);
+    const s=ctx.createBufferSource();s.buffer=nb;
     const bp=bq('bandpass',X?1300+Math.random()*2600:700+Math.random()*1400,X?1.6:1.2),g=ctx.createGain();
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.9*vel*(1+.4*X),t+.0015);g.gain.exponentialRampToValueAtTime(.001,t+(X?.065:.09));
     s.connect(bp);bp.connect(g);g.connect(mix);
+    releaseOnEnded(s,[bp,g]);s.start(t,Math.random()*1.5,.12);
     const o=ctx.createOscillator();o.frequency.setValueAtTime(X?125:140,t);o.frequency.exponentialRampToValueAtTime(X?42:55,t+.08);
     const og=ctx.createGain();og.gain.setValueAtTime(.5*vel*(1+.5*X),t);og.gain.exponentialRampToValueAtTime(.001,t+.1);
-    o.connect(og);og.connect(mix);o.start(t);o.stop(t+.12);
+    o.connect(og);og.connect(mix);releaseOnEnded(o,[og]);o.start(t);o.stop(t+.12);
   };
   A.click=t=>{
-    const s=ctx.createBufferSource();s.buffer=nb;s.start(t,Math.random()*1.5,.03);
+    const s=ctx.createBufferSource();s.buffer=nb;
     const bp=bq('bandpass',1800,2),g=ctx.createGain();
     g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.02);
-    s.connect(bp);bp.connect(g);g.connect(mix);
+    s.connect(bp);bp.connect(g);g.connect(mix);releaseOnEnded(s,[bp,g]);
+    s.start(t,Math.random()*1.5,.03);
   };
   return A;
 }
@@ -3310,23 +3481,42 @@ function createEngineAudio(ctx,dest){
 /* ---------- realtime hookup ---------- */
 let AU=null,audioOn=true,volume=.6;
 const prevA={tps:0,lim:false,qs:false,run:false,starting:false,key:false,blip:false};
+let audioPowerQueue=Promise.resolve(),audioPowerGeneration=0;
 function volGain(){return audioOn?.9*Math.pow(volume,1.6):0;}
+/* Serialize suspend/resume requests. A stale request is skipped before it can override a newer mute state. */
+function syncAudioPower(){
+  if(!AU)return;
+  const token=++audioPowerGeneration,ctx=AU.ctx,shouldRun=audioOn&&document.visibilityState==='visible';
+  audioPowerQueue=audioPowerQueue.catch(()=>{}).then(async()=>{
+    if(token!==audioPowerGeneration)return;
+    try{
+      if(shouldRun){if(ctx.state!=='running')await ctx.resume();}
+      else if(ctx.state==='running')await ctx.suspend();
+    }catch(e){}
+  });
+}
 function ensureAudio(){
   try{
-    if(AU){if(AU.ctx.state==='suspended')AU.ctx.resume().catch(()=>{});return;}
+    if(!audioOn||document.visibilityState!=='visible'){syncAudioPower();return;}
+    if(AU){if(AU.ctx.state!=='running')syncAudioPower();return;}
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
     const ctx=new C({latencyHint:(window.__PERF&&__PERF.mobile)?'balanced':'interactive'});
     AU={ctx,api:createEngineAudio(ctx,ctx.destination)};
     AU.api.setVol(volGain(),ctx.currentTime);
     AU.api.setExhaust(EXH,ctx.currentTime);
     AU.api.setIntake(SETUP.snd);
-    if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+    syncAudioPower();
   }catch(e){AU=null;}
 }
 /* iOS Safari only unlocks audio on touchend/click, so listen to those too */
 ['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,ensureAudio,{capture:true}));
+function captureMutedAudioState(){
+  const starting=S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5;
+  prevA.tps=U.tps;prevA.lim=S.lim;prevA.qs=S.qsT>0;prevA.run=S.run;prevA.starting=starting;prevA.key=S.key;prevA.blip=S.blipT>0;
+}
 function audioUpdate(){
   if(!AU)return;
+  if(!audioOn||AU.ctx.state!=='running'){captureMutedAudioState();return;}
   try{
     const{ctx,api}=AU,t=ctx.currentTime,rpm=RPMW(S.w),rN=rpm/16000;
     const starting=S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5;
@@ -3348,15 +3538,15 @@ function audioUpdate(){
     if(X&&S.run&&S.blipT>0&&!prevA.blip)api.pop(t+.05,.45);
     if(S.run&&S.lim&&!prevA.lim)api.pop(t,.7);
     if(S.run&&prevA.qs&&S.qsT<=0)api.pop(t+.01,X?.75:.5);
-    prevA.blip=S.blipT>0;prevA.tps=U.tps;prevA.lim=S.lim;prevA.qs=S.qsT>0;prevA.run=S.run;prevA.starting=starting;prevA.key=S.key;
+    captureMutedAudioState();
   }catch(e){}
 }
 function syncSnd(){
   const b=$('#sndBtn');b.setAttribute('aria-pressed',audioOn);b.textContent='เสียง: '+(audioOn?'เปิด':'ปิด');
   $('#volO').textContent=Math.round(volume*100);
-  if(AU)AU.api.setVol(volGain(),AU.ctx.currentTime);
+  if(AU){AU.api.setVol(volGain(),AU.ctx.currentTime);syncAudioPower();}
 }
-$('#sndBtn').addEventListener('click',()=>{audioOn=!audioOn;ensureAudio();syncSnd();});
+$('#sndBtn').addEventListener('click',()=>{audioOn=!audioOn;syncSnd();if(audioOn)ensureAudio();});
 $('#vol').addEventListener('input',e=>{volume=+e.target.value/100;ensureAudio();syncSnd();});
 syncSnd();
 
@@ -3477,9 +3667,9 @@ async function keepAwake(on){
   }catch(e){wakeLk=null;}
 }
 document.addEventListener('visibilitychange',()=>{
+  if(AU)syncAudioPower();
   if(document.visibilityState!=='visible'){releaseControls();return;}
   if(S.key)keepAwake(true);
-  if(AU&&AU.ctx.state!=='running')AU.ctx.resume().catch(()=>{});
 });
 $('#keyBtn').addEventListener('click',()=>{
   S.key=!S.key;const b=$('#keyBtn');b.setAttribute('aria-pressed',S.key);b.textContent='กุญแจ: '+(S.key?'เปิด':'ปิด');
@@ -3490,31 +3680,75 @@ $('#keyBtn').addEventListener('click',()=>{
 });
 $('#killBtn').addEventListener('click',()=>{S.run=false;S.stall=false;});
 
-function hint(){$('#gHint').textContent=opts.qs?'Quickshifter เปิด: เปลี่ยนเกียร์ได้โดยไม่ต้องกำคลัตช์ เมื่อเปิดคันเร่งอยู่':'Quickshifter ปิด: ต้องกำคลัตช์ก่อนเปลี่ยนเกียร์ ถ้าไม่กำ เกียร์จะไม่เปลี่ยนและรถจะกระชาก';}
-/* Quickshifter off and the engine running: the lever only works with the clutch pulled in (same 50% as the start interlock).
-   Without it the dogs clash: the gear stays, the driveline lurches (harder the bigger the rev mismatch) and the bike rocks. */
+function hint(){$('#gHint').textContent=qsOn()?'Quickshifter เปิด: ขึ้นเกียร์ได้เมื่อเปิดคันเร่ง และลงเกียร์ได้เมื่อโมดูล Auto-blipper พร้อม; นอกเงื่อนไขต้องกำคลัตช์':'Quickshifter ปิด/ถอดโมดูล: ต้องกำคลัตช์ก่อนเปลี่ยนเกียร์';}
+/* A running gearbox needs either a sufficiently disengaged clutch or a valid quickshifter operation. */
 const SHIFT_CLUTCH=.5;
-function clutchlessShift(g){
-  if(opts.qs||!S.run||U.clutch>=SHIFT_CLUTCH)return false;
+function clearShiftFailure(){S.shockMsgT=0;S.shiftFailReason='';}
+/* Reset only transient vehicle/driveline dynamics after a respawn or manual return to start.
+   Persistent state (engine damage, fuel, tyre/brake temperatures, wear, odometer and records) is deliberately preserved. */
+function resetVehicleDynamicState(){
+  /* Release held controls first so touch/key input cannot immediately re-apply throttle or brakes. */
+  try{if(typeof releaseControls==='function')releaseControls();}catch(_){U.tps=U.clutch=U.brake=0;}
+  U.tps=0;U.clutch=0;U.brake=0;
+  if(typeof selectNeutralGear==='function')selectNeutralGear();
+  else{S.gear=0;S.pendT=0;S.pendGear=0;S.qsT=0;S.blipT=0;}
+  /* Chassis speed and both wheel angular speeds. */
+  S.v=0;S.ww=0;S.wf=0;
+  /* Longitudinal tyre state, traction-control filter and force carried between steps. */
+  S.slipF=0;S.slipR=0;S.s=0;S.sTC=0;S.Fx=0;
+  /* ABS modulators return to the released-pressure baseline; event lamps are cleared. */
+  S.absF=1;S.absR=1;S.absAct=0;S.lockAct=0;
+  /* Clear the previous step's brake-energy input without cooling the physical discs. */
+  if(window.R6PHYS){
+    if(typeof R6PHYS.recordBrakePower==='function') R6PHYS.recordBrakePower(0,0);
+    else { R6PHYS.brkPowerFrontPrev=0; R6PHYS.brkPowerRearPrev=0; }
+  }
+  /* Acceleration, wheelie/stoppie, suspension and visual wheel phase. */
+  S.acc=0;S.accS=0;S.th=0;S.thv=0;S.stp=0;S.stv=0;S.sus=0;
+  S.rotF=0;S.rotR=0;
+  /* Clear transient torque/shift shocks and stale cornering-grip inputs. */
+  S.Tcp=0;S.shockA=0;S.shockT=0;S.shockMsgT=0;S.shiftFailReason='';
+  S.extF=0;S.steer=0;S.turnW=0;S.ay=0;S.ayT=S.time;S.ayMu=1;S.leanK=1;
+  S.interlock=false;S.lcOn=false;S.starting=false;S.crankT=0;
+  /* Keep engine/fuel/damage/thermal and lifetime state intact; only an already-stopped engine is zeroed. */
+  if(!S.run)S.w=0;
+}
+window.resetVehicleDynamicState=resetVehicleDynamicState;
+function selectNeutralGear(){
+  /* Neutral is the newest rider command: cancel a delayed QS shift, its torque-cut window and any pending blip. */
+  S.pendT=0;S.pendGear=0;S.qsT=0;S.blipT=0;S.gear=0;
+  clearShiftFailure();
+}
+window.selectNeutralGear=selectNeutralGear;
+function clutchlessShift(g,reason){
+  if(!S.run||U.clutch>=SHIFT_CLUTCH)return false;
   const Gg=g>0?gearRatios[g-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT):0;
-  const mis=Math.abs(RPMW(S.w)-RPMW(S.ww*Gg));   /* engine rpm vs the rpm the wheel would force in the target gear */
+  const mis=Math.abs(RPMW(S.w)-RPMW(S.ww*Gg));
   const amp=clamp(.3+mis/6000,.3,1.2)*((window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.slip:1);
+  S.shiftFailReason=reason||'ต้องกำคลัตช์หรือใช้ Quickshifter ในเงื่อนไขที่ถูกต้อง';
   S.shockA=amp;S.shockT=0;S.shockMsgT=2.5;S.sus+=2.5*amp;
   buzz(45);
   return true;
 }
 function shiftUp(){
-  if(S.gear>=6||S.pendT>0)return;const g=S.gear+1;
-  if(clutchlessShift(g))return;
-  const _qs=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.qs:1; if(opts.qs&&_qs>0&&S.run&&S.gear>=1&&U.clutch<.3&&U.tps>.25){S.qsT=.075*bldQsK()*_qs;S.pendGear=g;S.pendT=.03;}else S.gear=g;
+  if(S.gear>=6||S.pendT>0)return;
+  const g=S.gear+1;
+  if(!S.run||U.clutch>=SHIFT_CLUTCH){clearShiftFailure();S.gear=g;return;}
+  const _qs=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.qs:1;
+  const qsReady=qsOn()&&_qs>0&&S.gear>=1&&U.clutch<.3&&U.tps>.25;
+  if(qsReady){clearShiftFailure();S.qsT=.075*bldQsK()*_qs;S.pendGear=g;S.pendT=.03;return;}
+  clutchlessShift(g,qsOn()?'Quickshifter ต้องเปิดคันเร่งมากกว่า 25% หรือกำคลัตช์':'Quickshifter ปิดหรือถูกถอด ต้องกำคลัตช์');
 }
 function shiftDn(){
-  if(S.gear<=0||S.pendT>0)return;const g=S.gear-1;
-  if(clutchlessShift(g))return;
-  if(opts.qs&&S.run&&g>=1&&U.clutch<.3){const _bl=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.blip:1; if(_bl>0)S.blipT=.18*_bl;}
-  S.gear=g;
+  if(S.gear<=0||S.pendT>0)return;
+  const g=S.gear-1;
+  if(!S.run||U.clutch>=SHIFT_CLUTCH){clearShiftFailure();S.gear=g;return;}
+  const _bl=(window.R6PHYS&&R6PHYS.fx)?R6PHYS.fx.blip:1;
+  const qsReady=qsOn()&&_bl>0&&g>=1&&U.clutch<.3;
+  if(qsReady){clearShiftFailure();S.blipT=.18*_bl;S.gear=g;return;}
+  clutchlessShift(g,qsOn()?'Auto-blipper ไม่พร้อมสำหรับการลงเกียร์ ต้องกำคลัตช์':'Quickshifter ปิดหรือถูกถอด ต้องกำคลัตช์');
 }
-$('#gUp').addEventListener('click',shiftUp);$('#gDn').addEventListener('click',shiftDn);$('#gN').addEventListener('click',()=>{S.gear=0;});
+$('#gUp').addEventListener('click',shiftUp);$('#gDn').addEventListener('click',shiftDn);$('#gN').addEventListener('click',selectNeutralGear);
 function isEditingTarget(target){return !!(target&&target.closest&&target.closest('input,textarea,select,button,[contenteditable="true"],[role="textbox"]'));}
 /* letter keys only yield to fields you can type in; Space also yields to buttons/sliders so keyboard activation still works */
 function isTypingTarget(target){return !!(target&&target.closest&&target.closest('textarea,select,[contenteditable="true"],[role="textbox"],input:not([type=range]):not([type=checkbox]):not([type=button])'));}
@@ -3533,7 +3767,7 @@ addEventListener('keydown',e=>{
   if(k===' ')e.preventDefault();
   if(['w','s',' '].includes(k)){keys[k]=true;return;}
   if(e.repeat)return;
-  if(k==='e')shiftUp();else if(k==='q')shiftDn();else if(k==='n')S.gear=0;else if(k==='r')setStart(true);
+  if(k==='e')shiftUp();else if(k==='q')shiftDn();else if(k==='n')selectNeutralGear();else if(k==='r')setStart(true);
 });
 addEventListener('keyup',e=>{const k=keyName(e);keys[k]=false;if(k==='r')setStart(false);if(k===' '&&!isEditingTarget(e.target))e.preventDefault();});
 
@@ -3562,7 +3796,7 @@ ctls.forEach(c=>{
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,up));
 });
 const tapBtn=(id,fn)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();fn();buzz(12);});
-tapBtn('#dUp',shiftUp);tapBtn('#dDn',shiftDn);tapBtn('#dN',()=>{S.gear=0;});
+tapBtn('#dUp',shiftUp);tapBtn('#dDn',shiftDn);tapBtn('#dN',selectNeutralGear);
 $('#dKey').addEventListener('click',()=>{$('#keyBtn').click();buzz(15);});
 $('#dStart').addEventListener('pointerdown',e=>{e.preventDefault();setStart(true,e.pointerId);try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}buzz(20);});
 deck.addEventListener('contextmenu',e=>e.preventDefault());
@@ -3716,7 +3950,7 @@ function applySetup(){
   const ex=SEL.exhaust==='stock'?'stock':'akra';
   if(ex!==EXH){EXH=ex;if(AU)AU.api.setExhaust(EXH,AU.ctx.currentTime);}
   if(AU)AU.api.setIntake(SETUP.snd);bldRefresh();
-  syncExhaustUI();refreshParts();if(!$('#tab-log').hidden)drawDyno();
+  syncExhaustUI();refreshParts();hint();if(!$('#tab-log').hidden)drawDyno();
 }
 function setPart(sys,id){if(!optOf(sys,id))return;SEL[sys]=id;S.stress=0;applySetup();}
 function setGrade(id){GRADE=id;applySetup();}
@@ -3739,7 +3973,9 @@ $('#tunePresets').addEventListener('click',e=>{
 });
 $('#viewSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){setView(b.dataset.v);scheduleAutoSave();}});
 $('#partsReset').addEventListener('click',()=>{
-  Object.assign(SEL,STOCK_SEL);GRADE='95';TRIM=1;resetPhysicalOverrides();S.stress=0;applySetup();scheduleAutoSave();
+  Object.assign(SEL,STOCK_SEL);GRADE='95';TRIM=1;resetPhysicalOverrides();
+  if(window.GX_resyncOwned) window.GX_resyncOwned();
+  S.stress=0;applySetup();scheduleAutoSave();
 });
 
 /* tabs */
@@ -4414,7 +4650,14 @@ function updateGearUI(){
     const row=document.createElement('div');row.className='gear-row';
     row.innerHTML=`<label>เกียร์ ${i+1}</label><input type="range" min="3" max="20" step=".01" value="${v}" data-gear="${i}" aria-label="อัตราทดเกียร์ ${i+1}"><output>${v.toFixed(2)}</output>`;
     const inp=row.querySelector('input'),out=row.querySelector('output');
-    inp.addEventListener('input',()=>{gearRatios[i]=+inp.value;out.textContent=gearRatios[i].toFixed(2);renderGearResults();});
+    inp.addEventListener('input',()=>{
+      if(S.v>=.5||RUN.st==='running'){
+        inp.value=gearRatios[i];
+        $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนอัตราทดได้';
+        return;
+      }
+      gearRatios[i]=+inp.value;out.textContent=gearRatios[i].toFixed(2);renderGearResults();
+    });
     root.appendChild(row);
   });
   $('#sprocketFront').value=sprocketFront;$('#sprocketRear').value=sprocketRear;
@@ -4520,21 +4763,55 @@ function resetGearTune(){
 /* Delete Save wipes the whole tune (maps, parts, trims, overrides), otherwise the next edit would autosave the old tune again */
 function resetAllTune(){
   maps={afr:clone(FAFR),ign:clone(FIGN)};ECUT.ign=0;ECUT.fc=0;ECUT.revOn=false;ECUT.rev=16000;
-  Object.assign(SEL,SEL_FACTORY);bldTpDefault();bldWearReset();WM.on=false;WM.t=80;bldOilReset();GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();S.stress=0;
+  Object.assign(SEL,SEL_FACTORY);bldTpDefault();bldWearReset();WM.on=false;WM.t=80;bldOilReset();GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();
+  if(window.GX_resyncOwned) window.GX_resyncOwned();
+  S.stress=0;
   syncEcuUI();applySetup();renderMap();if(typeof syncPhysInputs==='function')syncPhysInputs();
+}
+function removeStoredKeyVerified(key){
+  try{
+    localStorage.removeItem(key);
+    return localStorage.getItem(key)===null;
+  }catch(e){return false;}
 }
 function deleteGearSave(){
   clearTimeout(saveTimer);gearDeleted=true;gearTouched=false;lastGearJson='';resetAllTune();
-  try{localStorage.removeItem(GEAR_SAVE_KEY);}catch(e){}
-  SNAP=null;storeSnap();   /* Delete Save also removes the saved dyno snapshot */
+  const gearRemoved=removeStoredKeyVerified(GEAR_SAVE_KEY);
+  SNAP=null;const snapRemoved=storeSnap();   /* Delete Save also removes the saved dyno snapshot */
   resetGearTune();
-  $('#saveStatus').textContent='ลบเซฟแล้ว และคืนค่าอัตราทดมาตรฐาน (อะไหล่ในอู่ 11 หมวดเก็บแยกและยังอยู่ — คืนของเดิมได้ที่แท็บอู่)';
+  const base='คืนค่าอัตราทดมาตรฐานในเกมแล้ว (อะไหล่ในอู่ 11 หมวดเก็บแยกและยังอยู่ — คืนของเดิมได้ที่แท็บอู่)';
+  if(gearRemoved&&snapRemoved){
+    $('#saveStatus').textContent='ลบเซฟการจูนและ Snapshot ไดโนจากเครื่องแล้ว · '+base;
+  }else{
+    const failed=[];
+    if(!gearRemoved)failed.push('เซฟการจูน');
+    if(!snapRemoved)failed.push('Snapshot ไดโน');
+    $('#saveStatus').textContent='คืนค่าในเกมแล้ว แต่ลบข้อมูลถาวรไม่สำเร็จ: '+failed.join(' และ ')+'. ข้อมูลเดิมอาจกลับมาเมื่อเปิดเกมใหม่';
+  }
 }
 /* จำนวนฟันเป็นจำนวนเต็มเท่านั้น; ลบจนว่างแล้วคงค่าเดิม */
 function teethInput(el,cur,lo,hi){const v=el.value.trim()===''?NaN:+el.value,n=Number.isFinite(v)?clamp(Math.round(v),lo,hi):cur;el.value=n;return n;}
-$('#sprocketFront').addEventListener('change',e=>{sprocketFront=teethInput(e.target,sprocketFront,10,25);renderGearResults();});
-$('#sprocketRear').addEventListener('change',e=>{sprocketRear=teethInput(e.target,sprocketRear,30,60);renderGearResults();});
+$('#sprocketFront').addEventListener('change',e=>{
+  if(S.v>=.5||RUN.st==='running'){
+    e.target.value=sprocketFront;
+    $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนสเตอร์ได้';
+    return;
+  }
+  sprocketFront=teethInput(e.target,sprocketFront,10,25);renderGearResults();
+});
+$('#sprocketRear').addEventListener('change',e=>{
+  if(S.v>=.5||RUN.st==='running'){
+    e.target.value=sprocketRear;
+    $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนสเตอร์ได้';
+    return;
+  }
+  sprocketRear=teethInput(e.target,sprocketRear,30,60);renderGearResults();
+});
 $('#applyGearPreset').addEventListener('click',()=>{
+  if(S.v>=.5||RUN.st==='running'){
+    $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนอัตราทดได้';
+    return;
+  }
   const k=$('#gearPreset').value,base=GR.slice(1),factors={accel:1.055,balanced:1,top:.955};
   if(!Object.prototype.hasOwnProperty.call(factors,k))return;
   gearRatios=base.map(v=>v*factors[k]);
@@ -4634,7 +4911,7 @@ FDEF.forEach(([k,t,d])=>{
 });
 $('#fuelLow').addEventListener('click',()=>{S.fuel=1.2;});$('#fuelFull').addEventListener('click',()=>{S.fuel=TANK;});
 $('#engRepair').addEventListener('click',()=>{S.dmg=0;S.blown=false;S.thS=0;});
-$('#dtcClear').addEventListener('click',()=>{for(const k in dtcLog)delete dtcLog[k];dtcDirty=true;});
+$('#dtcClear').addEventListener('click',()=>{for(const k in dtcLog)delete dtcLog[k];dtcDirty=true;dtcPersistDirty=true;renderDtc();if(flushDtcLog())setDtcSaveStatus('ล้างรหัสข้อผิดพลาดและบันทึกแล้ว');});
 function renderDtc(){
   const ks=Object.keys(dtcLog),b=$('#dtcBody');
   if(!ks.length){b.innerHTML='<tr><td colspan="4" class="empty">ยังไม่มีรหัสข้อผิดพลาด ลองเปิดสวิตช์จำลองความเสียหายด้านซ้าย</td></tr>';return;}
@@ -4670,7 +4947,17 @@ const SNAP_KEY='ecuLab.r6.dynoSnap.v1';
 function validSnap(d){return!!d&&typeof d==='object'&&Number.isFinite(d.t)&&Array.isArray(d.pts)&&d.pts.length>=10&&d.pts.length<=100&&
   d.pts.every((p,i)=>Array.isArray(p)&&p.length===3&&p[0]===2000+250*i&&p.every(Number.isFinite)&&p[1]>=0&&p[1]<=300&&p[2]>=0&&p[2]<=600);}
 function loadSnap(){try{const d=JSON.parse(localStorage.getItem(SNAP_KEY)||'null');return validSnap(d)?{pts:d.pts.map(p=>p.slice()),t:d.t}:null;}catch(e){return null;}}
-function storeSnap(){try{if(SNAP)localStorage.setItem(SNAP_KEY,JSON.stringify({pts:SNAP.pts.map(p=>p.map(v=>+v.toFixed(4))),t:SNAP.t}));else localStorage.removeItem(SNAP_KEY);}catch(e){}}
+function storeSnap(){
+  try{
+    if(SNAP){
+      const json=JSON.stringify({pts:SNAP.pts.map(p=>p.map(v=>+v.toFixed(4))),t:SNAP.t});
+      localStorage.setItem(SNAP_KEY,json);
+      return localStorage.getItem(SNAP_KEY)===json;
+    }
+    localStorage.removeItem(SNAP_KEY);
+    return localStorage.getItem(SNAP_KEY)===null;
+  }catch(e){return false;}
+}
 let SNAP=loadSnap();   /* saved "before tuning" crank curve, kept in LocalStorage; a corrupt entry is ignored */
 /* v2 · REQ7: การคำนวณไดโนใช้สภาวะจริงจากการจำลอง (ECT/IAT ของเครื่องที่กำลังเดินอยู่)
    ถ้ายังไม่สตาร์ทหรือ ECU ยังไม่ทำงาน จะใช้ "ค่าอ้างอิงการวัดไดโน 90 °C" และหน้าจอระบุชัดว่าเป็นค่าอ้างอิง */
@@ -4716,8 +5003,17 @@ function renderDynoCmp(){
    R.map(r=>{const b=r[2](pre),a=r[2](now);return`<tr><td>${r[0]} <small>${r[1]}</small></td><td>${f(b,r[3])}</td><td>${f(a,r[3])}</td><td>${f(a-b,r[3],true)}</td></tr>`;}).join('');
 }
 $('#dynoRpm').addEventListener('input',()=>drawDyno());
-$('#dynoSnap').addEventListener('click',()=>{SNAP={pts:curve(maps,F,MODES[S.mode],SETUP),t:Date.now()};storeSnap();drawDyno();});
-$('#dynoSnapClear').addEventListener('click',()=>{SNAP=null;storeSnap();drawDyno();});
+$('#dynoSnap').addEventListener('click',()=>{
+  SNAP={pts:curve(maps,F,MODES[S.mode],SETUP),t:Date.now()};
+  const ok=storeSnap();
+  $('#dynoSnapStatus').textContent=ok?'บันทึกค่าก่อนจูนลงเครื่องแล้ว':'เก็บค่าก่อนจูนไว้ในรอบนี้แล้ว แต่บันทึกถาวรไม่สำเร็จ';
+  drawDyno();
+});
+$('#dynoSnapClear').addEventListener('click',()=>{
+  SNAP=null;const ok=storeSnap();
+  $('#dynoSnapStatus').textContent=ok?'ลบ Snapshot จากเครื่องแล้ว':'ล้างค่าในหน้าจอแล้ว แต่ลบ Snapshot ที่บันทึกไว้ไม่สำเร็จ ข้อมูลอาจกลับมาเมื่อเปิดเกมใหม่';
+  drawDyno();
+});
 /* touch / mouse scrub: drag across the dyno chart to read any rpm (vertical swipes still scroll the page) */
 (()=>{const cv=$('#dynoC'),sl=$('#dynoRpm');cv.style.touchAction='pan-y';
   const set=e=>{const b=VM.rect(cv),iw=(DW||b.width)-80;if(iw<=0)return;
@@ -4767,11 +5063,13 @@ function message(){
   const rpm=RPMW(S.w);
   if(!S.key)return['เปิดสวิตช์กุญแจเพื่อเริ่มต้น',''];
   if(S.selfT>0)return['ECU ตรวจสอบระบบ ไฟเตือนทั้งหมดติดชั่วคราว',''];
+  if(S.msMsgT>0)return['ยัดเกียร์ผิด! รอบพุ่งถึง '+S.msRpm.toLocaleString()+' rpm '+(S.blown?'เครื่องพังแล้ว ต้องซ่อมที่แท็บรหัสข้อผิดพลาด':'เครื่องเสียหายถาวรรวม '+S.dmg.toFixed(0)+'% กำคลัตช์หรือเปลี่ยนเกียร์ขึ้น'),'crit'];
   if(!S.run){
     if(bikeDown())return['รถล้มอยู่ รอรถกลับมาตั้งก่อนแล้วค่อยสตาร์ท','warn'];
-    if(S.blown)return['เครื่องพังถาวรจากความร้อน (ประเก็นฝาสูบ/ลูกสูบเสียหาย) สตาร์ทไม่ติด ต้องซ่อมที่แท็บรหัสข้อผิดพลาด','crit'];
+    if(S.blown)return['เครื่องพังถาวร (ประเก็นฝาสูบ/ลูกสูบ/วาล์วเสียหาย) สตาร์ทไม่ติด ต้องซ่อมที่แท็บรหัสข้อผิดพลาด','crit'];
     if(S.ect>120)return['เครื่องดับเพราะร้อนจัด รอให้เย็นลงก่อนสตาร์ท ความร้อนเกินสะสมอาจทำให้เครื่องเสียหายถาวร','crit'];
     if(S.fuel<=0)return['น้ำมันหมด เติมน้ำมันได้ที่แท็บรหัสข้อผิดพลาด','crit'];
+    if(S.fuel<=0.05&&S.starting)return['น้ำมันเหลือน้อยมาก สตาร์ทอาจติดยาก เติมน้ำมันได้ที่แท็บรหัสข้อผิดพลาด','warn'];
     if(S.vb<9.2)return['แบตเตอรี่หมด สตาร์ทไม่ได้','crit'];
     if(S.interlock&&S.starting)return['เข้าเกียร์อยู่ กำคลัตช์หรือเข้าเกียร์ว่างก่อนสตาร์ท','warn'];
     if(S.starting&&S.crankT>0&&S.crankNeed>1.2)   /* a hard start is in progress: keep holding */
@@ -4781,12 +5079,12 @@ function message(){
     if(S.dmg>0)return['เครื่องเคยเสียหาย สตาร์ทติดยากกว่าปกติ กดปุ่มสตาร์ทค้างไว้ให้นานขึ้น ซ่อมเครื่องที่แท็บรหัสข้อผิดพลาดเพื่อให้สตาร์ทปกติ','warn'];
     return['กดปุ่มสตาร์ทค้างไว้ (เกียร์ว่าง หรือกำคลัตช์)',''];
   }
-  if(S.shockMsgT>0)return['เปลี่ยนเกียร์ไม่สำเร็จ: Quickshifter ปิดอยู่ ต้องกำคลัตช์ก่อน รถจึงกระชาก','warn'];
+  if(S.shockMsgT>0)return['เปลี่ยนเกียร์ไม่สำเร็จ: '+(S.shiftFailReason||'ต้องกำคลัตช์หรือใช้ Quickshifter ให้ถูกเงื่อนไข')+' รถเกิดแรงกระชาก','warn'];
   if(S.vbAct>15.2)return['แรงดันระบบไฟสูงเกิน (P0563) ตัวควบคุมแรงดันไฟจ่ายเกิน ECU กำลังป้องกันระบบ','crit'];
   if(S.ect>112)return['เครื่องร้อนเกินไป ECU ลดกำลัง ควรจอดและปล่อยให้เย็นลง','crit'];
   if(S.orT>0)return['รอบเกินเพดานปลอดภัย '+SETUP.lim.toLocaleString()+' เครื่องกำลังเสียหายถาวร '+S.dmg.toFixed(0)+'% ลดรอบหรือลดรอบตัดลง','crit'];
-  if(S.dmg>=5)return['เครื่องเสียหายถาวรจากความร้อน '+S.dmg.toFixed(0)+'% กำลังตกลงจนกว่าจะซ่อม','crit'];
-  if(S.lockAct)return['ล้อล็อก! ABS ปิดอยู่ เบรกแรงเกินกว่าแรงยึดเกาะ','crit'];
+  if(S.dmg>=5)return['เครื่องเสียหายถาวร '+S.dmg.toFixed(0)+'% กำลังตกลงจนกว่าจะซ่อม','crit'];
+  if(S.lockAct)return[opts.abs?'ล้อล็อก! ABS ทำงานแล้วแต่ล้อยังไม่กลับมาหมุน':'ล้อล็อก! ABS ปิดอยู่ เบรกแรงเกินกว่าแรงยึดเกาะ','crit'];
   if(S.sev>.5)return['ตรวจพบการน็อค ECU ถอยไทม์มิ่งเพื่อปกป้องเครื่อง','warn'];
   if(S.stress>=100)return['เครื่องยนต์รับภาระเกินพิกัด ECU ลดกำลังเพื่อป้องกันชิ้นส่วนภายใน','crit'];
   if(S.prot===2)return[S.lowOil?'แรงดันน้ำมันเครื่องต่ำ ECU เข้าโหมดป้องกัน จำกัดรอบและลดกำลัง':'โหมดป้องกันเครื่องยนต์ทำงาน จำกัดรอบ 9,500 และลดกำลัง ปล่อยให้เครื่องเย็นลง','crit'];
@@ -4840,7 +5138,7 @@ function readouts(){
   const anyDtc=Object.values(dtcLog).some(r=>r.active);
   const test=S.selfT>0, on={
     mil:S.key&&(anyDtc||!S.run),heat:S.key&&S.ecuEct>110,prot:S.run&&S.prot===2,batt:S.key&&(!S.run||S.vbAct<11.5||S.vbAct>15.2),fuel:S.key&&S.fuel<3,tc:S.run&&S.cutT<.9,wc:S.run&&S.cutW<.9,
-    abs:S.key&&(S.absAct||S.lockAct),knock:S.run&&S.sev>.5,lim:S.run&&S.lim,qs:S.key&&opts.qs,lc:S.lcOn,fan:S.fan};
+    abs:S.key&&(S.absAct||S.lockAct),knock:S.run&&S.sev>.5,lim:S.run&&S.lim,qs:S.key&&qsOn(),lc:S.lcOn,fan:S.fan};
   for(const id in lampEl)lampEl[id].classList.toggle('on',test||!!on[id]);
   const[mt,mc]=message();
   if(msgTxt!==mt+mc){msgTxt=mt+mc;const m=$('#msg');m.textContent=mt;m.className='msg '+mc;}
@@ -4857,7 +5155,7 @@ function readouts(){
   if(S.ect>112)setDtc('heat',true);else if(S.ect<106)setDtc('heat',false);
   setDtc('dmg',S.dmg>=5);
   setDtc('ovrev',S.orT>0);
-  if(S.lowOil)setDtc('oilp',true);else if(S.prot<2)setDtc('oilp',false);
+  setDtc('oilp',!!S.lowOil);   /* P0524 follows the live pressure fault; protection may remain latched for other causes. */
   if(S.run&&S.sev>1.5)S.knockHold=2;
   setDtc('knock',S.knockHold>0&&!F.ksn);   /* with the knock sensor circuit failed the ECU cannot detect knock: no event, P0325 is raised instead */
   if(S.stress>=100)setDtc('stress',true);else if(S.stress<60)setDtc('stress',false);
@@ -4879,7 +5177,12 @@ const RUN_KEYS=['s100','s200','q','qv','vmax'];
 const runNum=v=>typeof v==='number'&&Number.isFinite(v);
 const runEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function runEmpty(){return{best:{s100:null,s200:null,q:null,qv:null,vmax:null},runs:[]};}
-function runValid(r){return !!r&&typeof r==='object'&&runNum(r.ts)&&typeof r.cfg==='string'&&RUN_KEYS.every(k=>r[k]===null||runNum(r[k]));}
+function runValid(r){
+  /* History can contain incomplete optional measurements (for example a run ended before 200 km/h).
+     Accept null measurements, but reject malformed values; the renderer also guards each cell. */
+  return !!r&&typeof r==='object'&&!Array.isArray(r)&&runNum(r.ts)&&r.ts>0&&typeof r.cfg==='string'&&
+    RUN_KEYS.every(k=>r[k]===null||runNum(r[k]));
+}
 function runLoad(){
   try{
     const d=JSON.parse(localStorage.getItem(RUN_KEY)||'null');
@@ -4888,7 +5191,7 @@ function runLoad(){
     return{best,runs:d.runs.filter(runValid).slice(0,RUN_KEEP).map(r=>({ts:r.ts,s100:r.s100,s200:r.s200,q:r.q,qv:r.qv,vmax:r.vmax,cfg:r.cfg.slice(0,90)}))};
   }catch(e){return runEmpty();}
 }
-function runSave(){try{localStorage.setItem(RUN_KEY,JSON.stringify(runStore));}catch(e){}}
+function runSave(data=runStore){try{localStorage.setItem(RUN_KEY,JSON.stringify(data));return true;}catch(e){return false;}}
 let runStore=runLoad();
 
 /* the setup the run was made with, so a time can be matched to a tune */
@@ -4896,7 +5199,7 @@ function runCfg(){
   const p=[MODES[S.mode].n,SETUP.act.ps.toFixed(0)+' PS',optOf('exhaust',SEL.exhaust).s,`TC ${opts.tc||'ปิด'}/WC ${opts.wc||'ปิด'}`,
     ['แห้ง','เปียก','ลื่น'][S.surf]+' '+S.amb+'°',S.fuel.toFixed(0)+' ล.'];
   if(opts.lc)p.push('LC');
-  if(!opts.qs)p.push('QS ปิด');
+  if(!qsOn())p.push(opts.qs?'ถอด QS':'QS ปิด');
   if(ECUT.revOn)p.push('ปลดรอบตัด '+LIMIT.toLocaleString());
   if(sprocketFront!==STOCK_FRONT||sprocketRear!==STOCK_REAR||gearRatios.some((r,i)=>Math.abs(r-GR[i+1])>1e-9))p.push('เกียร์ '+sprocketFront+'/'+sprocketRear);
   bldCfgTxt(p);
@@ -4914,11 +5217,13 @@ function runFinish(why){
   if(r.s100===null)RUN.skip='ยังไม่ถึง 100 กม./ชม.';
   else if(RUN.slow)RUN.skip='เปิดโหมดเวลาช้า';
   else{
-    const b=runStore.best;
-    ['s100','s200','q'].forEach(k=>{if(r[k]!==null&&(b[k]===null||r[k]<b[k])){b[k]=r[k];RUN.pb[k]=true;if(k==='q')b.qv=r.qv;}});
-    if(b.vmax===null||r.vmax>b.vmax){b.vmax=r.vmax;RUN.pb.vmax=true;}
-    runStore.runs.unshift(r);runStore.runs.length=Math.min(runStore.runs.length,RUN_KEEP);
-    runSave();RUN.saved=true;runHistTxt='';
+    /* Build a candidate snapshot first. Do not mutate the live history or claim success until storage confirms the write. */
+    const next={best:{...runStore.best},runs:[r,...runStore.runs].slice(0,RUN_KEEP)},pb={};
+    const b=next.best;
+    ['s100','s200','q'].forEach(k=>{if(r[k]!==null&&(b[k]===null||r[k]<b[k])){b[k]=r[k];pb[k]=true;if(k==='q')b.qv=r.qv;}});
+    if(b.vmax===null||r.vmax>b.vmax){b.vmax=r.vmax;pb.vmax=true;}
+    if(runSave(next)){runStore=next;RUN.pb=pb;RUN.saved=true;RUN.skip='';runHistTxt='';}
+    else{RUN.skip='พื้นที่จัดเก็บไม่พร้อมใช้งานหรือเต็ม';}
   }
 }
 function runStep(dt){
@@ -4977,9 +5282,9 @@ function renderRunHist(){
   runHistTxt=JSON.stringify(runStore.runs);
   const t=RUI.hist,rs=runStore.runs;
   if(!rs.length){t.innerHTML='<tbody><tr><td class="l" style="color:var(--mute)">ยังไม่มีสถิติ กด “เตรียมจับเวลา” แล้วออกตัวเลย</td></tr></tbody>';return;}
-  const f=(k,v)=>v===null?'—':runFmt(k,v),dateT=ts=>new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const f=(k,v)=>!runNum(v)?'—':(k==='qv'||k==='vmax')?v.toFixed(0):runFmt(k,v),dateT=ts=>{const d=new Date(ts);return Number.isFinite(d.getTime())?d.toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';};
   t.innerHTML='<thead><tr><th class="l">เมื่อ</th><th>0–100</th><th>0–200</th><th>¼ ไมล์</th><th>ปลายทาง</th><th>สูงสุด</th><th class="l">ตั้งค่า</th></tr></thead><tbody>'+
-    rs.map(r=>`<tr><td class="l">${runEsc(dateT(r.ts))}</td><td>${f('s100',r.s100)}</td><td>${f('s200',r.s200)}</td><td>${f('q',r.q)}</td><td>${r.qv===null?'—':r.qv.toFixed(0)}</td><td>${r.vmax.toFixed(0)}</td><td class="l"><small>${runEsc(r.cfg)}</small></td></tr>`).join('')+'</tbody>';
+    rs.map(r=>`<tr><td class="l">${runEsc(dateT(r.ts))}</td><td>${f('s100',r.s100)}</td><td>${f('s200',r.s200)}</td><td>${f('q',r.q)}</td><td>${f('qv',r.qv)}</td><td>${f('vmax',r.vmax)}</td><td class="l"><small>${runEsc(r.cfg)}</small></td></tr>`).join('')+'</tbody>';
 }
 (function runInit(){
   Object.assign(RUI,{tiles:$('#runTiles'),badge:$('#runBadge'),clock:$('#runClock'),live:$('#runLive'),hint:$('#runHint'),arm:$('#runArm'),end:$('#runEnd'),hist:$('#runHist'),dRun:$('#dRun')});
@@ -4990,7 +5295,10 @@ function renderRunHist(){
   cb.addEventListener('click',()=>{   /* two presses: the first asks, the second wipes */
     if(!clearT){cb.textContent='กดอีกครั้งเพื่อยืนยัน';clearT=setTimeout(()=>{clearT=0;cb.textContent='ล้างสถิติ';},3000);return;}
     clearTimeout(clearT);clearT=0;cb.textContent='ล้างสถิติ';
-    runStore=runEmpty();runSave();RUN.pb={};runTxt.tiles='';
+    const empty=runEmpty();
+    if(runSave(empty)){runStore=empty;RUN.pb={};runTxt.tiles='';runHistTxt='';cb.textContent='ล้างแล้ว';}
+    else{cb.textContent='ล้างไม่สำเร็จ: พื้นที่จัดเก็บเต็มหรือไม่พร้อมใช้งาน';}
+    setTimeout(()=>{cb.textContent='ล้างสถิติ';},3000);
   });
 })();
 
@@ -4998,7 +5306,7 @@ function renderRunHist(){
    The 3D scene (the "R6·3D" script at the end of the page) is the game's only scene. It takes over drawPOV() when it starts
    and reads POV.fadeAt (set when the key goes on) for its fade-in. */
 const POV={fadeAt:0};
-function drawPOV(now,dt){}
+function drawPOV(now,dt,simDt){}
 
 function updatePOVGauge(shown,gear,spd,flash){
   let pg=fxPg;
@@ -5036,7 +5344,7 @@ var FPSG=(function(){
   var G={cfg:cfg,CAPS:CAPS,
     get fps(){return fps;},
     get period(){return period;},
-    get target(){return probed?Math.max(cfg.cap?1000/cfg.cap:0,Math.min(period,17.24)):33.3;},   /* ms per frame the device is expected to hold */
+    get target(){return probed?Math.max(cfg.cap?1000/cfg.cap:0,period):33.3;},   /* expected frame interval: never assume > refresh rate, and honor a lower FPS cap */
     hz:function(){return probed?Math.round(1000/period):0;},
     save:function(){try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}},
     set:function(c){cfg.cap=CAPS.indexOf(c)<0?0:c;next=0;G.save();},
@@ -5066,7 +5374,7 @@ var FPSG=(function(){
 /* FPSG-END */
 var frameErr=0,fxRpmN=-1,fxShiftKids=null,fxShiftMask=-1,fxShiftCls='',fxBG=null,fxSF=null,fxSR=null,fxBGt='',fxSFt='',fxSRt='',fxPg={};
 /* ---------- main loop ---------- */
-let last=performance.now(),acc20=0,accLog=0,accDyno=0,gearTxt='',rpmTxt='',spdTxt='',tmTxt='';
+let last=performance.now(),physicsAcc=0,acc20=0,accLog=0,accDyno=0,gearTxt='',rpmTxt='',spdTxt='',tmTxt='';
 function frame(now){
   requestAnimationFrame(frame);                 /* scheduled first: one failed frame can never stop the loop */
   if(!FPSG.ok(now))return;                      /* FPS lock (settings): a skipped vsync does no work at all */
@@ -5076,21 +5384,36 @@ function frameBody(now){
   const elapsed=(now-last)/1000;
   const dt=clamp(Number.isFinite(elapsed)&&elapsed>0?elapsed:1/60,1/1000,.1);
   last=now;
-  const sdt=dt*S.tscale;
+  let sdt=dt*S.tscale;
   inputs(dt);
   if(S.selfT>0)S.selfT=Math.max(0,S.selfT-dt);
-  const _pf=window.__PERF,_hz=_pf&&_pf.stepHz||240,_cap=_pf&&_pf.stepMax||8;
-  const n=Math.max(1,Math.min(_cap,Math.ceil(sdt*_hz))),h=sdt/n;
-  for(let i=0;i<n;i++)step(h);
+  /* Fixed-step physics with a bounded per-frame CPU budget.
+     h never changes. The budget is at least the profile allowance and grows only enough
+     to cover the expected render interval (refresh rate / FPS lock), so 30 Hz displays
+     can still advance normally at 120–240 Hz simulation rates. On an exceptional stall,
+     accepted simulation time is bounded to this budget; downstream engine, ride, timer, and scene updates share the capped sdt, while input sampling and UI polling retain wall-clock dt. */
+  const _pf=window.__PERF||{},_hzRaw=Number(_pf.stepHz)||240,_hz=clamp(_hzRaw,30,300),_h=1/_hz;
+  const _baseBudget=Math.max(1,Math.min(24,Math.floor(Number(_pf.stepMax)||1)));
+  const _expectedMs=Number(FPSG&&FPSG.target)||33.3;
+  const _paceBudget=Math.ceil(_hz*clamp(_expectedMs/1000,1/240,.1)-1e-9);
+  const _maxSteps=Math.max(_baseBudget,Math.min(24,_paceBudget));
+  const _requestedSimElapsed=clamp(Number.isFinite(sdt)?sdt:0,0,.1);
+  sdt=Math.min(_requestedSimElapsed,_h*_maxSteps);
+  physicsAcc=Math.min(physicsAcc+sdt,_h*(_maxSteps+1));
+  let _steps=0;
+  while(physicsAcc+1e-10>=_h&&_steps<_maxSteps){step(_h);physicsAcc-=_h;_steps++;}
+  /* The accumulator should retain only a fractional step. This is a last-resort guard
+     against numerical drift; it never changes the fixed simulation step size. */
+  if(_steps>=_maxSteps&&physicsAcc>=_h)physicsAcc=physicsAcc%_h;
   if(S.knockHold>0)S.knockHold-=sdt;
   derive();
   audioUpdate();
-  drawPOV(now,dt);
+  drawPOV(now,dt,sdt);
   if(S.run)S.fuel=Math.max(0,S.fuel-S.ff/3600*sdt);
   /* instrument cluster every frame */
   const rpm=RPMW(S.w), shown=S.selfT>0?TMAX*Math.sin(Math.PI*(1-S.selfT/1.8)):(S.key?rpm:0);
   if(S.run&&S.v>.3)driveT+=sdt;
-  const gt=S.gear===0?'N':String(S.gear),st=S.key?(S.v*3.6*SPEEDO).toFixed(0):'0',rt=Math.round(shown/10)*10;
+  const gt=S.gear===0?'N':String(S.gear),st=S.key?frontWheelSpeedoKmh().toFixed(0):'0',rt=Math.round(shown/10)*10;
   if(gt!==gearTxt){gearTxt=gt;$('#gearTxt').textContent=gt;}
   if(st!==spdTxt){spdTxt=st;$('#spd').textContent=st;}
   if(rt!==fxRpmN){fxRpmN=rt;rpmTxt=rt.toLocaleString();$('#rpmTxt').textContent=rpmTxt;}
@@ -5615,7 +5938,7 @@ function bindEditDrag(k) {
 function bind() {
   ctls.forEach(c => { ctlOf[c.id] = c; });
   bindPad('thr', 'tps'); bindPad('brk', 'brake'); bindPad('clt', 'clutch');
-  tap(hudEl.up, () => shiftUp()); tap(hudEl.dn, () => shiftDn()); tap(hudEl.neu, () => { S.gear = 0; });
+  tap(hudEl.up, () => shiftUp()); tap(hudEl.dn, () => shiftDn()); tap(hudEl.neu, () => { if (window.selectNeutralGear) window.selectNeutralGear(); else S.gear = 0; });
   tap(hudEl.hl, toggleHL);
   tap(hudEl.cm, () => { const c = $id('r3Cam'); if (c && !c.hidden) c.click(); else say('ฉาก 3D ปิดอยู่ — เปลี่ยนมุมกล้องไม่ได้'); });
   tap(hudEl.zm, () => { if (typeof window.__r3zoom === 'function') window.__r3zoom(); else say('ฉาก 3D ปิดอยู่ — ซูมไม่ได้'); });
@@ -6435,16 +6758,36 @@ function createRenderer(canvas, opt) {
   if (!opt.gl1) { try { gl = canvas.getContext('webgl2', Object.assign({}, attrs, { antialias: false })); gl2 = !!gl; } catch (e) { gl = null; } }
   if (!gl) { try { gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs); } catch (e) { gl = null; } }
   if (!gl) { createRenderer.err = 'เบราว์เซอร์ไม่ให้สร้าง WebGL context'; return null; }
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s)); return s; };
+  const sh = (type, src) => {
+    const shader = gl.createShader(type);
+    if (!shader) throw new Error('shader: createShader failed');
+    try {
+      gl.shaderSource(shader, src); gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(shader));
+      return shader;
+    } catch (e) { try { gl.deleteShader(shader); } catch (_) {} throw e; }
+  };
   const UNAMES = ['uMV', 'uP', 'uSun', 'uUp', 'uSunC', 'uSkyC', 'uGndC', 'uFogC', 'uZen', 'uHor', 'uFogD', 'uAlpha', 'uWet', 'uExp', 'uNoiseQ', 'uDet', 'uLux', 'uLamp', 'uTex', 'uNoise', 'uSh', 'uLSR', 'uLSt', 'uShP', 'uShOn', 'uShQ', 'uCR', 'uTan', 'uSunW', 'uTime', 'uCloud', 'uOct', 'uHB', 'uHP0', 'uHP1', 'uHD', 'uHU', 'uHR', 'uNight', 'uFast', 'uWind', 'uAncV', 'uHQ', 'uNightK', 'uRainK', 'uAnc', 'uSL[0]', 'uShW', 'uLSRw', 'uLStw', 'uShPw', 'uShOnW', 'uOver', 'uFlash', 'uBolt'];
   const prog = (vs, fs, binds) => {
-    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
-    binds.forEach((b, i) => gl.bindAttribLocation(p, i, b)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
-    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
-    for (const k of UNAMES) if (!(k in u)) u[k] = null;      /* uniforms a variant does not use: gl.uniform*(null, ...) is a spec-defined no-op */
-    return { p, u };
+    let program = null, vsh = null, fsh = null;
+    try {
+      program = gl.createProgram(); if (!program) throw new Error('link: createProgram failed');
+      vsh = sh(gl.VERTEX_SHADER, vs); fsh = sh(gl.FRAGMENT_SHADER, fs);
+      gl.attachShader(program, vsh); gl.attachShader(program, fsh);
+      binds.forEach((b, i) => gl.bindAttribLocation(program, i, b)); gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(program));
+      /* After a successful link the program retains the compiled executable; shader objects can be deleted. */
+      gl.detachShader(program, vsh); gl.detachShader(program, fsh); gl.deleteShader(vsh); gl.deleteShader(fsh); vsh = fsh = null;
+      const u = {}; const n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(program, i); u[a.name] = gl.getUniformLocation(program, a.name); }
+      for (const k of UNAMES) if (!(k in u)) u[k] = null;
+      return { p: program, u };
+    } catch (e) {
+      if (program) { if (vsh) try { gl.detachShader(program, vsh); } catch (_) {} if (fsh) try { gl.detachShader(program, fsh); } catch (_) {} try { gl.deleteProgram(program); } catch (_) {} }
+      if (vsh) try { gl.deleteShader(vsh); } catch (_) {}
+      if (fsh) try { gl.deleteShader(fsh); } catch (_) {}
+      throw e;
+    }
   };
   const ATTR = ['aPos', 'aNrm', 'aCol', 'aUV', 'aMat'];
   const VAO = opt.vao === false ? null : vaoExt(gl); if (opt.vao === false) gl.__vao = null;
@@ -6452,8 +6795,11 @@ function createRenderer(canvas, opt) {
   /* TWO main programs for the whole game, both compiled once at start (a recompile when the quality tier changes would freeze a phone for 100-300 ms):
      gnd = with the noise-texture detail (asphalt grain, grass patches), lit = "lite", without those 2-3 texture fetches per pixel (bike, rider, props).
      Shadow softness and the noise detail level are uniforms (uShQ, uNoiseQ), not shader variants. */
-  const getMain = lite => prog(VS_MAIN, '#define SHADOW\n' + (lite ? '' : '#define NOISE\n') + FS_MAIN, ATTR);
-  try { sky = prog(VS_SKY, FS_SKY, ['aP']); shp = prog(VS_SH, FS_SH, ['aPos']); gnd = getMain(false); lit = getMain(true); } catch (e) { console.error('[R3D] ' + e.message); createRenderer.err = 'คอมไพล์ชเดอร์ไม่ผ่าน: ' + e.message; return null; }
+  const builtPrograms = [];
+  const trackedProg = (...args) => { const result = prog(...args); builtPrograms.push(result); return result; };
+  const trackedMain = lite => trackedProg(VS_MAIN, '#define SHADOW\n' + (lite ? '' : '#define NOISE\n') + FS_MAIN, ATTR);
+  try { sky = trackedProg(VS_SKY, FS_SKY, ['aP']); shp = trackedProg(VS_SH, FS_SH, ['aPos']); gnd = trackedMain(false); lit = trackedMain(true); }
+  catch (e) { for (const item of builtPrograms) try { gl.deleteProgram(item.p); } catch (_) {} console.error('[R3D] ' + e.message); createRenderer.err = 'คอมไพล์ชเดอร์ไม่ผ่าน: ' + e.message; return null; }
   const R = { gl, canvas, sky, mvF: new Float32Array(16), pF: new Float32Array(16), draws: 0, tris: 0, W: 1, H: 1, q: opt.quality === undefined ? 2 : opt.quality, detail: opt.quality === undefined ? 2 : opt.quality, light: opt.quality === undefined ? 2 : opt.quality };
   R.cur = gnd; R.curLite = lit; R.main = gnd; R._act = null; R._tex = null; R.lamp = [1, 1]; R.liteBuild = false; R.vao = !!VAO;
   R.gl2 = gl2; R._vao = VAO; R.fx = { fog: false, anim: false, grade: 'off' }; R.frame = null; R.nearZ = .12; R.CW = 1; R.CH = 1;
@@ -6461,16 +6807,22 @@ function createRenderer(canvas, opt) {
   R.skyBuf = skyBuf;
   /* textures */
   R.tex = function (w, h, data, o) {
-    o = o || {}; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    if (data && data.getContext || (typeof ImageData !== 'undefined' && data instanceof ImageData)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data || null);
-    const pot = (w & (w - 1)) === 0 && (h & (h - 1)) === 0;
-    if (o.mip && pot) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an && o.aniso) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(o.aniso, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
-    else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    const wr = o.repeat && pot ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
-    R._tex = null; return t;
+    o = o || {}; const t = gl.createTexture(); if (!t) throw new Error('WebGL texture allocation failed');
+    try {
+      /* Clear stale errors first; surface allocation/upload failures instead of returning an unusable texture. */
+      for (let i = 0; i < 8; i++) { const prior = gl.getError(); if (prior === gl.NO_ERROR) break; if (prior === gl.CONTEXT_LOST_WEBGL) throw new Error('WebGL context lost during texture allocation'); }
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      if (data && data.getContext || (typeof ImageData !== 'undefined' && data instanceof ImageData)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data || null);
+      const pot = (w & (w - 1)) === 0 && (h & (h - 1)) === 0;
+      if (o.mip && pot) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an && o.aniso) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(o.aniso, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
+      else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      const wr = o.repeat && pot ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
+      const uploadError = gl.getError(); if (uploadError !== gl.NO_ERROR) throw new Error('WebGL texture upload failed (0x' + uploadError.toString(16) + ')');
+      R._tex = null; return t;
+    } catch (e) { try { gl.deleteTexture(t); } catch (_) {} throw e; }
   };
   R.texUpdate = function (t, canvasEl, xo, yo) { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, xo | 0, yo | 0, gl.RGBA, gl.UNSIGNED_BYTE, canvasEl); R._tex = null; };   /* optional x/y offset = partial update */
   R.white = R.tex(1, 1, new Uint8Array([255, 255, 255, 255]));
@@ -6481,19 +6833,38 @@ function createRenderer(canvas, opt) {
   const SH = R.sh = newSH(), SHW = R.shw = newSH(); SH.active = false; SH.skip = false;
   let SHC = SH;                                                                  /* the cascade being rendered */
   function shadowAlloc(S, size) {
-    if (S.fb) { gl.deleteFramebuffer(S.fb); gl.deleteTexture(S.tex); gl.deleteRenderbuffer(S.rb); S.fb = null; }
-    S.valid = false; S.size = 0; if (!size) return false;
+    /* Release every owned handle independently: an earlier failed allocation may have a texture/renderbuffer but no framebuffer. */
+    const release = () => {
+      try { if (S.fb) gl.deleteFramebuffer(S.fb); } catch (_) {}
+      try { if (S.tex) gl.deleteTexture(S.tex); } catch (_) {}
+      try { if (S.rb) gl.deleteRenderbuffer(S.rb); } catch (_) {}
+      S.fb = S.tex = S.rb = null; S.valid = false; S.size = 0;
+    };
+    release(); if (!size) return false;
+    let tex = null, rb = null, fb = null;
     try {
-      R._tex = null; S.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, S.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      R._tex = null;
+      tex = gl.createTexture(); if (!tex) throw new Error('shadow texture allocation failed');
+      gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      S.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, S.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size);
-      S.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, S.tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, S.rb);
-      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (!ok) { shadowAlloc(S, 0); return false; }
-      S.size = size; return true;
-    } catch (e) { S.fb = null; return false; }
+      rb = gl.createRenderbuffer(); if (!rb) throw new Error('shadow depth allocation failed');
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size);
+      fb = gl.createFramebuffer(); if (!fb) throw new Error('shadow framebuffer allocation failed');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error('shadow framebuffer incomplete: 0x' + status.toString(16));
+      S.tex = tex; S.rb = rb; S.fb = fb; S.size = size; S.valid = false; return true;
+    } catch (e) {
+      try { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null); } catch (_) {}
+      try { if (fb) gl.deleteFramebuffer(fb); } catch (_) {}
+      try { if (rb) gl.deleteRenderbuffer(rb); } catch (_) {}
+      try { if (tex) gl.deleteTexture(tex); } catch (_) {}
+      release(); return false;
+    }
   }
   R.shadowSetup = size => shadowAlloc(SH, size);
   /* detail 0/1/2 = road grain + mesh density. light 0/1/2 = no shadow / 512 hard / soft 2048 (1024 on small phones) + the wide cascade. Neither recompiles a shader. */
@@ -6540,7 +6911,20 @@ function createRenderer(canvas, opt) {
   R.post = null; R._fbo = null; R._posting = false;
   R.wantPost = () => !!R.post && (R.detail >= 1 || R.light >= 2 || R.fx.fog || R.fx.grade !== 'off');
   R.msaa = () => { if (R.detail < 1) return 0; if (R.detail === 1) return 2; const ss = R.W / Math.max(1, R.CW); return ss >= 2 ? 0 : ss >= 1.25 ? 2 : 4; };   /* from 2x supersampling up (4+ samples per pixel) MSAA only costs memory */
-  R.present = function (o) { if (!R._posting) return; R._posting = false; R._fbo = null; R.post.run(o); };
+  R.present = function (o) {
+    if (!R._posting) return; R._posting = false; R._fbo = null;
+    const post = R.post; if (!post) return;
+    try {
+      const ok = post.run(o);
+      if (ok === false) throw new Error('post-processing target allocation failed');
+    } catch (e) {
+      /* Fail closed: dispose the incomplete pipeline and render directly on the next frame. */
+      try { post.free(); } catch (_) {}
+      if (R.post === post) R.post = null;
+      R.W = R.CW; R.H = R.CH;
+      console.warn('[R3D] post-processing disabled after allocation/render failure:', e && e.message || e);
+    }
+  };
   /* per-frame state */
   R.begin = function (vp, cam, env) {
     let fb = null;
@@ -6677,30 +7061,54 @@ function createRenderer(canvas, opt) {
         'void main(){\n' + loop + '  vec4 e=uMV*vec4(p,1.0);vPV=e.xyz;vN=(uMV*vec4(n,0.0)).xyz;vCol=vec3(1.0);vUV=aUV;vMat=uMat;vObj=p;gl_Position=uP*e;\n}';
       const vsSh = head + 'void main(){\n' + loop + '  gl_Position=uP*(uMV*vec4(p,1.0));\n}';
       const B = ['aPos', 'aNrm', 'aUV', 'aJ', 'aW'];
-      const m = prog(vsMain, '#define SHADOW\n' + FS_MAIN, B), s = prog(vsSh, FS_SH, B);
-      m.bR = gl.getUniformLocation(m.p, 'uBR'); m.bT = gl.getUniformLocation(m.p, 'uBT'); m.uMat = gl.getUniformLocation(m.p, 'uMat');
-      s.bR = gl.getUniformLocation(s.p, 'uBR'); s.bT = gl.getUniformLocation(s.p, 'uBT');
-      R.shs = s; R.skn = m; return true;
+      let m = null, s = null;
+      try {
+        m = prog(vsMain, '#define SHADOW\n' + FS_MAIN, B); s = prog(vsSh, FS_SH, B);
+        m.bR = gl.getUniformLocation(m.p, 'uBR'); m.bT = gl.getUniformLocation(m.p, 'uBT'); m.uMat = gl.getUniformLocation(m.p, 'uMat');
+        s.bR = gl.getUniformLocation(s.p, 'uBR'); s.bT = gl.getUniformLocation(s.p, 'uBT');
+        R.shs = s; R.skn = m; m = s = null; return true;
+      } finally {
+        if (m && m.p) try { gl.deleteProgram(m.p); } catch (_) {}
+        if (s && s.p) try { gl.deleteProgram(s.p); } catch (_) {}
+      }
     } catch (e) { console.error('[R3D] skin: ' + e.message); R.skn = R.shs = null; return false; }
   };
   /* parts = [{ v: Uint8Array (40-byte vertices: pos3 nrm3 uv2 f32, joints u8x4, weights u8x4), i: Uint16Array, grp, mat, tex }] */
   R.skinMesh = function (parts) {
-    const out = { parts: [], tris: 0 }, X = VAO;
+    const out = { parts: [], tris: 0 }, X = VAO, allocated = [];
     const lay = () => {
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 40, 24);
       gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 40, 32); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 40, 36);
     };
-    for (const p of parts) {
-      const vb = gl.createBuffer(), ib = gl.createBuffer(); let vao = null;
-      if (X) { vao = X.createVertexArrayOES(); X.bindVertexArrayOES(vao); }
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, p.v, gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.i, gl.STATIC_DRAW);
-      if (X) { lay(); for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i); X.bindVertexArrayOES(null); }
-      out.parts.push({ vb, ib, vao, n: p.i.length, grp: p.grp, mat: p.mat, tex: p.tex }); out.tris += p.i.length / 3;
+    const release = () => {
+      for (const q of allocated) {
+        if (q.vao && X) try { X.deleteVertexArrayOES(q.vao); } catch (_) {}
+        if (q.vb) try { gl.deleteBuffer(q.vb); } catch (_) {}
+        if (q.ib) try { gl.deleteBuffer(q.ib); } catch (_) {}
+      }
+      allocated.length = 0; out.parts.length = 0; out.tris = 0;
+    };
+    try {
+      for (let i = 0; i < 8; i++) { const prior = gl.getError(); if (prior === gl.NO_ERROR) break; if (prior === gl.CONTEXT_LOST_WEBGL) throw new Error('WebGL context lost during skin mesh allocation'); }
+      for (const p of parts) {
+        const rec = { vb: null, ib: null, vao: null }; allocated.push(rec);
+        rec.vb = gl.createBuffer(); rec.ib = gl.createBuffer();
+        if (!rec.vb || !rec.ib) throw new Error('skin mesh buffer allocation failed');
+        if (X) { rec.vao = X.createVertexArrayOES(); if (!rec.vao) throw new Error('skin mesh VAO allocation failed'); X.bindVertexArrayOES(rec.vao); }
+        gl.bindBuffer(gl.ARRAY_BUFFER, rec.vb); gl.bufferData(gl.ARRAY_BUFFER, p.v, gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rec.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.i, gl.STATIC_DRAW);
+        if (X) { lay(); for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i); X.bindVertexArrayOES(null); }
+        const uploadError = gl.getError(); if (uploadError !== gl.NO_ERROR) throw new Error('skin mesh upload failed (0x' + uploadError.toString(16) + ')');
+        out.parts.push({ vb: rec.vb, ib: rec.ib, vao: rec.vao, n: p.i.length, grp: p.grp, mat: p.mat, tex: p.tex }); out.tris += p.i.length / 3;
+      }
+      out.lay = lay;
+      let freed = false;
+      out.free = function () { if (freed) return; freed = true; release(); };
+      return out;
+    } catch (e) {
+      if (X) try { X.bindVertexArrayOES(null); } catch (_) {}
+      release(); throw e;
     }
-    out.lay = lay;
-    out.free = function () { for (const q of out.parts) { if (q.vao && X) X.deleteVertexArrayOES(q.vao); gl.deleteBuffer(q.vb); gl.deleteBuffer(q.ib); } out.parts = []; };
-    return out;
   };
   /* draw a skinned mesh: M = bike-frame world matrix, BQ / BT = Float32Array(NB*4) bone rotations / translations(+scale), mask = bit per part group (1 head, 2 torso, 4 limbs).
      Double sided (the model is made of single sheets: hair, skirt, ribbons), so culling is off while it is drawn. */
@@ -7293,6 +7701,14 @@ const _mkG = new Float64Array(16);
 async function createMiku(R) {
   if (QS.get('rider') === 'old') return null;                    /* ?rider=old : the original procedural rider */
   const el = document.getElementById('mikuasset'); if (!el || !el.textContent) return null;
+  const riderTextures = []; let riderMesh = null, riderReleased = false;
+  const releaseRiderGPU = () => {
+    if (riderReleased) return; riderReleased = true;
+    if (riderMesh) { try { riderMesh.free(); } catch (_) {} riderMesh = null; }
+    for (const t of riderTextures) try { R.gl.deleteTexture(t); } catch (_) {}
+    riderTextures.length = 0;
+  };
+  try {
   const gl = R.gl, A = await takeJson('mikuasset'), man = A.man, NB = man.bones.length;
   if (gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < 2 * NB + 24 || gl.getParameter(gl.MAX_VERTEX_ATTRIBS) < 5) return null;
   if (!R.skinInit(NB)) return null;
@@ -7309,6 +7725,7 @@ async function createMiku(R) {
     const c = document.createElement('canvas'); c.width = tw; c.height = th;
     const g2 = c.getContext('2d', { alpha: true }); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'low'; g2.drawImage(img, 0, 0, tw, th);
     tex[t.id] = R.tex(tw, th, c, { mip: true, repeat: true, aniso: 16 });
+    riderTextures.push(tex[t.id]);
     img.src = '';
   }
   /* geometry */
@@ -7333,7 +7750,7 @@ async function createMiku(R) {
     parts.push({ v: u8, i: new Uint16Array(ab.slice(p.idx, p.idx + p.t * 6)), grp: p.grp, mat: p.mat, tex: p.tex >= 0 ? tex[p.tex] : R.white });
   }
   A.tex = null; A.man = null;
-  const mesh = R.skinMesh(parts);
+  const mesh = R.skinMesh(parts); riderMesh = mesh;
   /* skeleton */
   const names = man.bones.map(b => b.n), ix = {}; names.forEach((n, i) => ix[n] = i);
   const par = man.bones.map(b => b.p), len = man.bones.map(b => b.len), ob = new Float64Array(NB * 3), Fb = [], Bx = [], By = [];
@@ -7444,8 +7861,13 @@ async function createMiku(R) {
     R.drawSkin(mesh, Mb, BQ, BT, 4 | (st.hideTorso ? 0 : 2) | (st.hideHead ? 0 : 1), 1);
     return true;
   };
-  MK.free = () => { try { mesh.free(); } catch (_) { } };
+  MK.free = () => { releaseRiderGPU(); };
+  riderReleased = false; /* ownership transfers to MK; MK.free() now releases the full rider allocation */
   return MK;
+  } catch (e) {
+    releaseRiderGPU();
+    throw e;
+  }
 }
 
 function poseRider(R, B, st, Mb, Ms) {
@@ -8066,6 +8488,7 @@ function createWorld(R, opt) {
    Simplified point-mass model (no full Whipple front-end dynamics). Grip: tan(phi_max) = 0.92 mu_eff sqrt(1-(a_long/(mu_eff g))^2). */
 function createRide(W) {
   const RD = { s: 0, d: -1.5, e: 0, phi: 0, phiD: 0, om: 0, v: 0, kappa: 0, crash: false, crashT: 0, kind: '', rail: 0, off: false, sparks: 0, ratio: 0, assist: true, evt: '', steerCmd: 0, over: 0, steerVis: 0, u: 0, barA: 0 };
+  let subAcc=0,lastExtra=0;  /* fixed 120 Hz lateral solver; retain fractional time between render frames */
   const G = 9.80665, V0 = 3, WN = 8, ZE = .9, PHI_USER = .80, LANE = -1.5, L_WB = 1.375;
   const U_MAX = .16, U_LAG = .035, LOW_BAR = .35;   /* rad: most the wheel can be pushed off the steady angle; s: bar response; rad: full-lock steer at walking pace */
   const cgH = () => (typeof CGH === 'number' ? CGH : .66);
@@ -8074,7 +8497,11 @@ function createRide(W) {
   RD.reset = function (o) {
     o = o || {};
     if (o.s !== undefined) RD.s = o.s;
-    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0; RD.u = 0; RD.barA = 0;
+    RD.d = o.d !== undefined ? o.d : LANE; RD.e = 0; RD.phi = 0; RD.phiD = 0; RD.om = 0; RD.v = 0; RD.kappa = 0;
+    RD.crash = false; RD.crashT = 0; RD.kind = ''; RD.rail = 0; RD.off = false; RD.sparks = 0; RD.over = 0; RD.ratio = 0; RD.u = 0; RD.barA = 0;
+    /* Reset transient chassis oscillation and steering state so a respawn starts upright and stable. */
+    RD.wob = 0; RD.wobV = 0; RD._tw = 0; RD.fl = 1; RD.steerCmd = 0; RD.steerVis = 0;
+    subAcc=0;lastExtra=0;
     S.extF = 0; S.steer = 0;
   };
   function doCrash(kind, dir) {
@@ -8182,11 +8609,17 @@ function createRide(W) {
   RD.update = function (dt, inp) {
     inp = inp || {};
     const steer = clampr(+inp.steer || 0, -1, 1), assist = inp.assist !== false; RD.assist = assist; RD.steerCmd = steer;
-    const sdt = Math.max(0, Math.min(.25, dt)) * (S.tscale || 1), n = Math.max(1, Math.ceil(sdt * 120)), h = sdt / n; let extra = 0;
-    for (let i = 0; i < n; i++) extra = sub(h, steer, assist);
+    /* Fixed 120 Hz lateral solver. dt is already simulation time; do not apply S.tscale twice.
+       A 0.1 s frame cap needs at most 13 substeps including the carried fractional remainder. */
+    const sdt = Math.max(0, Math.min(.1, Number.isFinite(dt) ? dt : 0)), h = 1/120, maxSteps = 13;
+    subAcc = Math.min(subAcc + sdt, h * maxSteps);
+    let n = 0;
+    while (subAcc + 1e-10 >= h && n < maxSteps) { lastExtra = sub(h, steer, assist); subAcc -= h; n++; }
+    if (n >= maxSteps && subAcc >= h) subAcc %= h;  /* bounded overload guard; retain only the fractional remainder */
+    let extra = lastExtra;
     if (RD.crash) {
       RD.crashT += sdt;
-      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) { RD.reset({ s: RD.s, d: LANE }); S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0; RD.evt = 'respawn'; extra = 0; }
+      if (RD.crashT > 3.2 || ((S.v || 0) < .4 && RD.crashT > 1.6)) { RD.reset({ s: RD.s, d: LANE }); if (window.resetVehicleDynamicState) window.resetVehicleDynamicState(); else { S.v=0; S.ww=0; S.wf=0; S.slipF=S.slipR=S.s=S.sTC=S.Fx=0; S.absF=S.absR=1; S.absAct=S.lockAct=0; } RD.evt = 'respawn'; extra = 0; }
     }
     S.extF = extra;
     S.ay = RD.crash ? 0 : G * Math.abs(Math.tan(RD.phi)); S.ayT = S.time;   /* lateral acceleration of the steady turn: heats the rear tyre (v0 step) */
@@ -8196,7 +8629,7 @@ function createRide(W) {
     const v = Math.max(S.v || 0, .1), kin = sstep(2, 6, v), steady = Math.atan(L_WB * G * Math.tan(RD.crash ? 0 : RD.phi) / (v * v + V0 * V0));
     const low = assist ? steady : steer * LOW_BAR;
     const tgt = clampr(kin * (steady * 1.25 + RD.steerCmd * .07) + (1 - kin) * low, -.35, .35);
-    RD.steerVis += (tgt - RD.steerVis) * Math.min(1, dt * 14);
+    RD.steerVis += (tgt - RD.steerVis) * Math.min(1, sdt * 14);
   };
   /* world pose of the bike origin (on the road under the contact patches) */
   RD.pose = function (o) {
@@ -8259,7 +8692,7 @@ function createDash(R, opt) {
     const rpm = RPMW(S.w), shown = S.selfT > 0 ? TMAX * Math.sin(Math.PI * (1 - S.selfT / 1.8)) : (on ? rpm : 0);
     const n = Math.max(0, Math.min(SEGN, Math.ceil(shown / 250 - .001)));
     const tt = Math.floor((RUN.st === 'running' || RUN.st === 'ready' ? RUN.t : driveT) * 10);
-    return { on, flash, n, spd: Math.round(S.v * 3.6 * SPEEDO), gear: S.gear, shiftNow: !!(S.run && shown >= SHL[8]), rpm10: Math.round(shown / 10) * 10,
+    return { on, flash, n, spd: Math.round(frontWheelSpeedoKmh()), gear: S.gear, shiftNow: !!(S.run && shown >= SHL[8]), rpm10: Math.round(shown / 10) * 10,
       tm: Math.floor(tt / 600) + ':' + ((tt % 600) / 10).toFixed(1).padStart(4, '0'), mode: MODES[S.mode] ? MODES[S.mode].n : '-', ect: Math.round(S.ect), tc: opts.tc ? String(opts.tc) : 'OFF', fuel: S.fuel.toFixed(1) + 'L' };
   }
   const SIG = [
@@ -8643,11 +9076,19 @@ async function atobBuf(b64){
   const out=new Uint8Array(total); let o=0; for(const part of parts){ out.set(part,o); o+=part.length; }
   return out;
 }
+/* Keep the embedded JSON source after first use. Decoders may consume/mutate parsed data, but a later WebGL/context rebuild must be able to parse a fresh copy. */
+const jsonAssetTextCache=new Map();
 async function takeJson(id){
-  const el=document.getElementById(id); if(!el) throw new Error('missing '+id);
-  await new Promise(r=>setTimeout(r,16));
-  const text=el.textContent; el.textContent=''; try{el.remove();}catch(e){}
-  await new Promise(r=>setTimeout(r,16));
+  let text=jsonAssetTextCache.get(id);
+  if(text===undefined){
+    const el=document.getElementById(id); if(!el) throw new Error('missing '+id);
+    await new Promise(r=>setTimeout(r,16));
+    text=el.textContent||'';
+    if(!text)throw new Error('empty '+id);
+    jsonAssetTextCache.set(id,text);
+    try{el.remove();}catch(e){}
+    await new Promise(r=>setTimeout(r,16));
+  }
   return JSON.parse(text);
 }
 async function r6DecodeAsset(S) {
@@ -8891,35 +9332,83 @@ function createPost(R) {
   const gl = R.gl, G2 = R.gl2;
   const depthOk = G2 || !!gl.getExtension('WEBGL_depth_texture');
   const base = R.tier === 'base';
-  const compile = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('post: ' + gl.getShaderInfoLog(s)); return s; };
-  const prog = fs => {
-    const p = gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, POST_VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
-    gl.bindAttribLocation(p, 0, 'aP'); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('post link: ' + gl.getProgramInfoLog(p));
-    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
-    return { p, u };
+  const compile = (type, src) => {
+    const shader = gl.createShader(type); if (!shader) throw new Error('post: createShader failed');
+    try { gl.shaderSource(shader, src); gl.compileShader(shader); if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error('post: ' + gl.getShaderInfoLog(shader)); return shader; }
+    catch (e) { try { gl.deleteShader(shader); } catch (_) {} throw e; }
   };
-  let X;
+  const prog = fs => {
+    let program = null, vsh = null, fsh = null;
+    try {
+      program = gl.createProgram(); if (!program) throw new Error('post link: createProgram failed');
+      vsh = compile(gl.VERTEX_SHADER, POST_VS); fsh = compile(gl.FRAGMENT_SHADER, fs);
+      gl.attachShader(program, vsh); gl.attachShader(program, fsh); gl.bindAttribLocation(program, 0, 'aP'); gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('post link: ' + gl.getProgramInfoLog(program));
+      gl.detachShader(program, vsh); gl.detachShader(program, fsh); gl.deleteShader(vsh); gl.deleteShader(fsh); vsh = fsh = null;
+      const u = {}; const n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(program, i); u[a.name] = gl.getUniformLocation(program, a.name); }
+      return { p: program, u };
+    } catch (e) {
+      if (program) { if (vsh) try { gl.detachShader(program, vsh); } catch (_) {} if (fsh) try { gl.detachShader(program, fsh); } catch (_) {} try { gl.deleteProgram(program); } catch (_) {} }
+      if (vsh) try { gl.deleteShader(vsh); } catch (_) {} if (fsh) try { gl.deleteShader(fsh); } catch (_) {}
+      throw e;
+    }
+  };
+  let X = {};
   try {
-    X = { comp: prog((depthOk ? '#define DEPTH\n' : '') + FS_COMP), fin: prog(FS_FINAL), bright: prog(FS_BRIGHT), down: prog(FS_DOWN), up: prog(FS_UP) };
+    X.comp = prog((depthOk ? '#define DEPTH\n' : '') + FS_COMP);
+    X.fin = prog(FS_FINAL); X.bright = prog(FS_BRIGHT); X.down = prog(FS_DOWN); X.up = prog(FS_UP);
     if (depthOk) { X.ao = prog('#define AO_N ' + (base ? 11 : 18) + '\n' + FS_AO); X.blur = prog(FS_AOBLUR); X.vol = prog('#define VOL_N ' + (base ? 20 : 32) + '\n' + FS_VOL); }
-  } catch (e) { console.error('[R3D] ' + e.message); return null; }
+  } catch (e) { for (const item of Object.values(X)) if (item && item.p) try { gl.deleteProgram(item.p); } catch (_) {} console.error('[R3D] ' + e.message); return null; }
 
   const targets = new Set();
+  function clearErrors() {
+    for (let i = 0; i < 8; i++) {
+      const err = gl.getError();
+      if (err === gl.NO_ERROR) return;
+      if (gl.CONTEXT_LOST_WEBGL !== undefined && err === gl.CONTEXT_LOST_WEBGL) throw new Error('post: WebGL context lost during target allocation');
+    }
+    throw new Error('post: WebGL error queue did not clear before target allocation');
+  }
   function tex(w, h, filter) {
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    const f = filter || gl.LINEAR;
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return t;
+    clearErrors();
+    const t = gl.createTexture(); if (!t) throw new Error('post: texture allocation failed (' + w + 'x' + h + ')');
+    try {
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      const f = filter || gl.LINEAR;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const err = gl.getError(); if (err !== gl.NO_ERROR) throw new Error('post: texture allocation failed (0x' + err.toString(16) + ')');
+      gl.bindTexture(gl.TEXTURE_2D, null); return t;
+    } catch (e) { try { gl.bindTexture(gl.TEXTURE_2D, null); gl.deleteTexture(t); } catch (_) {} throw e; }
   }
   function target(w, h) {
-    const T = { w, h, tex: tex(w, h), fb: gl.createFramebuffer() };
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.tex, 0);
-    targets.add(T); return T;
+    const T = { w, h, tex: null, fb: null };
+    try {
+      T.tex = tex(w, h);
+      clearErrors();
+      T.fb = gl.createFramebuffer(); if (!T.fb) throw new Error('post: framebuffer allocation failed (' + w + 'x' + h + ')');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.tex, 0);
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      const err = gl.getError();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error('post: incomplete framebuffer (' + w + 'x' + h + ', status 0x' + status.toString(16) + ')');
+      if (err !== gl.NO_ERROR) throw new Error('post: framebuffer setup failed (0x' + err.toString(16) + ')');
+      targets.add(T); return T;
+    } catch (e) {
+      try { gl.bindFramebuffer(gl.FRAMEBUFFER, null); } catch (_) {}
+      try { if (T.fb) gl.deleteFramebuffer(T.fb); } catch (_) {}
+      try { if (T.tex) gl.deleteTexture(T.tex); } catch (_) {}
+      T.fb = T.tex = null; throw e;
+    }
   }
-  function drop(T) { if (!T) return; gl.deleteFramebuffer(T.fb); gl.deleteTexture(T.tex); targets.delete(T); }
+  function drop(T) {
+    if (!T) return;
+    try { if (T.fb) gl.deleteFramebuffer(T.fb); } catch (_) {}
+    try { if (T.tex) gl.deleteTexture(T.tex); } catch (_) {}
+    T.fb = T.tex = null; targets.delete(T);
+  }
 
   /* ----- scene target (internal resolution) ----- */
   const S = { w: 0, h: 0, samples: -1, fb: null, color: null, depth: null, rb: null, ms: null, msc: null, msd: null };
@@ -8964,16 +9453,28 @@ function createPost(R) {
   let D = null;
   function freeDisplay() { if (!D) return; for (const k of ['comp', 'ao', 'aob', 'vol', 'b0', 'b1', 'b2', 'u1', 'u0']) drop(D[k]); D = null; }
   function ensureDisplay(w, h) {
-    if (D && D.w === w && D.h === h) return;
+    if (D && D.w === w && D.h === h) return true;
     freeDisplay();
     const d = n => [Math.max(2, w / n | 0), Math.max(2, h / n | 0)];
-    D = { w, h, comp: target(w, h) };
-    if (depthOk) { D.ao = target(...d(2)); D.aob = target(...d(2)); D.vol = target(...d(base ? 3 : 2)); }
-    D.b0 = target(...d(4)); D.b1 = target(...d(8)); D.b2 = target(...d(16)); D.u1 = target(...d(8)); D.u0 = target(...d(4));
+    D = { w, h };
+    try {
+      D.comp = target(w, h);
+      if (depthOk) { D.ao = target(...d(2)); D.aob = target(...d(2)); D.vol = target(...d(base ? 3 : 2)); }
+      D.b0 = target(...d(4)); D.b1 = target(...d(8)); D.b2 = target(...d(16)); D.u1 = target(...d(8)); D.u0 = target(...d(4));
+      return true;
+    } catch (e) {
+      freeDisplay();
+      for (const T of Array.from(targets)) drop(T);
+      try { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); } catch (_) {}
+      console.warn('[R3D] post-processing targets unavailable:', e && e.message || e);
+      return false;
+    }
   }
 
+  let disposed = false;
   const P = { depthOk, get samples() { return S.got | 0; } };
   P.bind = function (w, h, samples) {
+    if (disposed) return null;
     R._tex = null;
     if (S.w !== w || S.h !== h || S.samples !== samples) { if (!makeScene(w, h, samples)) return null; }
     return S.ms || S.fb;
@@ -8987,7 +9488,7 @@ function createPost(R) {
 
   /* o = {near, far, tanX, tanY, ao, bloom, vol:{...}|null, grade:{ga,ts,th,vig}, flash, drops, sun:[u,v,k], sunK, time, fxaa, sharp} */
   P.run = function (o) {
-    ensureDisplay(R.CW, R.CH);
+    if (disposed || !ensureDisplay(R.CW, R.CH)) return false;
     if (S.ms) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S.fb); gl.disable(gl.SCISSOR_TEST);
       gl.blitFramebuffer(0, 0, S.w, S.h, 0, 0, S.w, S.h, gl.COLOR_BUFFER_BIT | (depthOk ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST);
@@ -9051,8 +9552,16 @@ function createPost(R) {
     for (let i = 4; i >= 0; i--) bindT(i, null);
     gl.disableVertexAttribArray(0); gl.depthMask(true); R._act = null; R._tex = null;
     gl.activeTexture(gl.TEXTURE0);
+    return true;
   };
-  P.free = function () { freeScene(); freeDisplay(); };
+  P.free = function () {
+    if (disposed) return; disposed = true;
+    freeScene(); freeDisplay();
+    for (const T of Array.from(targets)) drop(T);
+    for (const item of Object.values(X)) if (item && item.p) { try { gl.deleteProgram(item.p); } catch (_) {} item.p = null; }
+    X = {};
+    try { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); } catch (_) {}
+  };
   return P;
 }
 /* ---- src/81_fx.js ---- */
@@ -9181,15 +9690,40 @@ void main(){float q=vD*uFogD;gl_FragColor=vec4(mix(vec3(0.07,0.08,0.11),uFog,cla
 
 function createParticles(R) {
   const gl = R.gl, base = R.tier === 'base';
-  const compile = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('fx: ' + gl.getShaderInfoLog(s)); return s; };
-  const prog = (vs, fs, attrs) => {
-    const p = gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
-    attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('fx link: ' + gl.getProgramInfoLog(p));
-    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
-    return { p, u };
+  const ownedPrograms = [], ownedBuffers = [];
+  let resourcesDisposed = false;
+  function disposeResources(){
+    if(resourcesDisposed)return;
+    resourcesDisposed=true;
+    try{if(gl.isContextLost&&gl.isContextLost())return;}catch(e){return;}
+    for(const b of ownedBuffers.splice(0)){try{if(b)gl.deleteBuffer(b);}catch(e){}}
+    for(const p of ownedPrograms.splice(0)){try{if(p)gl.deleteProgram(p);}catch(e){}}
+  }
+  const compile = (t, src) => {
+    const sh=gl.createShader(t);if(!sh)throw new Error('fx: unable to allocate shader');
+    try{gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error('fx: '+gl.getShaderInfoLog(sh));return sh;}
+    catch(e){try{gl.deleteShader(sh);}catch(_){}throw e;}
   };
+  const prog = (vs, fs, attrs) => {
+    let p=null,vsSh=null,fsSh=null;
+    try{
+      vsSh=compile(gl.VERTEX_SHADER,vs);fsSh=compile(gl.FRAGMENT_SHADER,fs);
+      p=gl.createProgram();if(!p)throw new Error('fx: unable to allocate program');
+      gl.attachShader(p,vsSh);gl.attachShader(p,fsSh);
+      attrs.forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);
+      if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('fx link: '+gl.getProgramInfoLog(p));
+      const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+      for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name);}
+      gl.detachShader(p,vsSh);gl.detachShader(p,fsSh);gl.deleteShader(vsSh);gl.deleteShader(fsSh);vsSh=fsSh=null;
+      ownedPrograms.push(p);return {p,u};
+    }catch(e){
+      if(p){try{if(vsSh)gl.detachShader(p,vsSh);if(fsSh)gl.detachShader(p,fsSh);}catch(_){}try{gl.deleteProgram(p);}catch(_){}}
+      if(vsSh)try{gl.deleteShader(vsSh);}catch(_){}if(fsSh)try{gl.deleteShader(fsSh);}catch(_){}
+      throw e;
+    }
+  };
+  const allocBuffer=()=>{const b=gl.createBuffer();if(!b)throw new Error('fx: unable to allocate buffer');ownedBuffers.push(b);return b;};
+  try {
   const P = {
     rain: prog(VS_RAIN, FS_RAIN, ['aSeed', 'aC']), petal: prog(VS_PETAL, FS_PETAL, ['aSeed', 'aC']),
     fly: prog(VS_FLY, FS_FLY, ['aSeed']), bird: prog(VS_BIRD, FS_BIRD, ['aB'])
@@ -9202,12 +9736,12 @@ function createParticles(R) {
       for (let k = 0; k < 4; k++) v.set([s[0], s[1], s[2], C[k][0], C[k][1]], (i * 4 + k) * 5);
       idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     }
-    const vb = gl.createBuffer(), ib = gl.createBuffer();
+    const vb = allocBuffer(), ib = allocBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     return { vb, ib, n };
   }
-  const buffer = data => { const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return vb; };
+  const buffer = data => { const vb = allocBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return vb; };
   if (R._vao) R._vao.bindVertexArrayOES(null);
   const RN = base ? 5200 : 9000, PN = base ? 520 : 900, FN = base ? 110 : 180;
   const rain = quads(RN), petal = quads(PN);
@@ -9268,7 +9802,9 @@ function createParticles(R) {
     }
     gl.disableVertexAttribArray(0); gl.disable(gl.BLEND); gl.depthMask(true); R._act = null;
   };
+  PS.dispose=disposeResources;
   return PS;
+  } catch(e) { disposeResources(); throw e; }
 }
 /* ---- src/90_main.js ---- */
 /* ===== 90_main.js — glue: the 3D world inside the ORIGINAL ECU game (v0) =====
@@ -9317,6 +9853,7 @@ const START_S = 120, TODS = [.14, .5, .82, .95, 1.2], TODN = ['เช้า', '�
 /* the floating controls / strip toggle (src/85_pads.js) are a separate script; null when it is missing or failed to start. Only the steering arrows feed into this scene (I.btn). */
 const PADS = window.__r3pads || null;
 const G3 = window.__r3d = { state: 'idle', reason: '', errors: [], frames: 0, skipped: 0, boots: 0, scale: 1, q: 0, frameMs: 16.7, version: '1.1', pads: PADS };
+let bootGeneration = 0;   /* every boot attempt owns a generation; stale async completions may never publish into a newer scene */
 const CFG_KEY = 'ecuLab.r6.3d.v1', cfg = { cam: 0, tod: 1, assist: true, plate: true, mir: true };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (_) { }
 delete cfg.off;   /* saves from before the 2D scene was removed may still carry the old "3D off" switch: ignore it */
@@ -9344,6 +9881,7 @@ const cluster = byId('cluster'), scene = cluster && cluster.querySelector('.povS
 if (!cluster || !scene || typeof drawPOV !== 'function' || typeof createRenderer !== 'function') { G3.state = 'off'; G3.reason = 'host-missing'; return; }
 
 let R = null, W = null, RD = null, B = null, G = null, CM = null, I = null, dash = null, cv = null;
+let rideResume = null;   /* scalar ride-physics snapshot retained across WebGL teardown/rebuild */
 let needResize = false, upWait = 5, sinceUp = 99, scale = 1, todI = Math.max(0, Math.min(TODS.length - 1, cfg.tod | 0)), tod = TODS[todI], frameMs = 16.7, slowT = 0, fastT = 0, visible = true, lastOp = -1, lastAssist = true, toastT = 0, tPrev = 0, io = null, ro = null;
 const P = { pos: [0, 0, 0], h: 0, lean: 0, grade: 0, bank: 0 }, Mb = new Float64Array(16), Msh = new Float64Array(16);
 let ui = null, PS = null, shwKey = '', statT = 0;
@@ -9516,7 +10054,7 @@ function cycleTod() { todI = (todI + 1) % TODS.length; tod = TODS[todI]; cfg.tod
 function goStart() {
   if (G3.state !== 'on') return;
   if (RUN && RUN.st === 'running') { toast('กำลังจับเวลาอยู่ — ยกเลิกการจับเวลาก่อน'); return; }
-  RD.reset({ s: START_S, d: -1.5 }); S.v = 0; S.ww = 0; S.gear = 0; S.th = 0; S.thv = 0; S.sus = 0; S.extF = 0; ui.banner.classList.remove('on'); toast('กลับจุดออกตัวแล้ว (ถนนตรง)');
+  RD.reset({ s: START_S, d: -1.5 }); if (window.resetVehicleDynamicState) window.resetVehicleDynamicState(); ui.banner.classList.remove('on'); toast('กลับจุดออกตัวแล้ว (ถนนตรง)');
 }
 
 /* ---------------- sizing / visibility ---------------- */
@@ -9552,15 +10090,39 @@ const errMsg = e => String(e && e.message || e).replace(/\s+/g, ' ').slice(0, 11
 
 /* ---------------- start / stop ---------------- */
 function showScene(on) { cluster.classList.toggle('g3d', !!on); }
+function captureRideResume() {
+  if (!RD) return;
+  const snap = {};
+  for (const k of Object.keys(RD)) {
+    const v = RD[k];
+    if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean' || v === null) snap[k] = v;
+  }
+  if (Number.isFinite(snap.s)) rideResume = snap;
+}
+function restoreRideResume(rd) {
+  const snap = rideResume;
+  if (!snap || !Number.isFinite(snap.s)) return false;
+  rd.reset({ s: snap.s, d: Number.isFinite(snap.d) ? snap.d : -1.5 });
+  for (const [k, v] of Object.entries(snap)) {
+    if (k !== 'reset' && k !== 'update' && k !== 'pose' && k !== 'bikeMatrix' && typeof rd[k] !== 'function') rd[k] = v;
+  }
+  return true;
+}
 function dispose3D() {
+  try { captureRideResume(); } catch (_) { }
   try { if (I && I.dispose) I.dispose(); } catch (_) { }
   try { if (io) io.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', onWinResize); } catch (_) { } io = ro = null;
+  try { if (PS && PS.dispose) PS.dispose(); } catch (_) { }
+  PS = null;
   try { if (W && W.dispose) W.dispose(); } catch (_) { }
   try { if (R && R.dispose) R.dispose(); } catch (_) { }
   try { if (cv && cv.parentNode) cv.parentNode.removeChild(cv); } catch (_) { }
-  MIKU = null; PS = null; shwKey = ''; R = W = RD = B = G = CM = I = dash = cv = null; G3.R = G3.W = G3.RD = G3.CM = G3.I = G3.dash = null;
+  MIKU = null; PS = null; shwKey = ''; R = W = RD = B = G = CM = I = dash = cv = null;
+  G3.R = G3.W = G3.RD = G3.CM = G3.I = G3.dash = G3.B = G3.G = G3.miku = null;
 }
-function leave3D(reason) {
+function leave3D(reason, generation) {
+  if (generation !== undefined && generation !== bootGeneration) return;  /* ignore context events from an obsolete renderer */
+  bootGeneration++;   /* invalidate any boot still suspended at an await */
   const was = G3.state; dispose3D(); G3.state = 'lost'; G3.reason = reason; showScene(false); S.extF = 0; S.steer = 0;
   pill('ฉาก 3D หยุดทำงาน (' + (reason === 'error' && G3.lastErr ? G3.lastErr : reason) + ') — แตะ “โหลดฉาก 3D ใหม่”');
   if (ui) { ui.banner.classList.remove('on'); syncUI(); }
@@ -9570,56 +10132,100 @@ function fail3D(e) { G3.lastErr = errMsg(e); G3.errors.push(String(e && e.stack 
 
 async function boot3D() {
   if (G3.state === 'loading' || G3.state === 'on') return;
+  const generation = ++bootGeneration;
+  const isCurrent = () => generation === bootGeneration && G3.state === 'loading';
   G3.state = 'loading'; G3.reason = ''; G3.boots++; buildUI(); syncUI(); pill('กำลังโหลดฉาก 3D…');
-  let c = null, r = null, step = 'renderer'; G3.lastErr = '';
-  const wd = setTimeout(() => { if (G3.state === 'loading') pill('โหลดฉาก 3D นานผิดปกติ (ติดที่ขั้น: ' + step + ') — ถ้ายังไม่ขึ้น ลองรีเฟรชหน้า'); }, 20000);
+  let c = null, r = null, step = 'renderer', wLocal = null, iLocal = null, dLocal = null, mikuLocal = null, committed = false;
+  const cleanupLocal = () => {
+    try { if (iLocal && iLocal.dispose) iLocal.dispose(); } catch (_) { }
+    try { if (wLocal && wLocal.dispose) wLocal.dispose(); } catch (_) { }
+    try { if (r && r.dispose) r.dispose(); } catch (_) { }
+    try { if (c && c.parentNode) c.parentNode.removeChild(c); } catch (_) { }
+    iLocal = wLocal = dLocal = mikuLocal = null;
+  };
+  const stale = () => {
+    if (isCurrent()) return false;
+    clearTimeout(wd); cleanupLocal(); return true;
+  };
+  const wd = setTimeout(() => { if (isCurrent()) pill('โหลดฉาก 3D นานผิดปกติ (ติดที่ขั้น: ' + step + ') — ถ้ายังไม่ขึ้น ลองรีเฟรชหน้า'); }, 20000);
+  G3.lastErr = '';
   try {
     c = document.createElement('canvas'); c.id = 'gl3d'; c.setAttribute('aria-hidden', 'true');
     const q0 = GFX.detail;
     r = createRenderer(c, { aa: AA, keep: QS.get('keep') === '1', vao: QS.get('vao') !== '0', gl1: QS.get('gl1') === '1', quality: q0, aniso: 16, fastSky: !!PERF.fastSky, noise: 512, hairCut: PERF.hairCut || 0, tier: PERF.tier });
-    if (!r) { const why = createRenderer.err || 'ไม่ทราบสาเหตุ'; G3.errors.push(why); G3.state = 'lost'; G3.reason = 'no-renderer'; showScene(false); pill('เริ่มระบบ 3D ไม่สำเร็จ: ' + errMsg(why) + ' — แตะ “โหลดฉาก 3D ใหม่”'); toast('เริ่มระบบ 3D ไม่สำเร็จ'); syncUI(); return; }
-    c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (G3.state === 'on' || G3.state === 'loading') leave3D('context-lost'); });
-    step = 'asset'; pill('กำลังโหลดโมเดลรถ…'); await tick(20);
-    const A = await r6DecodeAsset(await takeJson('r6asset'));
-    if (G3.state !== 'loading') { try { r.dispose(); } catch (_) { } return; }
-    step = 'bike'; await tick(20);
-    r.lite(true); const g = createR6GLB(r, A), b = buildR6(r); r.lite(false);
-    step = 'rider'; await tick(10); try { MIKU = await createMiku(r); G3.miku = MIKU; } catch (e) { MIKU = null; G3.errors.push('rider: ' + errMsg(e)); try { console.error('[rider]', e); } catch (_) { } }
-    const d = createDash(r, { size: dashSize(r.q) }); d.redraw(0);
-    step = 'world'; await tick(10);
+    if (!r) {
+      clearTimeout(wd);
+      if (!isCurrent()) { cleanupLocal(); return; }
+      const why = createRenderer.err || 'ไม่ทราบสาเหตุ'; G3.errors.push(why); G3.state = 'lost'; G3.reason = 'no-renderer'; showScene(false); pill('เริ่มระบบ 3D ไม่สำเร็จ: ' + errMsg(why) + ' — แตะ “โหลดฉาก 3D ใหม่”'); toast('เริ่มระบบ 3D ไม่สำเร็จ'); syncUI(); return;
+    }
+    c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (generation === bootGeneration && (G3.state === 'on' || G3.state === 'loading')) leave3D('context-lost', generation); });
+    step = 'asset'; pill('กำลังโหลดโมเดลรถ…'); await tick(20); if (stale()) return;
+    const assetJson = await takeJson('r6asset'); if (stale()) return;
+    const A = await r6DecodeAsset(assetJson); if (stale()) return;
+    step = 'bike'; await tick(20); if (stale()) return;
+    r.lite(true);
+    let g, b;
+    try { g = createR6GLB(r, A); b = buildR6(r); } finally { try { r.lite(false); } catch (_) { } }
+    step = 'rider'; await tick(10); if (stale()) return;
+    try { mikuLocal = await createMiku(r); if (stale()) return; } catch (e) {
+      if (stale()) return;
+      mikuLocal = null; G3.errors.push('rider: ' + errMsg(e)); try { console.error('[rider]', e); } catch (_) { }
+    }
+    dLocal = createDash(r, { size: dashSize(r.q) }); dLocal.redraw(0);
+    step = 'world'; await tick(10); if (stale()) return;
     r.fx = GFX.fx; r.setLook(lookLv(GFX.detail), lookLv(GFX.light));
-    const w = createWorld(r, { quality: r.detail, seed: 1 }); w.reset(1);
-    step = 'ride'; const rd = createRide(w); rd.reset({ s: QS.get('s') !== null ? +QS.get('s') : START_S, d: -1.5 });
+    const w = createWorld(r, { quality: r.detail, seed: 1 }); wLocal = w; w.reset(1);
+    step = 'ride'; const rd = createRide(w);
+    if (!restoreRideResume(rd)) rd.reset({ s: QS.get('s') !== null ? +QS.get('s') : START_S, d: -1.5 });
     const cm = createCam(b, K);
-    if (G3.state !== 'loading') { try { r.dispose(); } catch (_) { } return; }
-    step = 'setup'; R = r; cv = c; G = g; B = b; dash = d; W = w; RD = rd; CM = cm;
-    try { PS = createParticles(R); } catch (e) { PS = null; G3.errors.push('fx: ' + errMsg(e)); try { console.error('[fx]', e); } catch (_) { } }
+    if (stale()) return;
+    step = 'setup';
     const accept = e => { const t = e.target; if (!t || !t.closest || t.closest('#r3dTools,.r3ov,button,a,input,select,textarea,label')) return false; return (window.VM && VM.hud) ? true : !!t.closest('.povScene'); };
-    I = createInput({ el: cluster, range: 90, accept }); I.onOrbit = (dx, dy) => CM.drag(dx, dy); I.assist = cfg.assist !== false; lastAssist = I.assist;
-    CM.set(QS.get('cam') !== null ? +QS.get('cam') : cfg.cam | 0); I.orbit = CM.mode === 2;
+    iLocal = createInput({ el: cluster, range: 90, accept }); iLocal.onOrbit = (dx, dy) => cm.drag(dx, dy); iLocal.assist = cfg.assist !== false; lastAssist = iLocal.assist;
+    cm.set(QS.get('cam') !== null ? +QS.get('cam') : cfg.cam | 0); iLocal.orbit = cm.mode === 2;
     let zi = 2;
     if (cfg.zoom !== undefined) { zi = cfg.zoom | 0; if (!cfg.z4) { zi = zi === 0 ? 1 : zi === 2 ? 3 : 2; cfg.z4 = 1; cfg.zoom = zi; saveCfg(); } }
-    { const n = CM.setZoom(zi); const s = document.querySelector('#r3Pads .zm small'); if (s) s.textContent = n; }
-    if (QS.get('oy') !== null) CM.orbYaw = +QS.get('oy'); if (QS.get('op') !== null) CM.orbPit = +QS.get('op'); if (QS.get('od')) CM.orbD = +QS.get('od');
+    { const n = cm.setZoom(zi); const s = document.querySelector('#r3Pads .zm small'); if (s) s.textContent = n; }
+    if (QS.get('oy') !== null) cm.orbYaw = +QS.get('oy'); if (QS.get('op') !== null) cm.orbPit = +QS.get('op'); if (QS.get('od')) cm.orbD = +QS.get('od');
     if (QS.get('t') !== null) { tod = +QS.get('t'); } if (QS.get('hh') !== null) tod = clockToT(+QS.get('hh'));
     if (QS.get('hl') === '0') window.__r3hl = false; if (QS.get('plate') === '0') cfg.plate = false; if (QS.get('mir') === '0') cfg.mir = false; syncParts();
     K.grip = [0.27, 0.85, -0.356]; K.eye = [0, 1.25, -0.02];
     if (window.R6PHYS && R6PHYS.applyPose) R6PHYS.applyPose(K);
-    scale = QS.get('scale') ? +QS.get('scale') : (PERF.scale0 || 1); G3.scale = scale; G3.q = R.q; G3.detail = R.detail; G3.light = R.light;
+    scale = QS.get('scale') ? +QS.get('scale') : (PERF.scale0 || 1); G3.scale = scale; G3.q = r.q; G3.detail = r.detail; G3.light = r.light;
+    /* Publish resources only after all asynchronous work has completed for this generation. */
+    R = r; cv = c; G = g; B = b; dash = dLocal; W = w; RD = rd; CM = cm; I = iLocal; MIKU = mikuLocal; G3.miku = MIKU;
+    committed = true;   /* subsequent setup failures must tear down the published global references, not only local temporaries */
+    try { PS = createParticles(R); } catch (e) { PS = null; G3.errors.push('fx: ' + errMsg(e)); try { console.error('[fx]', e); } catch (_) { } }
     scene.appendChild(cv); showScene(true); resize();
-    RD.pose(P); for (let i = 0; i < 40; i++) W.update(RD.s, [P.pos[0], P.pos[1] + 1.3, P.pos[2]]);
+    RD.pose(P); for (let j = 0; j < 40; j++) W.update(RD.s, [P.pos[0], P.pos[1] + 1.3, P.pos[2]]);
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => { needResize = true; }); ro.observe(scene); }
     window.addEventListener('resize', onWinResize);
     if (typeof IntersectionObserver !== 'undefined') { io = new IntersectionObserver(es => { for (const e of es) visible = e.isIntersecting; }, { threshold: 0.01 }); io.observe(scene); }
     visible = true; tPrev = 0; slowT = fastT = 0; lastOp = -1;
     G3.R = R; G3.W = W; G3.RD = RD; G3.CM = CM; G3.I = I; G3.dash = dash; G3.B = B; G3.G = G; G3.P = P;
-    G3.state = 'on'; clearTimeout(wd); pill(''); syncUI();
+    G3.state = 'on'; rideResume = null; clearTimeout(wd); pill(''); syncUI();
   } catch (e) {
-    clearTimeout(wd); G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D boot]', e); } catch (_) { }
-    try { if (r) r.dispose(); } catch (_) { } dispose3D(); G3.state = 'lost'; G3.reason = 'boot-error'; showScene(false); pill('โหลดฉาก 3D ไม่สำเร็จ (ขั้น: ' + step + ' — ' + errMsg(e) + ') — แตะ “โหลดฉาก 3D ใหม่”'); syncUI(); toast('โหลดฉาก 3D ไม่สำเร็จ — แตะ “โหลดฉาก 3D ใหม่” เพื่อลองใหม่');
+    clearTimeout(wd);
+    /* A committed scene changes state from "loading" to "on" before the final UI sync.
+       Do not treat that state change as a stale generation: a post-commit exception
+       must dispose the published globals and move the scene back to "lost". */
+    if (generation !== bootGeneration) {
+      if (!committed) cleanupLocal();
+      return;
+    }
+    G3.errors.push(String(e && e.stack || e).slice(0, 400)); try { console.error('[3D boot]', e); } catch (_) { }
+    if (committed && R === r) dispose3D(); else cleanupLocal();
+    G3.state = 'lost'; G3.reason = 'boot-error';
+    try {
+      showScene(false);
+      pill('โหลดฉาก 3D ไม่สำเร็จ (ขั้น: ' + step + ' — ' + errMsg(e) + ') — แตะ “โหลดฉาก 3D ใหม่”');
+      syncUI(); toast('โหลดฉาก 3D ไม่สำเร็จ — แตะ “โหลดฉาก 3D ใหม่” เพื่อลองใหม่');
+    } catch (uiError) {
+      G3.errors.push('boot recovery UI: ' + errMsg(uiError));
+      try { console.error('[3D recovery UI]', uiError); } catch (_) { }
+    }
   }
 }
-
 /* everything the post pass needs for this frame */
 function postParams(env, cam, nk, now) {
   const fx = GFX.fx, top = R.light >= 2, ty = Math.tan(cam.fovy / 2), tx = ty * R.W / R.H, c = cam.rot, s = env.sunW, low = 1 - sstep(.1, .5, s[1]);
@@ -9654,8 +10260,11 @@ function postParams(env, cam, nk, now) {
 }
 
 /* ---------------- per-frame ---------------- */
-function frame3D(now, dt) {
-  dt = Math.min(dt, 1 / 15); if (!(dt > 0)) return;
+function frame3D(now, dt, realDt) {
+  /* dt is the same scaled simulation delta used by the engine. It is capped by the main loop at 0.1 s; never clamp it to 1/15 s here. */
+  dt = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0;
+  realDt = Number.isFinite(realDt) ? Math.max(0, Math.min(.1, realDt)) : dt;
+  if (!(dt > 0)) return;
   /* steering + lateral physics always run (cheap) so the bike keeps its place on the road even while the scene is off screen */
   I.btn = PADS ? PADS.steer | 0 : 0; I.read(dt); if (I.camPress) { I.camPress = 0; nextCam(); }
   if (I.assist !== lastAssist) { lastAssist = I.assist; cfg.assist = I.assist; saveCfg(); syncUI(); toast(I.assist ? 'ช่วยเลน: เปิด' : 'ช่วยเลน: ปิด · กดขวาเอียงขวา กดซ้ายยกกลับ'); }
@@ -9700,7 +10309,7 @@ function frame3D(now, dt) {
   if (PS) {                                                    /* rain, petals, fireflies, birds */
     if (!R._posting && CM.mode === 0) R.useMain(R.nearZ, 1200);
     try { PS.draw(dt, { anim: GFX.fx.anim, env, night: nk, s: RD.s, road: z => W.pos(z, 0, [0, 0, 0]) }); }
-    catch (e) { PS = null; G3.errors.push('fx: ' + errMsg(e)); }
+    catch (e) { try { if (PS && PS.dispose) PS.dispose(); } catch (_) { } PS = null; G3.errors.push('fx: ' + errMsg(e)); }
   }
   R.present(R._posting ? postParams(env, cam, nk, now) : null); mark('post');
   G3.frames++; G3.draws = R.draws; G3.tris = Math.round(R.tris);
@@ -9709,13 +10318,13 @@ function frame3D(now, dt) {
   const op = keyOn ? .62 + .38 * Math.max(0, Math.min(1, (now - POV.fadeAt) / 850)) : .62;
   if (Math.abs(op - lastOp) > .01) { lastOp = op; cv.style.opacity = op.toFixed(2); }
   /* adaptive resolution / quality from the smoothed frame time (the whole game's frame, not only the 3D part) */
-  frameMs += (dt * 1000 - frameMs) * .08; G3.frameMs = frameMs;
+  frameMs += (realDt * 1000 - frameMs) * .08; G3.frameMs = frameMs;
   /* LOCKED at 1080p (scale 1) and the chosen quality tier: nothing is lowered automatically. The old auto-lowering is kept but is opt-in (?adaptive=1):
      slow frames step the resolution down quickly (twice as far when very slow), then the quality tier; frames that hold the display's refresh rate
      (<18.5 ms, so also at 60 Hz) climb back one step after upWait seconds; if that climb is slow again within 8 s, wait twice as long next time. */
-  sinceUp += dt;
+  sinceUp += realDt;
   const tgt = FPSG.target;
-  if (QS.get('adaptive') !== '1' && !FPSG.cfg.adapt) { slowT = fastT = 0; } else if (frameMs > tgt * 1.3 + 1) { slowT += dt; fastT = 0; } else if (frameMs < tgt * 1.12 + .5) { fastT += dt; slowT = 0; } else { slowT = fastT = 0; }
+  if (QS.get('adaptive') !== '1' && !FPSG.cfg.adapt) { slowT = fastT = 0; } else if (frameMs > tgt * 1.3 + 1) { slowT += realDt; fastT = 0; } else if (frameMs < tgt * 1.12 + .5) { fastT += realDt; slowT = 0; } else { slowT = fastT = 0; }
   if (slowT > .8) {
     slowT = 0; if (sinceUp < 8) upWait = Math.min(60, upWait * 2);
     if (scale > .55) { scale = Math.max(.5, scale - (frameMs > 40 ? .2 : .1)); needResize = true; } else if (gfxCap > 0) { gfxCap -= 1; applyGfx(); }
@@ -9725,10 +10334,10 @@ function frame3D(now, dt) {
   G3.scale = scale;
 }
 
-/* the hook: v0's frame() calls drawPOV(now, dt) once per frame */
-drawPOV = function (now, dt) {
+/* the hook receives both wall-clock delta (FPS / quality governor) and the shared game-time delta (road / bike / world). */
+drawPOV = function (now, realDt, simDt) {
   if (G3.state !== 'on') return;
-  try { frame3D(now, dt); } catch (e) { fail3D(e); }
+  try { frame3D(now, Number.isFinite(simDt) ? simDt : realDt, realDt); } catch (e) { fail3D(e); }
 };
 
 /* when the phone comes back from the background WebGL is often gone: rebuild it once the page is visible again */
@@ -9808,13 +10417,55 @@ html.hud #pxBgBtn{display:none!important}
 (function(){'use strict';
 const KEY='ecuLab.r6.pxbg.v1',TABS={parts:1,gear:1,build:1,shop:1};
 const cfg={on:false,dim:.5,fit:'cover',blur:0,name:''};try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
+let settingsTouched=false,settingsSaved=true;
+const save=()=>{
+  settingsTouched=true;
+  try{const raw=JSON.stringify(cfg);localStorage.setItem(KEY,raw);settingsSaved=localStorage.getItem(KEY)===raw;}
+  catch(e){settingsSaved=false;}
+  return settingsSaved;
+};
 const B=document.body,bg=document.createElement('div');bg.id='pxBg';bg.setAttribute('aria-hidden','true');B.appendChild(bg);
-let url=null,force=false,mem=null;
-const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('r6px',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
-async function put(k,v){try{const d=await idb();await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error);});}catch(e){mem=v;}}
-async function get(k){try{const d=await idb();return await new Promise((ok,no)=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}catch(e){return mem;}}
-async function del(k){try{const d=await idb();await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=()=>no(t.error);});}catch(e){}mem=null;}
+let url=null,force=false,mem=null,memValid=false,bgGeneration=0;
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('r6px',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('kv'))r.result.createObjectStore('kv');};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
+async function put(k,v,generation){
+  let d=null;
+  try{
+    d=await idb();
+    if(generation!==undefined&&generation!==bgGeneration)return false;
+    await new Promise((ok,no)=>{
+      let tx;try{tx=d.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);}catch(e){no(e);return;}
+      tx.oncomplete=ok;tx.onerror=()=>no(tx.error||new Error('IndexedDB write failed'));tx.onabort=()=>no(tx.error||new Error('IndexedDB write aborted'));
+    });
+    if(k==='bg'){mem=null;memValid=false;}
+    return true;
+  }catch(e){
+    if(k==='bg'&&(generation===undefined||generation===bgGeneration)){mem=v;memValid=true;}
+    return false;
+  }finally{try{if(d)d.close();}catch(e){}}
+}
+async function get(k){
+  if(k==='bg'&&memValid)return mem;
+  let d=null;
+  try{
+    d=await idb();
+    return await new Promise((ok,no)=>{const tx=d.transaction('kv','readonly');const r=tx.objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error||new Error('IndexedDB read failed'));tx.onabort=()=>no(tx.error||new Error('IndexedDB read aborted'));});
+  }catch(e){return k==='bg'&&memValid?mem:null;}
+  finally{try{if(d)d.close();}catch(e){}}
+}
+async function del(k,generation){
+  let d=null;
+  try{
+    d=await idb();
+    if(generation!==undefined&&generation!==bgGeneration)return false;
+    await new Promise((ok,no)=>{
+      let tx;try{tx=d.transaction('kv','readwrite');tx.objectStore('kv').delete(k);}catch(e){no(e);return;}
+      tx.oncomplete=ok;tx.onerror=()=>no(tx.error||new Error('IndexedDB delete failed'));tx.onabort=()=>no(tx.error||new Error('IndexedDB delete aborted'));
+    });
+    if(k==='bg'){mem=null;memValid=false;}
+    return true;
+  }catch(e){return false;}
+  finally{try{if(d)d.close();}catch(e){}}
+}
 const tab=()=>{const b=document.querySelector('#tabs button[aria-selected="true"]');return b?b.dataset.tab:'';};
 const subs=[];
 function show(){
@@ -9825,8 +10476,19 @@ function show(){
   bg.style.backgroundSize=cfg.fit==='fill'?'100% 100%':cfg.fit;
   bg.style.filter='brightness('+(1-cfg.dim)+')'+(cfg.blur?' blur('+cfg.blur+'px)':'');
 }
-async function setBlob(b,name){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);cfg.on=true;cfg.name=name||'';save();show();dlgSync();}
-async function load(){try{const b=await get('bg');if(b){url=URL.createObjectURL(b);show();}}catch(e){}}
+function setBlob(b,name,generation,enable){
+  const token=generation===undefined?++bgGeneration:generation;
+  if(token!==bgGeneration)return false;
+  let next;try{next=URL.createObjectURL(b);}catch(e){return false;}
+  const previous=url;url=next;if(enable!==false)cfg.on=true;cfg.name=name||'';save();show();dlgSync();
+  if(previous)URL.revokeObjectURL(previous);
+  return true;
+}
+async function load(){
+  const token=++bgGeneration;
+  try{const b=await get('bg');if(token!==bgGeneration)return false;if(b)return setBlob(b,cfg.name,token,false);return true;}
+  catch(e){return false;}
+}
 /* dialog */
 B.insertAdjacentHTML('beforeend','<button id="pxBgBtn" type="button" aria-label="เปลี่ยนรูปพื้นหลังหน้าแต่งรถ">🖼 พื้นหลัง</button>'+
 '<div id="pxBgDlg" hidden role="dialog" aria-modal="true" aria-label="พื้นหลังหน้าแต่งรถ"><div class="bx"><h3>พื้นหลังหน้าแต่งรถ</h3>'+
@@ -9836,10 +10498,14 @@ B.insertAdjacentHTML('beforeend','<button id="pxBgBtn" type="button" aria-label=
 '<label><span>ความเบลอ</span><input type="range" id="pxBgBlur" min="0" max="14" step="1"><b id="pxBgBlurV"></b></label>'+
 '<label><span>การจัดวาง</span><select id="pxBgFit"><option value="cover">เต็มจอ (ตัดขอบ)</option><option value="contain">พอดีภาพ</option><option value="fill">ยืดเต็ม</option></select></label>'+
 '<p class="note">รองรับรูปทั่วไปและ GIF เคลื่อนไหว (PNG/JPG/WEBP/GIF) · ภาพถูกเก็บไว้ในเครื่องนี้เท่านั้น ไม่อัปโหลดไปที่ไหน</p>'+
+'<p class="note" id="pxBgSaveStatus" aria-live="polite">สถานะการบันทึกจะแสดงเมื่อมีการเปลี่ยนการตั้งค่า</p>'+
 '<div class="row"><button id="pxBgOn" type="button"></button><button id="pxBgClr" type="button">ลบรูป</button><button id="pxBgX" type="button">ปิด</button></div></div></div>');
 const $=id=>document.getElementById(id),dlg=$('pxBgDlg');
 function dlgSync(){$('pxBgDim').value=Math.round(cfg.dim*100);$('pxBgDimV').textContent=Math.round(cfg.dim*100)+'%';$('pxBgBlur').value=cfg.blur;$('pxBgBlurV').textContent=cfg.blur+'px';$('pxBgFit').value=cfg.fit;
-  $('pxBgPv').style.backgroundImage=url?'url("'+url+'")':'none';$('pxBgNm').textContent=url?('ไฟล์: '+(cfg.name||'รูปที่เลือก')):'ยังไม่ได้เลือกรูป';$('pxBgOn').textContent=cfg.on?'ปิดพื้นหลัง':'เปิดพื้นหลัง';}
+  $('pxBgPv').style.backgroundImage=url?'url("'+url+'")':'none';$('pxBgNm').textContent=url?('ไฟล์: '+(cfg.name||'รูปที่เลือก')):'ยังไม่ได้เลือกรูป';$('pxBgOn').textContent=cfg.on?'ปิดพื้นหลัง':'เปิดพื้นหลัง';
+  $('pxBgSaveStatus').textContent=!settingsTouched?'สถานะการบันทึกจะแสดงเมื่อมีการเปลี่ยนการตั้งค่า':(settingsSaved?'บันทึกการตั้งค่าพื้นหลังแล้ว':'บันทึกการตั้งค่าไม่สำเร็จ — การเปลี่ยนแปลงนี้อาจหายเมื่อรีเฟรชเกม');
+  $('pxBgSaveStatus').style.color=settingsTouched&&!settingsSaved?'#ff9a88':'';
+}
 $('pxBgBtn').onclick=()=>{dlgSync();dlg.hidden=false;};$('pxBgX').onclick=()=>{dlg.hidden=true;};
 /* มือถือมีแผงขับติดล่างจอ: ยกปุ่มขึ้นเหนือแผง ไม่ให้ทับคันเร่ง */
 const deckEl=document.getElementById('deck');
@@ -9847,13 +10513,29 @@ const placeBtn=()=>{const h=deckEl&&getComputedStyle(deckEl).display!=='none'?de
 if(deckEl){addEventListener('resize',placeBtn);if(window.ResizeObserver)new ResizeObserver(placeBtn).observe(deckEl);placeBtn();}
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.hidden=true;});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)dlg.hidden=true;});
-$('pxBgFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(!/^image\//.test(f.type)&&!/\.(gif|png|jpe?g|webp|apng|avif)$/i.test(f.name)){alert('ไฟล์นี้ไม่ใช่รูปภาพ');return;}
-  if(f.size>40e6&&!confirm('ไฟล์ใหญ่กว่า 40 MB อาจทำให้เครื่องช้า ใช้ต่อหรือไม่?'))return;await put('bg',f);await setBlob(f,f.name);e.target.value='';};
+$('pxBgFile').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)&&!/\.(gif|png|jpe?g|webp|apng|avif)$/i.test(f.name)){alert('ไฟล์นี้ไม่ใช่รูปภาพ');e.target.value='';return;}
+  if(f.size>40e6&&!confirm('ไฟล์ใหญ่กว่า 40 MB อาจทำให้เครื่องช้า ใช้ต่อหรือไม่?')){e.target.value='';return;}
+  const token=++bgGeneration;
+  const persisted=await put('bg',f,token);
+  if(token!==bgGeneration)return;
+  const applied=setBlob(f,f.name,token);
+  if(!applied){e.target.value='';alert('ไม่สามารถแสดงรูปพื้นหลังนี้ได้');return;}
+  if(!persisted)alert('เปิดรูปพื้นหลังได้ในเซสชันนี้ แต่บันทึกลงเครื่องไม่สำเร็จ รูปอาจหายเมื่อปิดหรือรีเฟรชเกม');
+  e.target.value='';
+};
 $('pxBgDim').oninput=e=>{cfg.dim=e.target.value/100;save();show();dlgSync();};
 $('pxBgBlur').oninput=e=>{cfg.blur=+e.target.value;save();show();dlgSync();};
 $('pxBgFit').onchange=e=>{cfg.fit=e.target.value;save();show();};
 $('pxBgOn').onclick=()=>{if(!url){$('pxBgFile').click();return;}cfg.on=!cfg.on;save();show();dlgSync();};
-$('pxBgClr').onclick=async()=>{await del('bg');if(url)URL.revokeObjectURL(url);url=null;cfg.on=false;cfg.name='';save();show();dlgSync();};
+$('pxBgClr').onclick=async()=>{
+  const token=++bgGeneration;
+  const removed=await del('bg',token);
+  if(token!==bgGeneration)return;
+  if(!removed){alert('ลบรูปพื้นหลังไม่สำเร็จ เนื่องจากพื้นที่จัดเก็บไม่พร้อมใช้งาน รูปเดิมยังคงอยู่');return;}
+  if(url)URL.revokeObjectURL(url);url=null;cfg.on=false;cfg.name='';save();show();dlgSync();
+};
 const tb=document.getElementById('tabs');if(tb)new MutationObserver(show).observe(tb,{subtree:true,attributes:true,attributeFilter:['aria-selected']});
 window.PXBG={open(){dlgSync();dlg.hidden=false;},force(v){force=!!v;show();},apply:show,set:setBlob,getUrl(){return cfg.on?url:null;},getStyle(){return{fit:cfg.fit,dim:cfg.dim,blur:cfg.blur};},subscribe(f){subs.push(f);}};
 load();show();
@@ -10268,61 +10950,6 @@ load();show();
     }catch(e){ return 0; }
   }
 
-  /* ===== Realistic aftermarket parts mass deltas (kg) =====
-     Estimates based on real YZF-R6 / 600cc sportbike data where available,
-     otherwise close engineering estimates. Positive = heavier than stock baseline. */
-  function partsMassDelta(){
-    let dm = 0;
-    try{
-      const sel = (typeof SEL!=='undefined') ? SEL : {};
-      const st = (typeof state!=='undefined' && state.sel) ? state.sel : {};
-
-      // Exhaust — real Akrapovič Ti full system is ~3.5-4.2 kg lighter than stock steel on R6
-      const exh = sel.exhaust || st.exhaust || 'akra';
-      dm += ({stock: 2.4, akra: 0, full: -2.1, race: -3.8, ti: -3.2})[exh] || 0;
-
-      // Wheels — real BST / Marchesini / OZ data: forged ~1.4-1.8 kg lighter, carbon ~2.6-3.2 kg
-      const wh = sel.wheel || st.wheel || 'stock';
-      dm += ({stock:0, forged:-1.7, carbon:-2.9, magnesium:-2.2, oz:-1.85, marchesini:-1.65})[wh] || 0;
-
-      // Brake discs — real floating/wave discs save 0.3-0.6 kg per pair
-      const disc = sel.disc || st.disc || 'oem';
-      dm += ({oem:0, wave:-0.38, floating:-0.62, carbon:-1.25})[disc] || 0;
-
-      // Battery — real Antigravity / Shorai LiFePO4 is 1.3-1.7 kg lighter
-      const batt = sel.battery || st.battery || 'stock';
-      dm += ({stock:0, lithium:-1.45, small:-0.65, antigravity:-1.65})[batt] || 0;
-
-      // Carbon bodywork — full R6 carbon kit typically 1.6-2.2 kg lighter
-      if(sel.carbon || st.carbon || sel.fairing==='carbon') dm -= 1.95;
-
-      // Chain & sprockets — 520 conversion real saving ~0.4-0.6 kg
-      const chain = sel.chain || st.chain || 'stock';
-      dm += ({stock:0, '520':-0.48, gold:-0.22, '520gold':-0.62})[chain] || 0;
-
-      // Subframe / tail tidy
-      if(sel.sub==='carbon' || st.sub==='carbon' || sel.tail==='tidy') dm -= 0.82;
-
-      // Steering damper — real Öhlins SD ~0.4 kg
-      const damp = sel.damper || st.damper || 'stock';
-      dm += ({stock:0.32, none:-0.32, ohlins:0.41, hyperpro:0.37})[damp] || 0;
-
-      // Suspension — aftermarket forks/shocks often similar or slightly lighter
-      const fork = sel.fork || st.fork || 'stock';
-      dm += ({stock:0, ohlins:-0.55, ktech:-0.35, race:-0.75, nitron:-0.4})[fork] || 0;
-      const shock = sel.shock || st.shock || 'stock';
-      dm += ({stock:0, ohlins:-0.42, ktech:-0.28, race:-0.5, nitron:-0.32})[shock] || 0;
-
-      // Oil cooler — real kit ~0.7-1.0 kg
-      if(sel.oilc || st.oilc) dm += 0.82;
-
-      // Close-ratio gearbox
-      if(sel.gear==='close' || st.gear==='close') dm += 0.35;
-
-    }catch(e){}
-    return dm;
-  }
-
   /* Rider weight & posture effect (kg equivalent on total mass + slight CG shift) */
     /* Apply realistic secondary effects to every part based on category/name.
      Values are close engineering estimates from real 600cc sportbike data. */
@@ -10332,18 +10959,13 @@ load();show();
       // Lightweight lookup for common aftermarket effects (kg already handled elsewhere)
       const effects = {
         'funnel': {dcda: -0.0012},
-        'filter': {dcda: -0.0006},
+        /* Air-filter drag effects are not valid here: air filters are handled by the engine intake model. */
         'header': {dcda: -0.0018},
         'fork': {dcg: -0.005},
         'shock': {dcg: -0.0035},
-        'disc': {brk: 1.045},
-        'pad': {fade: 0.94, brk: 1.02},
-        'wheel': {djwh: -0.055},
-        'carbon': {dcda: -0.0035, dcg: -0.009},
         'slider': {dcda: 0.0006},
-        'battery': {dcg: -0.007},
+        /* Battery mass / CG is represented by the track-weight package, not a separate workshop key. */
         'oilc': {cool: 1.15},
-        'rad': {cool: 1.1},
         'damper': {steer: 1.08}
       };
       for(const [key, eff] of Object.entries(effects)){
@@ -10375,7 +10997,6 @@ function riderMassEffect(){
     const f = blank();
     const sl = state.sl;
     f.dm += exhMass();
-    f.dm += partsMassDelta();
     applyRealisticPartEffects(f);
     const rider = riderMassEffect();
     f.dm += rider.dm;
@@ -10462,17 +11083,32 @@ function riderMassEffect(){
 
   const R6 = window.R6PHYS = {
     fx, pwr:pwrAt,
+    brkTF:33, brkTR:33, brkPowerFrontPrev:0, brkPowerRearPrev:0,
+    get brkT(){return .8*(Number.isFinite(this.brkTF)?this.brkTF:33)+.2*(Number.isFinite(this.brkTR)?this.brkTR:33);},
     tick(dt){
-      const u = (typeof U!=='undefined' && U.brake) || 0;
-      const v = (typeof S!=='undefined' && S.v) || 0;
-      const amb = (typeof S!=='undefined' && S.amb) || 30;
-      R6.brkT = (R6.brkT||amb) + dt * (u * v * 0.45 - (0.55 + v*0.025) * ((R6.brkT||amb) - amb));
-      R6.brkT = clamp(R6.brkT, amb, 520);
+      const v = (typeof S!=='undefined' && Number.isFinite(S.v)) ? Math.max(0,S.v) : 0;
+      const amb = (typeof S!=='undefined' && Number.isFinite(S.amb)) ? S.amb : 30;
+      const pF = Number.isFinite(R6.brkPowerFrontPrev) ? clamp(R6.brkPowerFrontPrev,0,450000) : 0;
+      const pR = Number.isFinite(R6.brkPowerRearPrev) ? clamp(R6.brkPowerRearPrev,0,250000) : 0;
+      /* Independent front twin-disc and rear-disc thermal masses; power is brake torque × wheel angular speed. */
+      const dTF=(pF*.82-(30+2.0*Math.min(v,90))*(R6.brkTF-amb))*Math.max(0,dt)/5200;
+      const dTR=(pR*.82-(13+1.15*Math.min(v,90))*(R6.brkTR-amb))*Math.max(0,dt)/1900;
+      R6.brkTF=clamp((Number.isFinite(R6.brkTF)?R6.brkTF:amb)+dTF,amb,650);
+      R6.brkTR=clamp((Number.isFinite(R6.brkTR)?R6.brkTR:amb)+dTR,amb,650);
     },
-    fade(){
-      const hot = Math.max(0, (R6.brkT||40) - 230);
-      return clamp(1 - hot * 0.00115 * (fx.fade||1), .5, 1);
+    recordBrakePower(frontPower,rearPower){
+      R6.brkPowerFrontPrev = Number.isFinite(frontPower) ? clamp(frontPower,0,450000) : 0;
+      R6.brkPowerRearPrev = Number.isFinite(rearPower) ? clamp(rearPower,0,250000) : 0;
     },
+    fadeFront(){
+      const hot=Math.max(0,(Number.isFinite(R6.brkTF)?R6.brkTF:40)-230);
+      return clamp(1-hot*.00115*(fx.fade||1),.5,1);
+    },
+    fadeRear(){
+      const hot=Math.max(0,(Number.isFinite(R6.brkTR)?R6.brkTR:40)-230);
+      return clamp(1-hot*.00115*(fx.fade||1),.5,1);
+    },
+    fade(){return .8*R6.fadeFront()+.2*R6.fadeRear();},
     applyPose(K){
       if (!K || !K.grip) return;
       if (!K.__base || K.__base.ref !== K.grip) K.__base = { ref:K.grip, g:K.grip.slice(), py:K.pegY, pz:K.pegZ };
@@ -10490,7 +11126,14 @@ function riderMassEffect(){
     try{
       const o = JSON.parse(localStorage.getItem(KEY)||'null'); if(!o) return;
       if (o.sel) for (const k of Object.keys(DB)) if (DB[k].some(p=>p.id===o.sel[k])) state.sel[k]=o.sel[k];
-      if (o.sl) Object.assign(state.sl, o.sl);
+      if (o.sl) {
+        const defs = {pre:0,comp:0,reb:0,hf:0,hr:0};
+        const ranges = {pre:[-8,8],comp:[-3,3],reb:[-3,3],hf:[-10,10],hr:[-10,10]};
+        for (const k of Object.keys(defs)) {
+          const v = +o.sl[k];
+          state.sl[k] = Number.isFinite(v) ? clamp(v, ranges[k][0], ranges[k][1]) : defs[k];
+        }
+      }
       if (o.own) Object.assign(state.own, o.own);
     }catch(e){}
   }
@@ -10682,35 +11325,42 @@ function riderMassEffect(){
       const x=Math.min(a[0],b[0]), y=Math.min(a[1],b[1]), ww=Math.max(8,Math.abs(b[0]-a[0])), hh=Math.max(8,Math.abs(b[1]-a[1]));
       pg.fillStyle=o.pr.c||'#9ab';
       pg.globalAlpha=.95;
-      if(o.pr.t==='cyl'){ pg.beginPath(); pg.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,ww/2,hh/2,0,0,6.28); pg.fill(); }
-      else { pg.fillRect(x,y,ww,hh); }
+      pg.beginPath();
+      if(o.pr.t==='cyl') pg.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,ww/2,hh/2,0,0,Math.PI*2);
+      else pg.rect(x,y,ww,hh);
+      pg.fill();
       pg.globalAlpha=1; pg.strokeStyle='rgba(255,255,255,.35)'; pg.stroke();
     }
   }
   setInterval(function(){ if(!host.hidden && document.visibilityState!=='hidden') drawPreview(); }, 80);
 
   /* ---------- on-bike meshes ---------- */
-  let meshCache=null, meshR=null, meshesDirty=true, meshList=[];
+  let meshCache=null, meshR=null, meshesDirty=true, meshList=[], meshRetryAt=0;
   const Mw=new Float64Array(16), Mf=new Float64Array(16);
+  function freeMeshList(list){for(const m of list){try{if(m&&m.mesh&&m.mesh.free)m.mesh.free();}catch(e){}}}
   function bake(gl){
-    const R=gl.R(); if(!R) return;
-    if(meshR!==R||meshesDirty){
-      if(meshList.length&&meshR===R){ for(const m of meshList){ try{m.mesh.free&&m.mesh.free();}catch(e){} } }
-      meshList=[];
-      meshR=R; meshesDirty=false;
-      const seen=new Map();
-      fx.prims.forEach((pr,i)=>{
+    const R=gl.R();if(!R)return;
+    if(meshR!==R){freeMeshList(meshList);meshList=[];meshR=R;meshesDirty=true;meshRetryAt=0;}
+    if(!meshesDirty||performance.now()<meshRetryAt)return;
+    const next=[];
+    try{
+      for(const pr of fx.prims){
         const mb=new gl.MB();
         mb.c(pr.c||'#ccc').mt(pr.m==null?2:pr.m);
-        if(pr.rx) mb.rx(pr.rx); if(pr.ry) mb.ry(pr.ry); if(pr.rz) mb.rz(pr.rz);
-        if(pr.t==='box') mb.box(pr.s[0],pr.s[1],pr.s[2]);
-        else mb.cyl(pr.r, pr.rb||pr.r, pr.h, pr.seg||10);
+        if(pr.rx)mb.rx(pr.rx);if(pr.ry)mb.ry(pr.ry);if(pr.rz)mb.rz(pr.rz);
+        if(pr.t==='box')mb.box(pr.s[0],pr.s[1],pr.s[2]);
+        else mb.cyl(pr.r,pr.rb||pr.r,pr.h,pr.seg||10);
         mb.flush();
         const mesh=gl.mesh(mb);
-        meshList.push({mesh, pr});
-        seen.set(i,1);
-      });
+        if(!mesh)throw new Error('Garage mesh allocation failed');
+        next.push({mesh,pr});
+      }
+    }catch(e){
+      freeMeshList(next);meshesDirty=true;meshRetryAt=performance.now()+500;
+      throw e;
     }
+    const previous=meshList;meshList=next;meshR=R;meshesDirty=false;meshRetryAt=0;
+    freeMeshList(previous);
   }
   window.GX={
     draw3d(R, Mb){
@@ -10750,7 +11400,9 @@ function riderMassEffect(){
     if(log.length>LOGN) log.shift();
   }
   function drawLog(){
-    const w=lc.width=lc.clientWidth*2||600, h=lc.height;
+    const targetWidth=Math.max(1,Math.round(lc.clientWidth*2||600));
+    if(lc.width!==targetWidth)lc.width=targetWidth;
+    const w=lc.width, h=lc.height;
     lg.clearRect(0,0,w,h); lg.fillStyle='#10161b'; lg.fillRect(0,0,w,h);
     if(log.length<2){ lg.fillStyle='#8b97a3'; lg.font='12px sans-serif'; lg.fillText('กดเริ่มบันทึก แล้วขับ — เส้นฟ้าคือรอบ, เหลืองคือความเร็ว', 12, 28); return; }
     const series=[[1,18000,'#52c4ff'],[2,280,'#ffb21f'],[5,130,'#ff4f4f'],[7,18,'#45d27c']];
@@ -10767,7 +11419,7 @@ function riderMassEffect(){
       drawLog();
       if(typeof S!=='undefined'){
         const lean=window.__r3d&&__r3d.RD?(__r3d.RD.phi*57.3).toFixed(1):'-';
-        const extra = fx.log>=2 ? ` · น้ำมันเครื่อง ${S.eop.toFixed(2)} bar · เบรก ${(R6.brkT||0).toFixed(0)}°C · ยาง ${S.tyT.toFixed(0)}°C` : '';
+        const extra = fx.log>=2 ? ` · น้ำมันเครื่อง ${S.eop.toFixed(2)} bar · เบรกหน้า ${(R6.brkTF||0).toFixed(0)}°C / หลัง ${(R6.brkTR||0).toFixed(0)}°C · ยาง ${S.tyT.toFixed(0)}°C` : '';
         $('#gxLive').textContent = `สด: ${Math.round((typeof RPMW==='function'?RPMW(S.w):0))} rpm · ${(S.v*3.6).toFixed(0)} km/h · น้ำ ${S.ect.toFixed(0)}°C · AFR ${S.afr.toFixed(1)} · เอียง ${lean}° · เกียร์ ${S.gear}${extra}`;
       }
     }
@@ -10789,7 +11441,15 @@ function riderMassEffect(){
     const head='t,rpm,kmh,tps,brake,ect,eot,afr,slip,lean,gear,eop,brakeT,tyreT';
     const body=log.map(r=>r.map(x=>typeof x==='number'?x.toFixed(3):x).join(',')).join('\n');
     const blob=new Blob([head+'\n'+body],{type:'text/csv'});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='r6-log.csv'; a.click();
+    let objectUrl=null;const a=document.createElement('a');
+    try{
+      objectUrl=URL.createObjectURL(blob);a.href=objectUrl;a.download='r6-log.csv';a.style.display='none';
+      document.body.appendChild(a);a.click();
+      window.setTimeout(()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);a.remove();},1500);
+    }catch(err){
+      if(objectUrl)URL.revokeObjectURL(objectUrl);a.remove();
+      alert('ส่งออก CSV ไม่สำเร็จ กรุณาลองอีกครั้ง');
+    }
   };
   $('#gxLap').onclick=()=>{
     if(!fx.gps || typeof S==='undefined') return;
@@ -10823,6 +11483,7 @@ function riderMassEffect(){
   fxFromState();
   writeOwned();
   R6.fx=fx;
+  window.GX_resyncOwned = function(){ writeOwned(); fxFromState(); R6.fx = fx; };
   if(typeof applySetup==='function'){
     origApply=applySetup;
     applySetup=function(){
