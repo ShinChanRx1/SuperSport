@@ -251,6 +251,7 @@ button.kill{border-color:#6b2a2a}
 .controls{display:flex;flex-direction:column;gap:14px}
 .ctl{display:grid;grid-template-columns:92px minmax(0,1fr) 44px;gap:10px;align-items:center}
 .ctl label{font-weight:500}
+.ctl.lit{outline:2px solid #52c4ff;outline-offset:4px;border-radius:8px}
 .ctl output{font:500 13px var(--f-mono);text-align:right;color:var(--accent)}
 input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--accent);background:transparent;touch-action:pan-y}
 @media (pointer:coarse){input[type=range]{height:44px}}
@@ -1529,9 +1530,9 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
         <div class="ctl"><label for="clutch">คลัตช์</label><input id="clutch" type="range" min="0" max="100" value="0"><output id="clutchO">0%</output></div>
         <div class="ctl"><label for="brake">เบรก</label><input id="brake" type="range" min="0" max="100" value="0"><output id="brakeO">0%</output></div>
       </div>
-      <p class="hint" style="margin-top:8px">คลัตช์ 100% คือกำจนสุด เลื่อนกลับช้าๆ เพื่อให้คลัตช์ค่อยๆ ต่อ แถบจะเด้งกลับเองเมื่อปล่อยนิ้ว
+      <p class="hint" style="margin-top:8px">คลัตช์ 100% คือกำจนสุด แตะแถบคลัตช์ = กำ 100% นาน 0.5 วิ แล้วดับเอง ลากแถบ = เลี้ยงคลัตช์ เลื่อนกลับช้าๆ เพื่อให้คลัตช์ค่อยๆ ต่อ แถบจะเด้งกลับเองเมื่อปล่อยนิ้ว
         <label style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><input id="lockTps" type="checkbox"> ค้างค่าคันเร่ง</label></p>
-      <p class="hint mobOnly" style="margin-top:4px">บนมือถือใช้แผงด้านล่างจอ: ลากนิ้วขึ้นบนแถบคันเร่งหรือเบรก ยิ่งสูงยิ่งแรง แตะคลัตช์เพื่อกำเต็มที่ 2 วินาที แล้วปล่อยอัตโนมัติ ใช้หลายนิ้วพร้อมกันได้</p>
+      <p class="hint mobOnly" style="margin-top:4px">บนมือถือใช้แผงด้านล่างจอ: ลากนิ้วขึ้นบนแถบคันเร่งหรือเบรก ยิ่งสูงยิ่งแรง แตะคลัตช์เพื่อกำเต็มที่ 0.5 วินาที แล้วปล่อยอัตโนมัติ ใช้หลายนิ้วพร้อมกันได้</p>
       <p class="hint deskOnly" style="margin-top:4px">คีย์บอร์ด: <kbd>W</kbd> คันเร่ง <kbd>Space</kbd> คลัตช์ <kbd>S</kbd> เบรก <kbd>E</kbd> เกียร์ขึ้น <kbd>Q</kbd> เกียร์ลง <kbd>N</kbd> เกียร์ว่าง <kbd>R</kbd> สตาร์ท</p>
     </div>
     <div>
@@ -1769,7 +1770,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <button id="dRun" class="landOnly icon" aria-label="เตรียมจับเวลา" aria-pressed="false">⏱</button>
   </div>
   <div class="pads">
-    <div class="pad" id="pad_clutch"><i class="fill"></i><span>คลัตช์</span><em>แตะ=กำ 2 วิ<br>ปล่อยอัตโนมัติ</em><b>0%</b></div>
+    <div class="pad" id="pad_clutch"><i class="fill"></i><span>คลัตช์</span><em>แตะ=กำ 0.5 วิ<br>ปล่อยอัตโนมัติ</em><b>0%</b></div>
     <div class="mid">
       <button id="dUp" aria-label="เกียร์ขึ้น">▲</button>
       <button id="dN" class="sm">N</button>
@@ -3707,7 +3708,7 @@ TILES.forEach(t=>{
 const ctls=[{id:'tps',o:'tpsO',up:3,dn:6,k:'w'},{id:'clutch',o:'clutchO',up:7,dn:1.5,k:' '},{id:'brake',o:'brakeO',up:4,dn:8,k:'s'}]
   .map(c=>Object.assign(c,{el:$('#'+c.id),out:$('#'+c.o),v:0,held:false,pid:null}));
 const keys={};
-/* Touchscreen clutch buttons are one-shot controls: full disengagement for exactly 2 s,
+/* Touchscreen clutch buttons are one-shot controls: full disengagement for exactly 0.5 s,
    then automatic release. A second press is ignored until the current pulse ends. */
 let clutchPulseActive=false,clutchPulseTimer=0,clutchPulseOnEnd=null;
 function finishClutchPulse(){
@@ -3717,6 +3718,7 @@ function finishClutchPulse(){
   const c=ctls.find(x=>x.id==='clutch');
   if(c){
     c.held=false;c.pid=null;c.v=0;c.el.value='0';
+    c.el.closest('.ctl').classList.remove('lit');
     if(c.pad){c.pad.held=false;c.pad.pid=null;c.pad.v=0;}
   }
   U.clutch=0;
@@ -3727,13 +3729,20 @@ function activateClutchPulse(onEnd){
   if(clutchPulseActive)return false;
   const c=ctls.find(x=>x.id==='clutch');if(!c)return false;
   clutchPulseActive=true;clutchPulseOnEnd=typeof onEnd==='function'?onEnd:null;
+  c.el.closest('.ctl').classList.add('lit');
   c.held=false;c.pid=null;c.v=1;c.el.value='100';
   if(c.pad){c.pad.held=true;c.pad.pid=null;c.pad.v=1;}
   U.clutch=1;
-  clutchPulseTimer=setTimeout(finishClutchPulse,2000);
+  clutchPulseTimer=setTimeout(finishClutchPulse,500);
   return true;
 }
 window.activateClutchPulse=activateClutchPulse;
+/* แตะแถบคลัตช์ (ไม่ได้ลาก) = กำ 100% นาน 0.5 วิ เหมือนแป้น · ลาก = เลี้ยงคลัตช์ตามนิ้วเหมือนเดิม */
+{const el=$('#clutch');let t=null;
+ el.addEventListener('pointerdown',e=>{t={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};});
+ el.addEventListener('pointermove',e=>{if(t&&e.pointerId===t.id&&Math.hypot(e.clientX-t.x,e.clientY-t.y)>8)t.moved=true;});
+ el.addEventListener('pointerup',e=>{if(!t||e.pointerId!==t.id)return;const tap=!t.moved;t=null;if(tap)activateClutchPulse();});
+ el.addEventListener('pointercancel',()=>{t=null;});}
 ctls.forEach(c=>c.el.addEventListener('pointerdown',e=>{c.held=true;c.pid=e.pointerId;}));
 /* only the finger that pressed start releases it, so lifting a finger off a gear button doesn't kill the crank */
 let startPid=null;
@@ -3892,7 +3901,7 @@ addEventListener('keyup',e=>{const k=keyName(e);keys[k]=false;if(k==='r')setStar
 
 /* ---------- mobile driving deck ----------
    Throttle and brake: finger height = amount (absolute).
-   Clutch: touching pulls it in fully, dragging down lets it out gradually; lifting the finger springs it back.
+   Clutch: one tap = fully pulled for 0.5 s, then released; further taps are ignored until it ends.
    Each pad tracks its own pointer, so throttle + clutch (or brake) work at the same time. */
 const deck=$('#deck');
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
