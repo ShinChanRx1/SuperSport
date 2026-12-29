@@ -1959,6 +1959,7 @@ const pDiffBar=(g,fp,mapKpa)=>Math.max(.25,railBar(g,fp)+P_ATM-((mapKpa===undefi
 const INJ_PDIFF=INJ_BAR;                   /* 3.0 bar differential ที่สภาวะให้พิกัด Q₃bar */
 /* F (สวิตช์ความเสียหาย) ถูกประกาศทีหลังในไฟล์ — ตัวช่วยนี้กัน TDZ ตอนสร้าง setup รอบแรก */
 const fuelpFault=()=>{try{return F.fuelp?1:0;}catch(e){return 0;}};
+const fuelFaultState=()=>{try{return F;}catch(e){return {};}};
 const injCC=(su,g,fp,mapKpa)=>REF.fuel/(NCYL*.75)*su.inj*Math.sqrt(pDiffBar(g,fp,mapKpa)/INJ_PDIFF)/RHO_F*1000*60;
 /* เพดานน้ำมันที่หัวฉีดจ่ายได้ทั้งเครื่อง (g/s) — คิดที่ความดันต่างของจุดทำงานนั้น (mapKpa) */
 function injCapGps(su,g,fp,mapKpa){const cc=injCC(su,g,fp,mapKpa);return NCYL*(cc/60)*(RHO_F/1000);}   /* cc/min ÷ 60 = cm³/s · ρ_f/1000 = g/cm³ → g/s ต่อหัว ×4 */
@@ -2440,16 +2441,17 @@ function setupBase(sel,grade,trim){
   return su;
 }
 /* peak power / torque over the usable rev range at full throttle, neutral ride mode, no faults */
-function peakOf(su,m){
+function peakOf(su,m,FF){
   let ps=0,pr=0,nm=0,nr=0;
   for(let r=2000;r<=su.lim;r+=250){
-    const c=calcTorque(r,1,m,{F:{},ect:90,iat:34,vb:13.8,mode:{pw:1},derate:1,su}),p=kwOf(c.T,r)*KW2PS;
+    const c=calcTorque(r,1,m,{F:FF||{},ect:90,iat:34,vb:13.8,mode:{pw:1},derate:1,su}),p=kwOf(c.T,r)*KW2PS;
     if(p>ps){ps=p;pr=r;} if(c.T>nm){nm=c.T;nr=r;}
   }
   return{ps,pr,nm,nr};
 }
 function makeSetup(sel,grade,trim,m){
   m=m||maps;
+  const faults=fuelFaultState();
   const su=setupBase(sel,grade,trim), pk=peakOf(su,m);
   su.pot=pk.ps; su.potR=pk.pr; su.P1=pk.ps/trim;           /* potential power: linear in trim, so P1 is the peak at trim = 1 */
   let worst=null;
@@ -2490,7 +2492,7 @@ function makeSetup(sel,grade,trim,m){
     const lf=new Float32Array(MN); lf.fill(1);
     let any=false;
     /* อากาศที่ rpm นั้นเมื่อตารางความบางของจุดนั้นถูกตั้งเป็น L (จุดอื่นคงที่: แต่ละช่องของตารางใช้ที่ rpm ของตัวเอง) */
-    const evalAt=(i,L)=>{lf[i]=L;const t={...su,lf:Float32Array.from(lf)};return internRaw(t,i*500,null,null,m);};
+    const evalAt=(i,L)=>{lf[i]=L;const t={...su,lf:Float32Array.from(lf)};return internRaw(t,i*500,faults,null,m);};
     for(let i=0;i<MN;i++){
       const r=i*500;
       if(!(r>=2000&&r<=su.cut+500)){lf[i]=1;continue;}
@@ -2511,7 +2513,7 @@ function makeSetup(sel,grade,trim,m){
   }
   let a=0;for(let i=6;i<=29;i++)a+=su.m[i];
   su.air=su.disp/599*a/24;                    /* air flow scale for the injector / fuel-use readouts */
-  su.act=peakOf(su,m);
+  su.act=peakOf(su,m,faults);
   return su;
 }
 const FSETUP=makeSetup(STOCK_SEL,'95',1,{afr:FAFR,ign:FIGN});   /* factory reference for the dyno */
@@ -2818,8 +2820,20 @@ function buildPhysInputs(){
     const row=document.createElement('div');row.className='physIn';row.dataset.k=sys+'.'+field;
     row.innerHTML=`<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}"><output></output><button aria-pressed="true" title="กลับไปใช้ค่าของชิ้นส่วนที่เลือก">ใช้ค่าชิ้นส่วน</button>`;
     const inp=row.querySelector('input'),out=row.querySelector('output'),btn=row.querySelector('button');
-    inp.addEventListener('input',()=>{OV[sys][field]=+inp.value;applySetup();scheduleAutoSave();});
-    btn.addEventListener('click',()=>{OV[sys][field]=null;applySetup();scheduleAutoSave();});
+    inp.addEventListener('input',()=>{
+      if(sys==='valve'){
+        const next={...OV.valve,[field]:+inp.value},block=enginePartsChangeBlockReason(SEL.engine,SEL.valve,SEL.piston,SEL.oil,next);
+        if(block){$('#saveStatus').textContent=block;syncPhysInputs();return;}
+      }
+      OV[sys][field]=+inp.value;applySetup();scheduleAutoSave();
+    });
+    btn.addEventListener('click',()=>{
+      if(sys==='valve'){
+        const next={...OV.valve,[field]:null},block=enginePartsChangeBlockReason(SEL.engine,SEL.valve,SEL.piston,SEL.oil,next);
+        if(block){$('#saveStatus').textContent=block;syncPhysInputs();return;}
+      }
+      OV[sys][field]=null;applySetup();scheduleAutoSave();
+    });
     root.appendChild(row);
   });
 }
@@ -2845,10 +2859,19 @@ function calcTorque(rpm,load,m,c){
   /* P0087 (แรงดันรางตก) ทำให้ AFR เป้าหมายเพี้ยนได้เล็กน้อย แต่ "ความบางจริง" มาจากสมการความจุหัวฉีดด้านล่างแล้ว
      เพื่อไม่ให้นับซ้ำ จึงใช้เฉพาะผลของเซนเซอร์ O₂ ที่ยังอธิบายไม่ได้ด้วยมวลสาร */
   const afrTarget=afr;   /* AFR ที่ ECU สั่ง (ก่อนถูกเพดานหัวฉีดบีบ) — หน้าปัดใช้ค่านี้คำนวณ Duty/AFR จากที่จ่ายได้จริง */
-  /* หัวฉีดจ่ายไม่ทัน → ส่วนผสมบางลงตามตาราง need/cap ที่ลู่เข้าแล้ว
-     (เดิมมีเพดาน afr+4 ซึ่งทำให้ AFR ในสมการแรงบิดไม่ตรงกับมวลสารในสภาวะอิ่มตัวลึก — ตัดออก
-      เพราะความบางสูงสุดถูกกำหนดโดยความจุหัวฉีดจริงอยู่แล้ว ไม่ต้องมีเพดานซ้ำ) */
-  if(su.lf){const x=clamp(rpm/500,0,MN-1.001),i=x|0;afr*=su.lf[i]+(su.lf[i+1]-su.lf[i])*(x-i);}
+  /* su.lf is solved at WOT. At part throttle, air demand falls with MAP while injector differential pressure rises;
+     scale only the excess lean factor by those two effects so torque and live injector duty agree at the current load. */
+  const fuelMapKpa=clamp(Number.isFinite(c.mapKpa)?c.mapKpa:101.325,25,101.325);
+  if(su.lf){
+    const x=clamp(rpm/500,0,MN-1.001),i=x|0,lfWot=su.lf[i]+(su.lf[i+1]-su.lf[i])*(x-i);
+    const gFuel=geo(su,true),pDiffWot=pDiffBar(gFuel,!!F.fuelp,101.325),pDiffNow=pDiffBar(gFuel,!!F.fuelp,fuelMapKpa);
+    let afrWot=mapGet(m.afr,rpm,100);
+    if(m===maps)afrWot/=1+ECUT.fc/100;
+    if(F.o2)afrWot+=.9;
+    const demandRatio=(fuelMapKpa/101.325)*(afrWot/Math.max(1e-6,afrTarget));
+    const capacityRatio=Math.sqrt(pDiffNow/Math.max(.25,pDiffWot));
+    afr*=Math.max(1,lfWot*demandRatio/capacityRatio);
+  }
   const d=afr-ref, mA=Math.max(.55,1-(d>0?.03:.02)*d*d);
   const heat=Math.max(0,c.ect-105)*.25+Math.max(0,c.iat-48)*.12;
   const e=adv-opt;
@@ -3004,7 +3027,9 @@ function msDamage(su,rpm,top){
 /* รถล้มอยู่ (โลก 3D): เซ็นเซอร์กันล้มตัดเครื่องไว้ สตาร์ทไม่ได้จนกว่ารถจะกลับมาตั้ง */
 function bikeDown(){ return !!(window.__r3d&&__r3d.RD&&__r3d.RD.crash); }
 function step(dt){
-  if(bikeDown())S.starting=false;
+  if(bikeDown()&&S.starting)setStart(false);
+  /* Refresh the start interlock before starter torque is calculated; a gear with partial clutch torque must not crank the bike forward. */
+  S.interlock=S.gear>0&&U.clutch<SHIFT_CLUTCH;
   const R=RR;   /* รัศมีกลิ้งของยางหลังที่ติดตั้งอยู่ (ยางสปอร์ต = 0.315 เท่าเดิม) — ทุกสมการด้านล่างใช้ค่านี้ */
   const mode=MODES[S.mode], mu=tyreSurf(S.surf), amb=S.amb;
   const rpm=RPMW(S.w), kmh=S.v*3.6;
@@ -3049,8 +3074,8 @@ function step(dt){
   if(opts.wc>0){const thr=[0,15,10,1.5][opts.wc], gain=[0,.03,.03,.04][opts.wc]; if(S.th>thr)cW=clamp(1-(S.th-thr)*gain,.35,1);}
   const k=Math.min(1,dt*40); S.cutT+=(cT-S.cutT)*k; S.cutW+=(cW-S.cutW)*k;
 
-  /* overheat derate and shutdown */
-  S.derate=S.ect>112?clamp(1-(S.ect-112)*.08,.3,1):1;
+  /* ECU overheat derate follows its sensed/fail-safe value; real coolant temperature remains responsible for physical damage and shutdown below. */
+  S.derate=S.ecuEct>112?clamp(1-(S.ecuEct-112)*.08,.3,1):1;
   /* engine stress: only builds while the tuned power is past what the internals can take */
   if(S.run&&SETUP.stressK>0&&S.sh>.6&&rpm>6000)S.stress=Math.min(100,S.stress+dt*SETUP.stressK*(_fx?_fx.life:1)*S.sh*Math.pow(clamp(rpm/16000,0,1.2),2));
   else S.stress=Math.max(0,S.stress-dt*1.5);
@@ -3064,7 +3089,7 @@ function step(dt){
   /* engine torque */
   const dTf=bldFric(SETUP,rpm,S.eot,S.ect);   /* แรงบิดเสียดทานที่ต่างจากชุดโรงงาน (N·m) ที่อุณหภูมิน้ำมันจริง; ชุดโรงงาน = 0 */
   const Tb=-(3+.0017*rpm)-dTf;
-  const calc=calcTorque(rpm,sh,maps,{F,ect:S.ect,iat:S.iat,vb:S.vbAct,mode,derate:S.derate,su:SETUP,ram:.5*rho*S.v*S.v,fric:dTf});
+  const calc=calcTorque(rpm,sh,maps,{F,ect:S.ect,iat:S.iat,vb:S.vbAct,mode,derate:S.derate,su:SETUP,mapKpa:lerp(30,100,Math.pow(S.ld,.85)),ram:.5*rho*S.v*S.v,fric:dTf});
   S.afr=calc.afr;S.afrTarget=calc.afrTarget;S.adv=calc.adv;S.sev=calc.sev;
   let Te;
   if(!S.run){Te=S.starting&&S.key&&!S.interlock?(28-S.w)*3:Tb;}
@@ -3134,16 +3159,18 @@ function step(dt){
   const e=clamp(1-U.clutch,0,1), cap=G>0?150*SETUP.oil.clutch*(_fx?_fx.clutch:1)*Math.pow(clamp((e-.12)/.7,0,1),1.5):0;   /* คลัตช์เปียก: ความจุแรงบิดขึ้นกับสารลดเสียดทานในน้ำมัน (JASO MA2 = 1) × ชุดคลัตช์ */
   /* ยัดเกียร์ผิด: ตรวจตอนเกียร์เพิ่งเข้าหรือเพิ่งปล่อยคลัตช์ ถ้าความเร็วรถจะลากเครื่องเกินเพดาน รอบพุ่งตามล้อทันทีและเครื่องเสียหายถาวร
      นับตามเกียร์ที่ลากรอบสูงสุดของการเข้าคลัตช์ครั้งนั้น (ลดทีละหลายเกียร์ไม่นับซ้ำ) */
-  {const on=G>0&&e>=.5, forced=on?RPMW(S.v/R*G):0, top=Math.max(SETUP.lim,LIMIT)+MS_TOL;
+  {const on=G>0&&e>=.8, forced=on?RPMW(Math.max(0,S.ww)*G):0, top=SETUP.lim+MS_TOL;
    if(S.msT>0)S.msT-=dt;
    if(S.msMsgT>0)S.msMsgT-=dt;
    if(forced<=top)S.msPeak=0;
-   else if(S.msGear!==S.gear&&forced>S.msPeak&&!S.blown){
+   else if(forced>S.msPeak&&!S.blown){
+     const firstHit=S.msPeak<=top;
      S.dmg=Math.min(100,S.dmg+msDamage(SETUP,forced,top)-msDamage(SETUP,S.msPeak,top));
      if(S.dmg>99.5)S.dmg=100;
      S.msPeak=forced;S.msRpm=Math.round(forced/100)*100;
      S.w=Math.max(S.w,WRPM(forced));
-     S.msT=1.5;S.msMsgT=4;S.orT=2;S.sus+=2.5;buzz(120);
+     /* Update peak damage every step, but trigger warnings and impact feedback only once per excursion. */
+     if(firstHit){S.msT=1.5;S.msMsgT=4;S.orT=2;S.sus+=2.5;buzz(120);}
    }
    S.msGear=on?S.gear:-1;}
   const Kt=G>0?G*(S.Tcp>=0?ETA:1/ETA):0;
@@ -3252,8 +3279,7 @@ function step(dt){
   const stT=clamp((-S.accS/(G0*(WB-CGB)/CGH)-.97)*110,0,25);
   S.stv+=(25*(stT-S.stp)-7*S.stv)*dt; S.stp+=S.stv*dt; if(S.stp<0){S.stp=0;S.stv=Math.max(0,S.stv);}
 
-  /* start / stall logic */
-  S.interlock=S.gear>0&&U.clutch<.5;
+  /* start / stall logic: interlock was refreshed before the starter torque calculation above. */
   if(S.key&&!S.run&&S.starting&&!S.interlock&&S.vb>8.5&&!S.blown){
     if(S.crankT===0)S.crankNeed=startNeed();   /* a fresh attempt: roll how long this one takes */
     S.crankT+=dt;
@@ -3483,8 +3509,38 @@ let AU=null,audioOn=true,volume=.6;
 const prevA={tps:0,lim:false,qs:false,run:false,starting:false,key:false,blip:false};
 let audioPowerQueue=Promise.resolve(),audioPowerGeneration=0;
 function volGain(){return audioOn?.9*Math.pow(volume,1.6):0;}
+/* iPhone/iPad: the silent switch mutes Web Audio although the sound button says on.
+   iOS 16.4+: declare the page as media playback. Older iOS: a looping silent <audio> element does the same job. */
+let silentEl=null;
+function silentWavURL(){
+  const sr=8000,n=sr/2,b=new Uint8Array(44+n),v=new DataView(b.buffer);
+  const tag=(o,s)=>{for(let i=0;i<s.length;i++)b[o+i]=s.charCodeAt(i);};
+  tag(0,'RIFF');v.setUint32(4,36+n,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);tag(36,'data');v.setUint32(40,n,true);
+  b.fill(128,44);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function syncAudioSession(){
+  const want=audioOn&&volume>0&&document.visibilityState==='visible';
+  try{
+    if(navigator.audioSession){const type=want?'playback':'auto';if(navigator.audioSession.type!==type)navigator.audioSession.type=type;return;}
+    if(!(window.VM&&VM.ios))return;
+    if(want){
+      if(!silentEl){silentEl=new Audio(silentWavURL());silentEl.loop=true;silentEl.setAttribute('playsinline','');}
+      if(silentEl.paused){const p=silentEl.play();if(p&&p.catch)p.catch(()=>{});}
+    }else if(silentEl)silentEl.pause();
+  }catch(e){}
+}
+/* The context can say "running" while its clock is frozen (after a call or switching apps): only a new context recovers it. */
+let audioDead=false,audioProbe=0;
+function probeAudioClock(){
+  if(audioProbe||!AU||AU.ctx.state!=='running')return;
+  const ctx=AU.ctx,t0=ctx.currentTime;
+  audioProbe=setTimeout(()=>{audioProbe=0;if(AU&&AU.ctx===ctx&&ctx.state==='running'&&ctx.currentTime===t0)audioDead=true;},400);
+}
 /* Serialize suspend/resume requests. A stale request is skipped before it can override a newer mute state. */
 function syncAudioPower(){
+  syncAudioSession();
   if(!AU)return;
   const token=++audioPowerGeneration,ctx=AU.ctx,shouldRun=audioOn&&document.visibilityState==='visible';
   audioPowerQueue=audioPowerQueue.catch(()=>{}).then(async()=>{
@@ -3509,11 +3565,16 @@ function resumeAudioFromGesture(ctx){
 function ensureAudio(){
   try{
     if(!audioOn||document.visibilityState!=='visible'){syncAudioPower();return;}
+    syncAudioSession();
+    if(AU&&(audioDead||AU.ctx.state==='closed')){ /* rebuild inside this tap */
+      try{const p=AU.ctx.close();if(p&&p.catch)p.catch(()=>{});}catch(_){}
+      AU=null;audioDead=false;
+    }
     if(AU){
       if(AU.ctx.state!=='running'){
         resumeAudioFromGesture(AU.ctx); /* must run before syncAudioPower's microtask */
         syncAudioPower();
-      }
+      }else probeAudioClock();
       return;
     }
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
@@ -3669,7 +3730,7 @@ function setStart(on,pid){
 }
 function releaseControls(){
   for(const k in keys)keys[k]=false;
-  ctls.forEach(c=>{c.held=false;c.pid=null;c.v=0;if(c.pad){c.pad.held=false;c.pad.pid=null;c.pad.v=0;} });
+  ctls.forEach(c=>{c.held=false;c.pid=null;c.v=0;c.el.value='0';if(c.pad){c.pad.held=false;c.pad.pid=null;c.pad.v=0;} });
   U.tps=U.clutch=U.brake=0;
   setStart(false);
 }
@@ -3678,12 +3739,21 @@ const sb=$('#startBtn');
 sb.addEventListener('pointerdown',e=>{e.preventDefault();setStart(true,e.pointerId);try{sb.setPointerCapture(e.pointerId);}catch(_){}});
 
 /* keep the screen on while the key is on (phones dim mid-ride otherwise) */
-let wakeLk=null;
+let wakeLk=null,wakeLockGeneration=0;
 async function keepAwake(on){
+  const generation=++wakeLockGeneration;
   try{
-    if(on&&!wakeLk&&navigator.wakeLock){wakeLk=await navigator.wakeLock.request('screen');wakeLk.addEventListener('release',()=>{wakeLk=null;});}
-    else if(!on&&wakeLk){const w=wakeLk;wakeLk=null;await w.release();}
-  }catch(e){wakeLk=null;}
+    if(on&&!wakeLk&&navigator.wakeLock){
+      const lock=await navigator.wakeLock.request('screen');
+      /* Ignore stale requests: a late response must not re-acquire the screen
+         after the key is off, a newer request superseded it, or the page is hidden. */
+      if(generation!==wakeLockGeneration||!S.key||document.visibilityState!=='visible'){
+        await lock.release();return;
+      }
+      wakeLk=lock;
+      lock.addEventListener('release',()=>{if(wakeLk===lock)wakeLk=null;});
+    }else if(!on&&wakeLk){const w=wakeLk;wakeLk=null;await w.release();}
+  }catch(e){if(generation===wakeLockGeneration)wakeLk=null;}
 }
 document.addEventListener('visibilitychange',()=>{
   if(AU)syncAudioPower();
@@ -3694,14 +3764,14 @@ $('#keyBtn').addEventListener('click',()=>{
   S.key=!S.key;const b=$('#keyBtn');b.setAttribute('aria-pressed',S.key);b.textContent='กุญแจ: '+(S.key?'เปิด':'ปิด');
   const d=$('#dKey');d.setAttribute('aria-pressed',S.key);d.textContent=S.key?'กุญแจ: เปิด':'กุญแจ';
   $('#cluster').classList.toggle('off',!S.key);
-  if(S.key){S.selfT=1.8;driveT=0;POV.fadeAt=performance.now();} else{S.run=false;S.starting=false;S.stall=false;U.tps=0;}
+  if(S.key){S.selfT=1.8;driveT=0;POV.fadeAt=performance.now();} else{S.run=false;S.stall=false;S.crankT=0;setStart(false);U.tps=0;}
   keepAwake(S.key);
 });
-$('#killBtn').addEventListener('click',()=>{S.run=false;S.stall=false;});
+$('#killBtn').addEventListener('click',()=>{S.run=false;S.stall=false;S.crankT=0;setStart(false);});
 
 function hint(){$('#gHint').textContent=qsOn()?'Quickshifter เปิด: ขึ้นเกียร์ได้เมื่อเปิดคันเร่ง และลงเกียร์ได้เมื่อโมดูล Auto-blipper พร้อม; นอกเงื่อนไขต้องกำคลัตช์':'Quickshifter ปิด/ถอดโมดูล: ต้องกำคลัตช์ก่อนเปลี่ยนเกียร์';}
 /* A running gearbox needs either a sufficiently disengaged clutch or a valid quickshifter operation. */
-const SHIFT_CLUTCH=.5;
+const SHIFT_CLUTCH=.88;  /* gear changes with the clutch only when the modeled clutch torque capacity reaches zero (e = 0.12) */
 function clearShiftFailure(){S.shockMsgT=0;S.shiftFailReason='';}
 /* Reset only transient vehicle/driveline dynamics after a respawn or manual return to start.
    Persistent state (engine damage, fuel, tyre/brake temperatures, wear, odometer and records) is deliberately preserved. */
@@ -3727,6 +3797,8 @@ function resetVehicleDynamicState(){
   S.rotF=0;S.rotR=0;
   /* Clear transient torque/shift shocks and stale cornering-grip inputs. */
   S.Tcp=0;S.shockA=0;S.shockT=0;S.shockMsgT=0;S.shiftFailReason='';
+  /* Clear transient over-rev / money-shift timers, but preserve permanent engine damage. */
+  S.msGear=-1;S.msPeak=0;S.msT=0;S.msMsgT=0;S.msRpm=0;S.orT=0;
   S.extF=0;S.steer=0;S.turnW=0;S.ay=0;S.ayT=S.time;S.ayMu=1;S.leanK=1;
   S.interlock=false;S.lcOn=false;S.starting=false;S.crankT=0;
   /* Keep engine/fuel/damage/thermal and lifetime state intact; only an already-stopped engine is zeroed. */
@@ -3884,7 +3956,7 @@ function buildPartsUI(){
     sysBtns[s.id]=s.opts.map(o=>{
       const b=document.createElement('button');b.innerHTML='<b></b><small></small>';
       b.querySelector('b').textContent=o.n;b.querySelector('small').textContent=o.s+' · '+o.cap+' PS';
-      b.addEventListener('click',()=>{setPart(s.id,o.id);scheduleAutoSave();});
+      b.addEventListener('click',()=>{if(setPart(s.id,o.id))scheduleAutoSave();});
       seg.appendChild(b);return b;
     });
     sysEls[s.id]={desc:d.querySelector('.desc'),chips:d.querySelector('.chips')};
@@ -3907,7 +3979,7 @@ function buildExhSeg(){
   const seg=$('#exhSeg');seg.innerHTML='';
   SYS[2].opts.forEach(o=>{
     const b=document.createElement('button');b.dataset.exh=o.id;b.textContent=o.n;b.setAttribute('aria-pressed',o.id===SEL.exhaust);
-    b.addEventListener('click',()=>{setPart('exhaust',o.id);scheduleAutoSave();});seg.appendChild(b);
+    b.addEventListener('click',()=>{if(setPart('exhaust',o.id))scheduleAutoSave();});seg.appendChild(b);
   });
 }
 buildExhSeg();
@@ -3920,7 +3992,7 @@ function syncExhaustUI(){
 }
 $('#hExh').addEventListener('click',()=>{
   const ox=SYS[2].opts,i=ox.findIndex(o=>o.id===SEL.exhaust);
-  setPart('exhaust',ox[(i+1)%ox.length].id);scheduleAutoSave();buzz(12);
+  if(setPart('exhaust',ox[(i+1)%ox.length].id)){scheduleAutoSave();buzz(12);}
 });
 
 function refreshParts(){
@@ -3971,7 +4043,14 @@ function applySetup(){
   if(AU)AU.api.setIntake(SETUP.snd);bldRefresh();
   syncExhaustUI();refreshParts();hint();if(!$('#tab-log').hidden)drawDyno();
 }
-function setPart(sys,id){if(!optOf(sys,id))return;SEL[sys]=id;S.stress=0;applySetup();}
+function setPart(sys,id){
+  if(!optOf(sys,id)||SEL[sys]===id)return false;
+  if(sys==='engine'||sys==='valve'){
+    const block=enginePartsChangeBlockReason(sys==='engine'?id:SEL.engine,sys==='valve'?id:SEL.valve,SEL.piston,SEL.oil);
+    if(block){$('#saveStatus').textContent=block;return false;}
+  }
+  SEL[sys]=id;applySetup();return true;
+}
 function setGrade(id){GRADE=id;applySetup();}
 function setTargetPS(ps){const c=VIEW==='wheel'?crankPS(ps,SETUP.potR):ps;TRIM=clamp(c/SETUP.P1,.6,1.5);applySetup();}   /* a wheel-power target is converted back to crank power at the peak rpm */
 function setView(v){VIEW=v==='wheel'?'wheel':'crank';refreshParts();if(!$('#tab-log').hidden)drawDyno();}
@@ -3992,6 +4071,8 @@ $('#tunePresets').addEventListener('click',e=>{
 });
 $('#viewSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){setView(b.dataset.v);scheduleAutoSave();}});
 $('#partsReset').addEventListener('click',()=>{
+  const block=enginePartsChangeBlockReason(STOCK_SEL.engine,STOCK_SEL.valve,SEL.piston,SEL.oil,{lift:null,dur:null,spring:null});
+  if(block){$('#saveStatus').textContent=block;return;}
   Object.assign(SEL,STOCK_SEL);GRADE='95';TRIM=1;resetPhysicalOverrides();
   if(window.GX_resyncOwned) window.GX_resyncOwned();
   S.stress=0;applySetup();scheduleAutoSave();
@@ -4116,7 +4197,7 @@ function bldCfgTxt(p){
 
 /* ---------- ข้อกำหนดการเปลี่ยนชิ้นส่วน (เหมือนในอู่จริง) ---------- */
 function bldBlock(kind){
-  if(kind==='engine')return S.run?'ต้องดับเครื่องก่อน (ปิดสวิตช์กุญแจ) จึงจะเปลี่ยนลูกสูบหรือน้ำมันเครื่องได้':'';
+  if(kind==='engine')return (S.key||S.run)?'ต้องดับเครื่องก่อน (ปิดสวิตช์กุญแจ) จึงจะเปลี่ยนลูกสูบหรือน้ำมันเครื่องได้':'';
   if(S.v>=.5)return'ต้องจอดให้นิ่งก่อน จึงจะเปลี่ยนยาง ชุดเกียร์ หรือสเตอร์ได้';
   if(RUN.st==='running')return'กำลังจับเวลาอยู่ — จบรอบก่อนจึงจะเปลี่ยนชิ้นส่วนได้';
   return'';
@@ -4658,6 +4739,25 @@ const GEAR_SAVE_KEY='ecuLab.r6.gearTune.v1';
 const speedAt=(rpm,g)=>rpm/GearOverall(g)*2*Math.PI*RR*.06;
 function GearOverall(g){return gearRatios[g-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT);}
 function gearSnapshot(){return {ratios:gearRatios.slice(),front:sprocketFront,rear:sprocketRear};}
+/* Keep every gear-tuning entry point behind the same stationary / timer guard. */
+function gearTuneBlockReason(){
+  if(S.v>=.5)return'ต้องจอดให้นิ่งก่อน จึงจะเปลี่ยนอัตราทดเกียร์หรือสเตอร์ได้';
+  if(RUN.st==='running')return'กำลังจับเวลาอยู่ — จบรอบก่อนจึงจะเปลี่ยนหรือโหลดการจูนได้';
+  return'';
+}
+function canEditGearTune(){
+  const reason=gearTuneBlockReason();
+  if(reason){$('#saveStatus').textContent=reason;return false;}
+  return true;
+}
+/* Loading/deleting a full tune can also replace engine-internal parts. Keep that path
+   behind the same ignition-off interlock used by the workshop controls. */
+function enginePartsChangeBlockReason(nextEngine,nextValve,nextPiston,nextOil,nextValveOverride=OV.valve){
+  const valveOverrideChanged=Object.keys(OV.valve).some(k=>OV.valve[k]!==nextValveOverride[k]);
+  if((S.key||S.run)&&(nextEngine!==SEL.engine||nextValve!==SEL.valve||nextPiston!==SEL.piston||nextOil!==SEL.oil||valveOverrideChanged))
+    return 'ต้องปิดสวิตช์กุญแจและดับเครื่องก่อน จึงจะเปลี่ยนชิ้นส่วนภายในเครื่องยนต์ได้';
+  return '';
+}
 function validGearData(d){
   return d&&Array.isArray(d.ratios)&&d.ratios.length===6&&d.ratios.every(x=>Number.isFinite(+x)&&+x>=3&&+x<=20)
     &&Number.isFinite(+d.front)&&+d.front>=10&&+d.front<=25&&Number.isFinite(+d.rear)&&+d.rear>=30&&+d.rear<=60;
@@ -4669,10 +4769,10 @@ function updateGearUI(){
     const row=document.createElement('div');row.className='gear-row';
     row.innerHTML=`<label>เกียร์ ${i+1}</label><input type="range" min="3" max="20" step=".01" value="${v}" data-gear="${i}" aria-label="อัตราทดเกียร์ ${i+1}"><output>${v.toFixed(2)}</output>`;
     const inp=row.querySelector('input'),out=row.querySelector('output');
-    inp.addEventListener('input',()=>{
-      if(S.v>=.5||RUN.st==='running'){
+    inp.addEventListener('input',e=>{
+      if(!canEditGearTune()){
+        e.stopImmediatePropagation();
         inp.value=gearRatios[i];
-        $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนอัตราทดได้';
         return;
       }
       gearRatios[i]=+inp.value;out.textContent=gearRatios[i].toFixed(2);renderGearResults();
@@ -4755,16 +4855,24 @@ function saveGearTune(manual=false){
   }catch(e){$('#saveStatus').textContent='บันทึกไม่สำเร็จ: พื้นที่จัดเก็บไม่พร้อมใช้งาน';return false;}
 }
 function loadGearTune(){
+  if(!canEditGearTune())return false;
   try{const raw=localStorage.getItem(GEAR_SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);
     if(!validGearData(d))return false;
+    const ov=d.ov===undefined?{intake:{tb:null},fuel:{p:null},exhaust:{hdr:null,pipe:null},valve:{lift:null,dur:null,spring:null}}:validatePhysicalOverrides(d.ov);
+    const partsValid=validParts(d.parts),savedSel=partsValid?(d.parts.sel||{}):SEL;
+    const nextEngine=savedSel.engine,nextValve=savedSel.valve;
+    const nextPiston=partsValid?(Object.prototype.hasOwnProperty.call(PISTONS,savedSel.piston)?savedSel.piston:'oem'):SEL.piston;
+    const nextOil=partsValid?(Object.prototype.hasOwnProperty.call(OILS,savedSel.oil)?savedSel.oil:'semi'):SEL.oil;
+    const nextValveOverride=ov?ov.valve:{lift:null,dur:null,spring:null};
+    const block=enginePartsChangeBlockReason(nextEngine,nextValve,nextPiston,nextOil,nextValveOverride);
+    if(block){$('#saveStatus').textContent=block;return false;}
     gearRatios=d.ratios.map(Number);sprocketFront=Math.round(+d.front);sprocketRear=Math.round(+d.rear);
     let note='โหลดเซฟล่าสุดแล้ว';const vm=validateMaps(d.maps);
-    const ov=d.ov===undefined?{intake:{tb:null},fuel:{p:null},exhaust:{hdr:null,pipe:null},valve:{lift:null,dur:null,spring:null}}:validatePhysicalOverrides(d.ov);
     const ec=d.ecu;if(ec&&Number.isFinite(ec.ign)&&Number.isFinite(ec.fc)){ECUT.ign=clamp(ec.ign,-5,5);ECUT.fc=clamp(ec.fc,-10,10);ECUT.revOn=ec.revOn===true&&Number.isFinite(+ec.rev);ECUT.rev=Number.isFinite(+ec.rev)?clamp(Math.round(+ec.rev/50)*50,REV_MIN,REV_MAX):16000;}syncEcuUI();
     if(vm)maps=vm;else if(d.maps)note='โหลดอัตราทดแล้ว แต่แผนที่ ECU ในเซฟไม่ถูกต้อง จึงใช้แผนที่เดิมต่อ';
     resetPhysicalOverrides();
     if(ov){for(const k of Object.keys(OV))Object.assign(OV[k],ov[k]);}else if(d.ov!==undefined)note='โหลดข้อมูลหลักแล้ว แต่ค่า Manual override ในเซฟไม่ถูกต้อง จึงคืนค่าชิ้นส่วน';
-    if(validParts(d.parts)){Object.assign(SEL,{piston:'oem',oil:'semi',tyre:'sport'},d.parts.sel);bldFixSel();bldLoadTp(d.parts.tp);bldLoadWear(d.parts.wear);bldLoadWt(d.parts.wt);bldLoadOil(d.parts.oil);   /* เซฟเก่าไม่มีชิ้นส่วนแต่งรถ/แรงดันลม/การสึก = ชุดโรงงาน ยางใหม่ */GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
+    if(partsValid){const previousTyre=SEL.tyre;Object.assign(SEL,{piston:'oem',oil:'semi',tyre:'sport'},d.parts.sel);bldFixSel();if(SEL.tyre!==previousTyre)S.tyT=S.amb;bldLoadTp(d.parts.tp);bldLoadWear(d.parts.wear);bldLoadWt(d.parts.wt);bldLoadOil(d.parts.oil);   /* เซฟเก่าไม่มีชิ้นส่วนแต่งรถ/แรงดันลม/การสึก = ชุดโรงงาน ยางใหม่ */GRADE=d.parts.grade;TRIM=clamp(+d.parts.trim,.6,1.5);VIEW=d.parts.view==='wheel'?'wheel':'crank';}
     $('#gearPreset').value=GEAR_PRESET_KEYS.includes(d.preset)?d.preset:'custom';
     gearDeleted=false;gearTouched=true;updateGearUI();applySetup();
     lastGearJson=JSON.stringify(gearPayload());$('#saveStatus').textContent=note;return true;
@@ -4772,17 +4880,19 @@ function loadGearTune(){
 }
 /* B1: Reset only restores the factory ratios. It refreshes an existing save but never creates one, and never touches a deleted save. */
 function resetGearTune(){
+  if(!canEditGearTune())return false;
   clearTimeout(saveTimer);
   gearRatios=GR.slice(1);sprocketFront=STOCK_FRONT;sprocketRear=STOCK_REAR;$('#gearPreset').value='balanced';
   gearBaseline=gearSnapshot();updateGearUI();drawDyno();
   if(!gearDeleted&&hasGearSave())saveGearTune(false);
   $('#saveStatus').textContent='คืนค่าอัตราทดมาตรฐานแล้ว';
+  return true;
 }
 /* B1: Delete Save removes the stored data for real, then resets in memory only (autosave stays blocked until the next edit). */
 /* Delete Save wipes the whole tune (maps, parts, trims, overrides), otherwise the next edit would autosave the old tune again */
 function resetAllTune(){
   maps={afr:clone(FAFR),ign:clone(FIGN)};ECUT.ign=0;ECUT.fc=0;ECUT.revOn=false;ECUT.rev=16000;
-  Object.assign(SEL,SEL_FACTORY);bldTpDefault();bldWearReset();WM.on=false;WM.t=80;bldOilReset();GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();
+  Object.assign(SEL,SEL_FACTORY);bldTpDefault();bldWearReset();WM.on=false;WM.t=80;S.tyT=S.amb;bldOilReset();GRADE='95';TRIM=1;VIEW='crank';resetPhysicalOverrides();
   if(window.GX_resyncOwned) window.GX_resyncOwned();
   S.stress=0;
   syncEcuUI();applySetup();renderMap();if(typeof syncPhysInputs==='function')syncPhysInputs();
@@ -4794,6 +4904,9 @@ function removeStoredKeyVerified(key){
   }catch(e){return false;}
 }
 function deleteGearSave(){
+  if(!canEditGearTune())return false;
+  const block=enginePartsChangeBlockReason(SEL_FACTORY.engine,SEL_FACTORY.valve,'oem','semi',{lift:null,dur:null,spring:null});
+  if(block){$('#saveStatus').textContent=block;return false;}
   clearTimeout(saveTimer);gearDeleted=true;gearTouched=false;lastGearJson='';resetAllTune();
   const gearRemoved=removeStoredKeyVerified(GEAR_SAVE_KEY);
   SNAP=null;const snapRemoved=storeSnap();   /* Delete Save also removes the saved dyno snapshot */
@@ -4807,30 +4920,20 @@ function deleteGearSave(){
     if(!snapRemoved)failed.push('Snapshot ไดโน');
     $('#saveStatus').textContent='คืนค่าในเกมแล้ว แต่ลบข้อมูลถาวรไม่สำเร็จ: '+failed.join(' และ ')+'. ข้อมูลเดิมอาจกลับมาเมื่อเปิดเกมใหม่';
   }
+  return gearRemoved&&snapRemoved;
 }
 /* จำนวนฟันเป็นจำนวนเต็มเท่านั้น; ลบจนว่างแล้วคงค่าเดิม */
 function teethInput(el,cur,lo,hi){const v=el.value.trim()===''?NaN:+el.value,n=Number.isFinite(v)?clamp(Math.round(v),lo,hi):cur;el.value=n;return n;}
 $('#sprocketFront').addEventListener('change',e=>{
-  if(S.v>=.5||RUN.st==='running'){
-    e.target.value=sprocketFront;
-    $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนสเตอร์ได้';
-    return;
-  }
+  if(!canEditGearTune()){e.stopImmediatePropagation();e.target.value=sprocketFront;return;}
   sprocketFront=teethInput(e.target,sprocketFront,10,25);renderGearResults();
 });
 $('#sprocketRear').addEventListener('change',e=>{
-  if(S.v>=.5||RUN.st==='running'){
-    e.target.value=sprocketRear;
-    $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนสเตอร์ได้';
-    return;
-  }
+  if(!canEditGearTune()){e.stopImmediatePropagation();e.target.value=sprocketRear;return;}
   sprocketRear=teethInput(e.target,sprocketRear,30,60);renderGearResults();
 });
 $('#applyGearPreset').addEventListener('click',()=>{
-  if(S.v>=.5||RUN.st==='running'){
-    $('#saveStatus').textContent='ต้องจอดให้นิ่งและจบรอบจับเวลาก่อน จึงจะเปลี่ยนอัตราทดได้';
-    return;
-  }
+  if(!canEditGearTune())return;
   const k=$('#gearPreset').value,base=GR.slice(1),factors={accel:1.055,balanced:1,top:.955};
   if(!Object.prototype.hasOwnProperty.call(factors,k))return;
   gearRatios=base.map(v=>v*factors[k]);
@@ -4842,7 +4945,10 @@ $('#applyGearPreset').addEventListener('click',()=>{
 });
 $('#gearReset').addEventListener('click',resetGearTune);
 $('#gearSave').addEventListener('click',()=>saveGearTune(true));
-$('#gearLoad').addEventListener('click',()=>{if(!loadGearTune())$('#saveStatus').textContent='ไม่พบเซฟที่ถูกต้อง';});
+$('#gearLoad').addEventListener('click',()=>{
+  if(!canEditGearTune())return;
+  if(!loadGearTune())$('#saveStatus').textContent='ไม่พบเซฟที่ถูกต้อง';
+});
 $('#gearClearSave').addEventListener('click',deleteGearSave);
 updateGearUI();
 loadGearTune();
@@ -4926,7 +5032,7 @@ $('#mapImport').addEventListener('click',()=>{
 /* ---------- faults + DTC ---------- */
 FDEF.forEach(([k,t,d])=>{
   const l=document.createElement('label');l.innerHTML=`<input type="checkbox" id="f_${k}"><span><b>${t}</b><small>${d}</small></span>`;
-  l.querySelector('input').addEventListener('change',e=>{F[k]=e.target.checked?1:0;if(!$('#tab-log').hidden)drawDyno();});$('#faults').appendChild(l);
+  l.querySelector('input').addEventListener('change',e=>{F[k]=e.target.checked?1:0;if(k==='fuelp'||k==='o2'){applySetup();}else if(!$('#tab-log').hidden)drawDyno();});$('#faults').appendChild(l);
 });
 $('#fuelLow').addEventListener('click',()=>{S.fuel=1.2;});$('#fuelFull').addEventListener('click',()=>{S.fuel=TANK;});
 $('#engRepair').addEventListener('click',()=>{S.dmg=0;S.blown=false;S.thS=0;});
@@ -5180,7 +5286,7 @@ function readouts(){
   if(S.stress>=100)setDtc('stress',true);else if(S.stress<60)setDtc('stress',false);
   if(!$('#tab-parts').hidden){stressBar.style.width=S.stress.toFixed(0)+'%';stressBar.className=S.stress>=85?'crit':S.stress>=60?'warn':'';stressO.textContent=S.stress.toFixed(0)+'%';}
   /* P0562 ตัวเดียวจบทุกสาเหตุไฟต่ำ (ชาร์จเสีย หรือแบตหมด) · P0563 มาจากแหล่งจริงคือตัวควบคุมแรงดันไฟที่เสีย */
-  setDtc('vlow',S.loT>2||(F.chg&&S.key&&S.run));   /* ไฟต่ำ: บัสต่ำกว่า 11.2 V ต่อเนื่อง 2 วินาที หรือระบบชาร์จไม่จ่ายไฟ */
+  setDtc('vlow',S.loT>2);   /* ไฟต่ำ: บัสต่ำกว่า 11.2 V ต่อเนื่อง 2 วินาที ไม่ว่าต้นเหตุจะเป็นระบบชาร์จหรือแบตเตอรี่ */
   setDtc('highv',S.key&&S.hiT>2);
   if(dtcDirty){dtcDirty=false;renderDtc();}
   runUI();
@@ -5825,7 +5931,7 @@ function toggleTC() {
 /* ---------------- show / hide the strip ---------------- */
 function releaseAll() {
   for (const id in own) if (own[id]) { const c = ctlOf[id]; if (c && c.pad) { c.pad.held = false; c.pad.pid = null; } own[id] = false; }
-  st.whlHeld = false; st.sl = st.sr = false; st.steer = 0;
+  st.whlHeld = false; st.whlKey = false; st.sl = st.sr = false; st.steer = 0;
   if (wrap) wrap.querySelectorAll('.on').forEach(e => e.classList.remove('on'));
 }
 function refresh(withResize) {
@@ -6086,7 +6192,8 @@ const PADS = {
   st, prefs, ITEMS, DEF, KEY, isLand,
   get steer() { return st.steer; },
   get layout() { return st.editing && work ? work : cur; },
-  setHidden, toggleDeck: () => setHidden(!st.hidden), setOn, startEdit, finishEdit, resetEdit, resetSaved, select, refresh, placeAll, tick, centre, layoutOf, layoutFrom
+  setHidden, toggleDeck: () => setHidden(!st.hidden), setOn, startEdit, finishEdit, resetEdit, resetSaved, select, refresh, placeAll, tick, centre, layoutOf, layoutFrom,
+  release: releaseAll
 };
 try { init(); window.__r3pads = PADS; } catch (e) {
   try { console.error('[pads init]', e); } catch (_) { }
@@ -8526,6 +8633,10 @@ function createRide(W) {
   function doCrash(kind, dir) {
     if (RD.crash) return;
     RD.crash = true; RD.crashT = 0; RD.kind = kind; RD.crashDir = dir || (RD.phi >= 0 ? 1 : -1); RD.evt = 'crash';
+    /* A crash must release every held driving input immediately, not only when respawn finishes. */
+    try { if (typeof releaseControls === 'function') releaseControls(); } catch (_) { }
+    try { if (window.__r3pads && typeof window.__r3pads.release === 'function') window.__r3pads.release(); } catch (_) { }
+    S.whl = 0;
     S.run = false; S.stall = false; S.starting = false;                       /* lean-angle / tip-over sensor kills the engine */
   }
   /* one substep h (s of game time) */
