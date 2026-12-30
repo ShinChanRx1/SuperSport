@@ -1425,6 +1425,20 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
   .pad,.pad *,.mid,.mid *,#dStart,.r3pItem:not(.r3x),.r3pItem:not(.r3x) *,#gl3d{touch-action:none}
 }
 </style>
+<style id="hud-driving-only">
+/* แนวนอน = ขับอย่างเดียว: หน้าแต่งรถเปิดได้เฉพาะแนวตั้ง */
+html.hud #tabs button[data-tab=parts],html.hud #tabs button[data-tab=gear],html.hud #tabs button[data-tab=build],html.hud #tabs button[data-tab=shop],
+html.hud #tab-parts,html.hud #tab-gear,html.hud #tab-build,html.hud #tab-shop{display:none!important}
+#hudTuneNote{display:none;margin:6px 0;font-size:12px;color:var(--mute)}
+html.hud #hudTuneNote{display:block}
+</style>
+<style id="clutch-latch-css">
+#pad_clutch em .clL{display:none}
+html.clLatch #pad_clutch em .clL{display:inline}
+html.clLatch #pad_clutch em .clN{display:none}
+html.clLatch #pad_clutch,html.clLatch [data-k=clt]{outline:2px solid var(--accent,#52c4ff);outline-offset:-2px}
+#pad_clutch,[data-k=clt]{touch-action:none}
+</style>
 </head><body>
 <div class="wrap">
 <header class="top">
@@ -1473,6 +1487,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
       <div class="bars">
         <div class="bar"><label><span>อุณหภูมิน้ำหล่อเย็น<span class="ecuNote"> (ECU อ่านได้)</span></span><b id="ectTxt">--</b></label><div class="track"><i id="ectBar"></i></div></div>
         <div class="bar"><label>น้ำมันในถัง<b id="fuelTxt">--</b></label><div class="track"><i id="fuelBar"></i></div></div>
+        <div class="bar"><label>เครื่องพัง<b id="dmgTxt">0%</b></label><div class="track"><i id="dmgBar"></i></div></div>
       </div>
       <div class="lamps" id="lamps"></div>
 
@@ -1530,7 +1545,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
         <div class="ctl"><label for="clutch">คลัตช์</label><input id="clutch" type="range" min="0" max="100" value="0"><output id="clutchO">0%</output></div>
         <div class="ctl"><label for="brake">เบรก</label><input id="brake" type="range" min="0" max="100" value="0"><output id="brakeO">0%</output></div>
       </div>
-      <p class="hint" style="margin-top:8px">คลัตช์ 100% คือกำจนสุด แตะแถบคลัตช์ = กำ 100% นาน 0.5 วิ แล้วดับเอง ลากแถบ = เลี้ยงคลัตช์ เลื่อนกลับช้าๆ เพื่อให้คลัตช์ค่อยๆ ต่อ แถบจะเด้งกลับเองเมื่อปล่อยนิ้ว
+      <p class="hint" style="margin-top:8px">คลัตช์ 100% คือกำจนสุด แตะแถบคลัตช์ = กำ 100% นาน 0.5 วิ ลากแถบ = เลี้ยงคลัตช์ แป้นคลัตช์บนจอ: กดแล้วลากลง = เลี้ยง จอดอยู่โดยเข้าเกียร์ คลัตช์จะกำค้างให้ ออกตัวโดยแง้มคันเร่งแล้วค่อยๆ ปล่อย ปล่อยพรวดโดยไม่บิด เครื่องจะดับ
         <label style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><input id="lockTps" type="checkbox"> ค้างค่าคันเร่ง</label></p>
       <p class="hint mobOnly" style="margin-top:4px">บนมือถือใช้แผงด้านล่างจอ: ลากนิ้วขึ้นบนแถบคันเร่งหรือเบรก ยิ่งสูงยิ่งแรง แตะคลัตช์เพื่อกำเต็มที่ 0.5 วินาที แล้วปล่อยอัตโนมัติ ใช้หลายนิ้วพร้อมกันได้</p>
       <p class="hint deskOnly" style="margin-top:4px">คีย์บอร์ด: <kbd>W</kbd> คันเร่ง <kbd>Space</kbd> คลัตช์ <kbd>S</kbd> เบรก <kbd>E</kbd> เกียร์ขึ้น <kbd>Q</kbd> เกียร์ลง <kbd>N</kbd> เกียร์ว่าง <kbd>R</kbd> สตาร์ท</p>
@@ -1585,6 +1600,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <button role="tab" data-tab="shop" aria-pressed="false">อู่ 11 หมวด</button>
     <button role="tab" data-tab="chk" aria-pressed="false">สมการและการตรวจสอบ</button>
   </div>
+  <p id="hudTuneNote">หน้าแต่งรถและอัตราทดเกียร์: หมุนเป็นแนวตั้งเพื่อเปิด</p>
 
   <div id="tab-sens"><div class="tiles" id="tiles"></div></div>
 
@@ -1770,7 +1786,7 @@ textarea:focus-visible,input[type=number]:focus-visible{outline:2px solid var(--
     <button id="dRun" class="landOnly icon" aria-label="เตรียมจับเวลา" aria-pressed="false">⏱</button>
   </div>
   <div class="pads">
-    <div class="pad" id="pad_clutch"><i class="fill"></i><span>คลัตช์</span><em>แตะ=กำ 0.5 วิ<br>ปล่อยอัตโนมัติ</em><b>0%</b></div>
+    <div class="pad" id="pad_clutch"><i class="fill"></i><span>คลัตช์</span><em><bdi class="clN">แตะ=กำ 0.5 วิ<br>ลากลง=เลี้ยง</bdi><bdi class="clL">กำค้างอยู่<br>ลากลง=ออกตัว</bdi></em><b>0%</b></div>
     <div class="mid">
       <button id="dUp" aria-label="เกียร์ขึ้น">▲</button>
       <button id="dN" class="sm">N</button>
@@ -2993,7 +3009,7 @@ const S={key:false,run:false,starting:false,crankT:0,selfT:0,w:0,v:0,gear:0,s:0,
   absF:1,absR:1, /* independent front / rear ABS pressure modulators */ slipR:0,
   crankNeed:.7,shockA:0,shockT:0,shockMsgT:0,shiftFailReason:'',
   /* money shift (ยัดเกียร์ผิด) */
-  msGear:-1,msPeak:0,msT:0,msMsgT:0,msRpm:0};
+  msGear:-1,msPeak:0,msT:0,msMsgT:0,msRpm:0,msArm:0,msSpin:false};
 const U={tps:0,clutch:0,brake:0};
 /* Dashboard speed sensor is driven by the front wheel. Keep the existing calibration factor,
    and let front-wheel slip/lock be visible on the speedometer instead of reporting chassis speed. */
@@ -3017,12 +3033,18 @@ function startNeed(){
 }
 
 /* ---------- ยัดเกียร์ผิด (money shift) ---------- */
-const MS_TOL=500;   /* เกินเพดานรอบได้เท่านี้ยังไม่นับ */
-/* ความเสียหายถาวร (%) เมื่อล้อหลังลากเครื่องไปที่ rpm: เกิน 1,000 ≈ 7% · 4,000 ≈ 34% · 7,000 ≈ 71% · ราว 9,000 ขึ้นไป = พัง (ท่อนล่างแต่งทนกว่า) */
-function msDamage(su,rpm,top){
-  const x=Math.max(0,rpm-top)/1000,ef=({stock:1,forged:.5,big:.8,head:.8}[su.sel.engine]||1)*(su.pis?su.pis.ovr:1);
-  return Math.min(100,ef*x*(6+.6*x));
+/* เส้นเริ่มพังอิงเรดไลน์ R6 2021 = 16,500 rpm (รถเดิม: รอบตัด 16,000 + MS_TOL) · แต่งชุดวาล์วแล้วเส้นนี้ขยับตาม SETUP.lim */
+const MS_TOL=500;
+const MS_ARM=.4;        /* หลังเข้าเกียร์/ปล่อยคลัตช์ กี่วินาทีที่ถือว่ารอบที่พุ่งเกินมาจากการเปลี่ยนเกียร์ */
+const MS_MAX_RATE=60;   /* พังเร็วสุด %/วินาที: ยัดหนักแค่ไหนก็ยังมีจังหวะกำคลัตช์ช่วยเครื่อง */
+/* อัตราพัง (%/วินาที) ขณะล้อหลังลากเครื่องเกินเส้น (ค่าออกแบบเพื่อเกม ไม่ใช่ข้อมูลโรงงาน)
+   รถเดิม: 17,000 ≈ 6 · 17,500 ≈ 10 · 18,000 ≈ 15 · 19,000 ≈ 30 · 20,000 ≈ 51 · ราว 20,500 ขึ้นไป = 60 (ท่อนล่างแต่งทนกว่า) */
+function msRate(su,rpm,top){
+  if(rpm<=top)return 0;
+  const x=(rpm-top)/1000,ef=({stock:1,forged:.5,big:.8,head:.8}[su.sel.engine]||1)*(su.pis?su.pis.ovr:1);
+  return Math.min(MS_MAX_RATE,ef*(4+x*(3+3*x)));
 }
+const dmgLevel=d=>d>=100?'พังแล้ว':d>=75?'ใกล้พัง':d>=50?'หนัก':d>=25?'ปานกลาง':'เล็กน้อย';
 
 /* ---------- physics step ---------- */
 /* รถล้มอยู่ (โลก 3D): เซ็นเซอร์กันล้มตัดเครื่องไว้ สตาร์ทไม่ได้จนกว่ารถจะกลับมาตั้ง */
@@ -3098,9 +3120,10 @@ function step(dt){
   else{
     const eff=S.ld*S.cutT*S.cutW;
     Te=Tb+(calc.T-Tb)*eff;
-    if(U.tps<.03){
+    /* ตัวคุมรอบเดินเบาเติมอากาศเพิ่มจากคันเร่ง: แง้มคันเร่งต้องไม่ดับง่ายกว่าไม่แง้ม (เหนือรอบเดินเบาค่านี้เป็น 0 เอง) */
+    {
       const idle=1350+550*(1-clamp((S.ecuEct-35)/55,0,1)), err=idle-rpm;
-      S.iscI=clamp(S.iscI+.05*err*dt,0,25);
+      if(U.tps<.03)S.iscI=clamp(S.iscI+.05*err*dt,0,25);
       Te+=clamp(.03*err+S.iscI,0,30);
     }
     if(F.miss)Te+=(Math.random()-.5)*16;
@@ -3158,20 +3181,21 @@ function step(dt){
      Fx comes from the tyre curve at slip k = (ww*R - v) / max(v, VMIN), so wheelspin and TC act on real slip */
   const G=S.gear>0?gearRatios[S.gear-1]*(sprocketRear/sprocketFront)/(STOCK_REAR/STOCK_FRONT):0, Mv=M+MV_EXTRA;
   const e=clamp(1-U.clutch,0,1), cap=G>0?150*SETUP.oil.clutch*(_fx?_fx.clutch:1)*Math.pow(clamp((e-.12)/.7,0,1),1.5):0;   /* คลัตช์เปียก: ความจุแรงบิดขึ้นกับสารลดเสียดทานในน้ำมัน (JASO MA2 = 1) × ชุดคลัตช์ */
-  /* ยัดเกียร์ผิด: ตรวจตอนเกียร์เพิ่งเข้าหรือเพิ่งปล่อยคลัตช์ ถ้าความเร็วรถจะลากเครื่องเกินเพดาน รอบพุ่งตามล้อทันทีและเครื่องเสียหายถาวร
-     นับตามเกียร์ที่ลากรอบสูงสุดของการเข้าคลัตช์ครั้งนั้น (ลดทีละหลายเกียร์ไม่นับซ้ำ) */
-  {const on=G>0&&e>=.8, forced=on?RPMW(Math.max(0,S.ww)*G):0, top=SETUP.lim+MS_TOL;
+  /* ยัดเกียร์ผิด: ถ้าความเร็วรถลากเครื่องเกินเส้น รอบพุ่งตามล้อทันที และเครื่อง "ค่อย ๆ พัง" เป็น %/วินาที ตลอดเวลาที่ยังเกินอยู่
+     (กำคลัตช์ / เปลี่ยนเกียร์ขึ้น / ชะลอจนรอบลง = หยุดพัง ส่วนที่พังไปแล้วคงอยู่จนกว่าจะซ่อม)
+     ถ้าปลดล็อกรอบตัดแล้วบิดเกินเอง (ไม่ได้มาจากการเข้าเกียร์) ให้ ovrevRate ด้านล่างคิดตามเดิม */
+  {const on=G>0&&e>=.8, forced=on?RPMW(Math.max(0,S.ww)*G):0, top=SETUP.lim+MS_TOL, unlocked=SETUP.cut>SETUP.lim;
    if(S.msT>0)S.msT-=dt;
    if(S.msMsgT>0)S.msMsgT-=dt;
+   if(on&&S.msGear!==S.gear)S.msArm=MS_ARM;else if(S.msArm>0)S.msArm-=dt;
    if(forced<=top)S.msPeak=0;
-   else if(forced>S.msPeak&&!S.blown){
-     const firstHit=S.msPeak<=top;
-     S.dmg=Math.min(100,S.dmg+msDamage(SETUP,forced,top)-msDamage(SETUP,S.msPeak,top));
-     if(S.dmg>99.5)S.dmg=100;
-     S.msPeak=forced;S.msRpm=Math.round(forced/100)*100;
-     S.w=Math.max(S.w,WRPM(forced));
-     /* Update peak damage every step, but trigger warnings and impact feedback only once per excursion. */
-     if(firstHit){S.msT=1.5;S.msMsgT=4;S.orT=2;S.sus+=2.5;buzz(120);}
+   else if(!S.blown&&(S.msPeak>0||!unlocked||S.msArm>0)){
+     const firstHit=S.msPeak===0;
+     S.dmg=Math.min(100,S.dmg+dt*Math.max(msRate(SETUP,forced,top),unlocked?ovrevRate(SETUP,forced):0));
+     if(S.dmg>99.5){S.dmg=100;S.blown=true;}
+     if(forced>S.msPeak){S.msPeak=forced;S.msRpm=Math.round(forced/100)*100;S.w=Math.max(S.w,WRPM(forced));}
+     S.msSpin=true;S.msT=.5;S.msMsgT=4;S.orT=2;
+     if(firstHit){S.sus+=2.5;buzz(120);}
    }
    S.msGear=on?S.gear:-1;}
   const Kt=G>0?G*(S.Tcp>=0?ETA:1/ETA):0;
@@ -3287,7 +3311,7 @@ function step(dt){
     if(S.crankT>S.crankNeed&&S.fuel>0&&S.ect<122){S.run=true;S.stall=false;S.w=WRPM(900);S.iscI=9;S.crankT=0;}
   }else S.crankT=0;
   if(S.run){
-    if(RPMW(S.w)<420){S.run=false;S.stall=true;}
+    if(RPMW(S.w)<(S.gear>0&&U.clutch<SHIFT_CLUTCH?STALL_LOADED_RPM:420)){S.run=false;S.stall=true;}
     if(S.fuel<=0)S.run=false;
   }
   if(!S.key)S.run=false;
@@ -3296,7 +3320,8 @@ function step(dt){
   const Psh=Math.max(0,S.Te*S.w/1000), dPf=S.run?dTf*S.w/1000:0, q=S.run?2.5+QK*Psh+2*QK*dPf:0;   /* เสียดทานที่เพิ่ม = ความร้อนที่เพิ่ม (กำลังเพลาลดลง dPf จึงต้องบวกกลับ 2 เท่า) */
   const therm=clamp((S.ect-(_fx?_fx.tstat:87))/14,.12,1);   /* thermostat: stock opens at 87 °C; the shop can lower it */
   const kcRun=(.028*(_fx?_fx.cool:1))+.0032*kmh+(S.fan?(.055*(_fx?_fx.fan:1)):0), kc=S.run?kcRun*therm:.0045+.0006*kmh;
-  S.ect+=dt*(q-kc*(S.ect-amb))/7;      /* engine + coolant thermal mass: a cold engine needs minutes, not seconds, to warm up */
+  /* ความจุความร้อน 28 kJ/K (ประมาณ): น้ำหล่อเย็น ~2.5 L ≈ 9 + โลหะเสื้อสูบ/ฝาสูบที่สัมผัสน้ำ ~20 kg ≈ 19 */
+  S.ect+=dt*(q-kc*(S.ect-amb))/28;
   S.iat=amb+(S.ect-amb)*.18*(1-clamp(kmh/70,0,1));
 
   /* Phase 5: oil circuit, cooling capacity, thermal stress, engine protection. The ECU reacts to the SENSED coolant temperature (ecuEct), so a dead ECT sensor leaves it blind while the real engine still overheats. */
@@ -3310,7 +3335,8 @@ function step(dt){
    if(S.dmg>=100)S.blown=true;
    if(S.blown){S.run=false;S.stall=false;}}
   /* รอบเกินเพดานปลอดภัย (เมื่อปลดล็อกรอบตัด): ท่อนล่างและชุดวาล์วเสียหายถาวร กำลังตกตาม S.dmg เหมือนความร้อน และพังที่ 100% */
-  if(S.run&&!(S.msT>0)){const od=ovrevRate(SETUP,rp);if(od>0){S.dmg=Math.min(100,S.dmg+dt*od);S.orT=2;if(S.dmg>=100)S.blown=true;if(S.blown){S.run=false;S.stall=false;}}}
+  if(S.msSpin&&rp<=SETUP.cut+REV_TOL)S.msSpin=false;   /* หลังยัดเกียร์ผิด รอบที่ค้างสูงตอนกำลังตกไม่นับซ้ำ */
+  if(S.run&&!(S.msT>0)&&!S.msSpin){const od=ovrevRate(SETUP,rp);if(od>0){S.dmg=Math.min(100,S.dmg+dt*od);S.orT=2;if(S.dmg>=100)S.blown=true;if(S.blown){S.run=false;S.stall=false;}}}
   if(S.orT>0)S.orT-=dt;
   const vis=clamp(1.15-.0075*(S.eot-40),.55,1.5)*bldOilP(SETUP.oil,S.eot);                              /* thick cold oil, thin hot oil */
   S.opT=S.run?S.opT+dt:0;   /* the oil pump is driven by the crank: pressure follows rpm almost at once (the old slow follow made hot oil flag 'low pressure' during every hard pull) */
@@ -3708,48 +3734,90 @@ TILES.forEach(t=>{
 const ctls=[{id:'tps',o:'tpsO',up:3,dn:6,k:'w'},{id:'clutch',o:'clutchO',up:7,dn:1.5,k:' '},{id:'brake',o:'brakeO',up:4,dn:8,k:'s'}]
   .map(c=>Object.assign(c,{el:$('#'+c.id),out:$('#'+c.o),v:0,held:false,pid:null}));
 const keys={};
-/* Touchscreen clutch buttons are one-shot controls: full disengagement for exactly 0.5 s,
-   then automatic release. A second press is ignored until the current pulse ends. */
-let clutchPulseActive=false,clutchPulseTimer=0,clutchPulseOnEnd=null;
+/* ---------- คันคลัตช์บนจอ ----------
+   แตะ = กำ 100% นาน 0.5 วิ (เหมือนเดิม) · กดค้าง = กำค้าง · กดแล้วลากลง = เลี้ยง · ปล่อยนิ้ว = คันเด้งกลับ
+   จอดอยู่โดยเข้าเกียร์: ไม่เด้งเอง กำค้างให้จนกว่าจะลากลง (หรือแตะอีกครั้ง = ปล่อยพรวด) */
+let clutchPulseActive=false,clutchPulseTimer=0,clutchPulseOnEnd=null,clutchLatch=false;
+const clutchHand={pid:null,y0:0,travel:1,drag:false,fromLatch:false};
+const clutchCtl=()=>ctls.find(x=>x.id==='clutch');
+const clutchShouldHold=()=>S.key&&S.gear>0&&Math.abs(S.v)*3.6<8&&U.tps<.05;
+function clutchSet(v){
+  const c=clutchCtl();if(!c)return;
+  c.v=v;U.clutch=v;c.el.value=String(Math.round(v*100));
+  if(c.pad){c.pad.held=v>0;c.pad.v=v;}
+}
+function clutchMark(){
+  const c=clutchCtl();if(c)c.el.closest('.ctl').classList.toggle('lit',clutchPulseActive||clutchLatch);
+  document.documentElement.classList.toggle('clLatch',clutchLatch);
+}
+function stopClutchTimer(){if(clutchPulseTimer){clearTimeout(clutchPulseTimer);clutchPulseTimer=0;}}
+function clutchPressDone(){const f=clutchPulseOnEnd;clutchPulseOnEnd=null;if(f){try{f();}catch(e){}}}
+function clutchLetGo(){
+  stopClutchTimer();clutchPulseActive=false;clutchLatch=false;
+  const c=clutchCtl();if(c){c.held=false;c.pid=null;if(c.pad)c.pad.pid=null;}
+  clutchSet(0);clutchMark();clutchPressDone();
+}
+function clutchEndPress(){   /* จบการแตะ/กดค้างที่ไม่ได้ลาก */
+  if(!clutchShouldHold()){clutchLetGo();return;}
+  stopClutchTimer();clutchPulseActive=false;clutchLatch=true;clutchSet(1);clutchMark();clutchPressDone();
+}
+function clutchPulseTimeUp(){clutchPulseTimer=0;if(clutchPulseActive&&clutchHand.pid===null)clutchEndPress();}
+/* แอปหลุดโฟกัส/รีเซ็ต: ถือว่านิ้วหายไปแล้ว คลัตช์ที่กำค้างให้อยู่ต่อ */
 function finishClutchPulse(){
-  if(!clutchPulseActive)return;
-  clutchPulseActive=false;
-  if(clutchPulseTimer){clearTimeout(clutchPulseTimer);clutchPulseTimer=0;}
-  const c=ctls.find(x=>x.id==='clutch');
-  if(c){
-    c.held=false;c.pid=null;c.v=0;c.el.value='0';
-    c.el.closest('.ctl').classList.remove('lit');
-    if(c.pad){c.pad.held=false;c.pad.pid=null;c.pad.v=0;}
-  }
-  U.clutch=0;
-  const done=clutchPulseOnEnd;clutchPulseOnEnd=null;
-  if(typeof done==='function'){try{done();}catch(e){}}
+  const h=clutchHand,dragging=h.drag;h.pid=null;h.drag=false;
+  if(clutchLatch)return;
+  if(dragging)clutchLetGo();else if(clutchPulseActive)clutchEndPress();
 }
 function activateClutchPulse(onEnd){
   if(clutchPulseActive)return false;
-  const c=ctls.find(x=>x.id==='clutch');if(!c)return false;
-  clutchPulseActive=true;clutchPulseOnEnd=typeof onEnd==='function'?onEnd:null;
-  c.el.closest('.ctl').classList.add('lit');
-  c.held=false;c.pid=null;c.v=1;c.el.value='100';
-  if(c.pad){c.pad.held=true;c.pad.pid=null;c.pad.v=1;}
-  U.clutch=1;
-  clutchPulseTimer=setTimeout(finishClutchPulse,500);
+  const c=clutchCtl();if(!c)return false;
+  clutchPulseActive=true;clutchLatch=false;clutchPulseOnEnd=typeof onEnd==='function'?onEnd:null;
+  c.held=false;c.pid=null;
+  clutchSet(1);clutchMark();
+  clutchPulseTimer=setTimeout(clutchPulseTimeUp,500);
+  return true;
+}
+function clutchDown(e,el){
+  const h=clutchHand;if(h.pid!==null)return false;
+  h.pid=e.pointerId;h.y0=VM.py(e);h.travel=Math.max(90,VM.rect(el).height*.75);h.drag=false;h.fromLatch=clutchLatch;
+  try{el.setPointerCapture(e.pointerId);}catch(_){}
+  if(clutchLatch){clutchLatch=false;clutchPulseActive=true;clutchSet(1);clutchMark();}
+  else if(!clutchPulseActive)activateClutchPulse();
+  return true;
+}
+function clutchMove(e){
+  const h=clutchHand;if(e.pointerId!==h.pid)return;
+  const dy=VM.py(e)-h.y0;
+  if(!h.drag){if(dy<10)return;h.drag=true;stopClutchTimer();}
+  clutchPulseActive=true;clutchSet(clamp(1-(dy-10)/h.travel,0,1));
+}
+function clutchUp(e){
+  const h=clutchHand;if(e.pointerId!==h.pid)return false;
+  h.pid=null;
+  if(h.drag){h.drag=false;clutchLetGo();}
+  else if(h.fromLatch&&e.type!=='pointercancel')clutchLetGo();
+  else if(!clutchPulseTimer)clutchEndPress();
   return true;
 }
 window.activateClutchPulse=activateClutchPulse;
 /* แตะแถบคลัตช์ (ไม่ได้ลาก) = กำ 100% นาน 0.5 วิ เหมือนแป้น · ลาก = เลี้ยงคลัตช์ตามนิ้วเหมือนเดิม */
 {const el=$('#clutch');let t=null;
  el.addEventListener('pointerdown',e=>{t={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};});
- el.addEventListener('pointermove',e=>{if(t&&e.pointerId===t.id&&Math.hypot(e.clientX-t.x,e.clientY-t.y)>8)t.moved=true;});
+ el.addEventListener('pointermove',e=>{if(!t||e.pointerId!==t.id||t.moved||Math.hypot(e.clientX-t.x,e.clientY-t.y)<=8)return;t.moved=true;
+   /* เริ่มลาก: จากนี้แถบเป็นคนคุมคลัตช์ */
+   stopClutchTimer();clutchPulseActive=false;clutchLatch=false;clutchMark();clutchPressDone();
+   const c=clutchCtl();if(c.pad)c.pad.held=false;c.held=true;c.pid=e.pointerId;});
  el.addEventListener('pointerup',e=>{if(!t||e.pointerId!==t.id)return;const tap=!t.moved;t=null;if(tap)activateClutchPulse();});
  el.addEventListener('pointercancel',()=>{t=null;});}
-ctls.forEach(c=>c.el.addEventListener('pointerdown',e=>{c.held=true;c.pid=e.pointerId;}));
+ctls.forEach(c=>{if(c.id!=='clutch')c.el.addEventListener('pointerdown',e=>{c.held=true;c.pid=e.pointerId;});});
 /* only the finger that pressed start releases it, so lifting a finger off a gear button doesn't kill the crank */
 let startPid=null;
 ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,e=>{ctls.forEach(c=>{if(c.pid===e.pointerId){c.held=false;c.pid=null;}});if(startPid!==null&&e.pointerId===startPid)setStart(false);}));
 function inputs(dt){
+  if(clutchLatch&&!(S.key&&S.gear>0))clutchLetGo();
   for(const c of ctls){
-    if(c.pad&&c.pad.held)c.v=c.pad.v;
+    if(c.id==='clutch'&&clutchLatch)c.v=1;
+    else if(c.pad&&c.pad.held)c.v=c.pad.v;
     else if(c.held)c.v=c.el.value/100;
     else{
       if(keys[c.k])c.v=Math.min(1,c.v+c.up*dt);
@@ -3808,7 +3876,9 @@ $('#killBtn').addEventListener('click',()=>{S.run=false;S.stall=false;S.crankT=0
 
 function hint(){$('#gHint').textContent=qsOn()?'Quickshifter เปิด: ขึ้นเกียร์ได้เมื่อเปิดคันเร่ง และลงเกียร์ได้เมื่อโมดูล Auto-blipper พร้อม; นอกเงื่อนไขต้องกำคลัตช์':'Quickshifter ปิด/ถอดโมดูล: ต้องกำคลัตช์ก่อนเปลี่ยนเกียร์';}
 /* A running gearbox needs either a sufficiently disengaged clutch or a valid quickshifter operation. */
-const SHIFT_CLUTCH=.88;  /* gear changes with the clutch only when the modeled clutch torque capacity reaches zero (e = 0.12) */
+const SHIFT_CLUTCH=.88;
+/* เข้าเกียร์+ปล่อยคลัตช์อยู่: เครื่องดับเมื่อรอบตกต่ำกว่านี้ (ค่าประมาณ; รอบเดินเบาตามคู่มือ R6 คือ 1,250–1,350) */
+let STALL_LOADED_RPM=600;  /* gear changes with the clutch only when the modeled clutch torque capacity reaches zero (e = 0.12) */
 function clearShiftFailure(){S.shockMsgT=0;S.shiftFailReason='';}
 /* Reset only transient vehicle/driveline dynamics after a respawn or manual return to start.
    Persistent state (engine damage, fuel, tyre/brake temperatures, wear, odometer and records) is deliberately preserved. */
@@ -3835,7 +3905,7 @@ function resetVehicleDynamicState(){
   /* Clear transient torque/shift shocks and stale cornering-grip inputs. */
   S.Tcp=0;S.shockA=0;S.shockT=0;S.shockMsgT=0;S.shiftFailReason='';
   /* Clear transient over-rev / money-shift timers, but preserve permanent engine damage. */
-  S.msGear=-1;S.msPeak=0;S.msT=0;S.msMsgT=0;S.msRpm=0;S.orT=0;
+  S.msGear=-1;S.msPeak=0;S.msT=0;S.msMsgT=0;S.msRpm=0;S.msArm=0;S.msSpin=false;S.orT=0;
   S.extF=0;S.steer=0;S.turnW=0;S.ay=0;S.ayT=S.time;S.ayMu=1;S.leanK=1;
   S.interlock=false;S.lcOn=false;S.starting=false;S.crankT=0;
   /* Keep engine/fuel/damage/thermal and lifetime state intact; only an already-stopped engine is zeroed. */
@@ -3893,6 +3963,7 @@ addEventListener('keydown',e=>{
   const k=keyName(e);
   if(k===' '?isEditingTarget(e.target):isTypingTarget(e.target))return;
   if(k===' ')e.preventDefault();
+  if(k===' '&&clutchLatch){clutchLatch=false;const c=clutchCtl();if(c.pad)c.pad.held=false;clutchMark();}
   if(['w','s',' '].includes(k)){keys[k]=true;return;}
   if(e.repeat)return;
   if(k==='e')shiftUp();else if(k==='q')shiftDn();else if(k==='n')selectNeutralGear();else if(k==='r')setStart(true);
@@ -3915,17 +3986,14 @@ ctls.forEach(c=>{
   };
   el.addEventListener('pointerdown',e=>{
     e.preventDefault();
-    if(c.id==='clutch'){
-      activateClutchPulse(()=>{p.pid=null;});
-      return;
-    }
+    if(c.id==='clutch'){if(clutchDown(e,el))buzz(10);return;}
     if(p.pid!==null)return;
     p.pid=e.pointerId;p.y0=VM.py(e);p.held=true;
     try{el.setPointerCapture(e.pointerId);}catch(_){}
     setV(e);
   });
-  el.addEventListener('pointermove',e=>{if(c.id!=='clutch'&&e.pointerId===p.pid)setV(e);});
-  const up=e=>{if(c.id==='clutch'||e.pointerId!==p.pid)return;p.pid=null;p.held=false;};
+  el.addEventListener('pointermove',e=>{if(c.id==='clutch')clutchMove(e);else if(e.pointerId===p.pid)setV(e);});
+  const up=e=>{if(c.id==='clutch'){clutchUp(e);return;}if(e.pointerId!==p.pid)return;p.pid=null;p.held=false;};
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,up));
 });
 const tapBtn=(id,fn)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();fn();buzz(12);});
@@ -4123,6 +4191,7 @@ $('#partsReset').addEventListener('click',()=>{
 /* tabs */
 /* WAI-ARIA tab pattern: aria-selected + tabpanel roles, roving tabindex, arrow / Home / End keys */
 const tabBtns=$$('#tabs button');
+const PORTRAIT_TABS=['parts','gear','build','shop'];
 tabBtns.forEach(x=>{
   x.id='tabbtn-'+x.dataset.tab;x.setAttribute('aria-controls','tab-'+x.dataset.tab);x.removeAttribute('aria-pressed');
   const pn=$('#tab-'+x.dataset.tab);pn.setAttribute('role','tabpanel');pn.setAttribute('aria-labelledby',x.id);
@@ -4139,12 +4208,20 @@ function showTab(b,focus){
 tabBtns.forEach((b,i)=>{
   b.addEventListener('click',()=>showTab(b));
   b.addEventListener('keydown',e=>{
-    const n=tabBtns.length;let j=-1;
+    const list=tabBtns.filter(x=>!(window.VM&&VM.hud&&PORTRAIT_TABS.includes(x.dataset.tab))),i=list.indexOf(b),n=list.length;let j=-1;
     if(e.key==='ArrowRight')j=(i+1)%n;else if(e.key==='ArrowLeft')j=(i+n-1)%n;else if(e.key==='Home')j=0;else if(e.key==='End')j=n-1;
-    if(j>=0){e.preventDefault();showTab(tabBtns[j],true);}
+    if(j>=0){e.preventDefault();showTab(list[j],true);}
   });
 });
 showTab(tabBtns[0]);
+/* เข้าโหมดขับ (แนวนอน) ขณะเปิดหน้าแต่งรถอยู่ → สลับไปแท็บแรก แล้วคืนให้เมื่อกลับแนวตั้ง */
+let portraitTab=null;
+function syncHudTabs(){
+  const cur=tabBtns.find(b=>b.getAttribute('aria-selected')==='true');
+  if(window.VM&&VM.hud){if(cur&&PORTRAIT_TABS.includes(cur.dataset.tab)){portraitTab=cur;showTab(tabBtns[0]);}}
+  else if(portraitTab){const b=portraitTab;portraitTab=null;if(cur===tabBtns[0])showTab(b);}
+}
+addEventListener('vmchange',syncHudTabs);syncHudTabs();
 
 /* landscape phone HUD: the timer panel + ECU tabs live in a full-screen menu (the CSS only shows it in that layout) */
 function setMenu(open){
@@ -5230,7 +5307,11 @@ function message(){
   const rpm=RPMW(S.w);
   if(!S.key)return['เปิดสวิตช์กุญแจเพื่อเริ่มต้น',''];
   if(S.selfT>0)return['ECU ตรวจสอบระบบ ไฟเตือนทั้งหมดติดชั่วคราว',''];
-  if(S.msMsgT>0)return['ยัดเกียร์ผิด! รอบพุ่งถึง '+S.msRpm.toLocaleString()+' rpm '+(S.blown?'เครื่องพังแล้ว ต้องซ่อมที่แท็บรหัสข้อผิดพลาด':'เครื่องเสียหายถาวรรวม '+S.dmg.toFixed(0)+'% กำคลัตช์หรือเปลี่ยนเกียร์ขึ้น'),'crit'];
+  if(S.msMsgT>0){
+    const head='ยัดเกียร์ผิด! รอบพุ่งถึง '+S.msRpm.toLocaleString()+' rpm · ';
+    if(S.blown)return[head+'เครื่องพังแล้ว 100% ต้องซ่อมที่แท็บรหัสข้อผิดพลาด','crit'];
+    return[head+'เครื่องพัง '+Math.floor(S.dmg)+'% ('+dmgLevel(S.dmg)+')'+(S.msPeak>0?' กำลังพังเพิ่ม! กำคลัตช์หรือเปลี่ยนเกียร์ขึ้น':''),'crit'];
+  }
   if(!S.run){
     if(bikeDown())return['รถล้มอยู่ รอรถกลับมาตั้งก่อนแล้วค่อยสตาร์ท','warn'];
     if(S.blown)return['เครื่องพังถาวร (ประเก็นฝาสูบ/ลูกสูบ/วาล์วเสียหาย) สตาร์ทไม่ติด ต้องซ่อมที่แท็บรหัสข้อผิดพลาด','crit'];
@@ -5250,7 +5331,7 @@ function message(){
   if(S.vbAct>15.2)return['แรงดันระบบไฟสูงเกิน (P0563) ตัวควบคุมแรงดันไฟจ่ายเกิน ECU กำลังป้องกันระบบ','crit'];
   if(S.ect>112)return['เครื่องร้อนเกินไป ECU ลดกำลัง ควรจอดและปล่อยให้เย็นลง','crit'];
   if(S.orT>0)return['รอบเกินเพดานปลอดภัย '+SETUP.lim.toLocaleString()+' เครื่องกำลังเสียหายถาวร '+S.dmg.toFixed(0)+'% ลดรอบหรือลดรอบตัดลง','crit'];
-  if(S.dmg>=5)return['เครื่องเสียหายถาวร '+S.dmg.toFixed(0)+'% กำลังตกลงจนกว่าจะซ่อม','crit'];
+  if(S.dmg>=5)return['เครื่องเสียหายถาวร '+Math.floor(S.dmg)+'% ('+dmgLevel(S.dmg)+') กำลังตกลงจนกว่าจะซ่อม','crit'];
   if(S.lockAct)return[opts.abs?'ล้อล็อก! ABS ทำงานแล้วแต่ล้อยังไม่กลับมาหมุน':'ล้อล็อก! ABS ปิดอยู่ เบรกแรงเกินกว่าแรงยึดเกาะ','crit'];
   if(S.sev>.5)return['ตรวจพบการน็อค ECU ถอยไทม์มิ่งเพื่อปกป้องเครื่อง','warn'];
   if(S.stress>=100)return['เครื่องยนต์รับภาระเกินพิกัด ECU ลดกำลังเพื่อป้องกันชิ้นส่วนภายใน','crit'];
@@ -5302,6 +5383,8 @@ function readouts(){
   $('#ectTxt').textContent=S.ecuEct.toFixed(0)+'°C'+(F.ect?' (ค่าสำรอง)':'');
   const fb=$('#fuelBar');fb.style.width=S.fuel/TANK*100+'%';fb.className=S.fuel<1?'crit':S.fuel<3?'warn':'';
   $('#fuelTxt').textContent=S.fuel.toFixed(1)+' ลิตร';
+  const db=$('#dmgBar');db.style.width=S.dmg.toFixed(1)+'%';db.className=S.dmg>=50?'crit':S.dmg>0?'warn':'';
+  $('#dmgTxt').textContent=Math.floor(S.dmg)+'%';
   const anyDtc=Object.values(dtcLog).some(r=>r.active);
   const test=S.selfT>0, on={
     mil:S.key&&(anyDtc||!S.run),heat:S.key&&S.ecuEct>110,prot:S.run&&S.prot===2,batt:S.key&&(!S.run||S.vbAct<11.5||S.vbAct>15.2),fuel:S.key&&S.fuel<3,tc:S.run&&S.cutT<.9,wc:S.run&&S.cutW<.9,
@@ -6066,7 +6149,7 @@ function bindPad(k, id) {
   el.addEventListener('pointerdown', e => {
     if (st.editing) return; e.preventDefault();
     if (id === 'clutch') {
-      if (!activateClutchPulse(() => { own[id] = false; el.classList.remove('on'); })) return;
+      if (!clutchDown(e, el)) return;
       own[id] = true; el.classList.add('on'); try { buzz(10); } catch (_) { }
       return;
     }
@@ -6075,8 +6158,8 @@ function bindPad(k, id) {
     try { el.setPointerCapture(e.pointerId); } catch (_) { }
     setV(e); el.classList.add('on'); try { buzz(10); } catch (_) { }
   });
-  el.addEventListener('pointermove', e => { if (id !== 'clutch' && own[id] && e.pointerId === p.pid) setV(e); });
-  const up = e => { if (id === 'clutch' || !own[id] || e.pointerId !== p.pid) return; p.pid = null; p.held = false; own[id] = false; el.classList.remove('on'); };
+  el.addEventListener('pointermove', e => { if (id === 'clutch') clutchMove(e); else if (own[id] && e.pointerId === p.pid) setV(e); });
+  const up = e => { if (id === 'clutch') { if (clutchUp(e)) { own[id] = false; el.classList.remove('on'); } return; } if (!own[id] || e.pointerId !== p.pid) return; p.pid = null; p.held = false; own[id] = false; el.classList.remove('on'); };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, up));
 }
 /* a tap button: acts on pointerdown (like the strip); click with detail 0 = keyboard / programmatic activation */
